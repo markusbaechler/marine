@@ -98,7 +98,33 @@ function readChartStyle(revier: string): ChartStyle {
 }
 
 // Reihenfolge = Zeichenreihenfolge: OSM unten, Esri-Bathymetrie darueber (nur weit draussen sichtbar), dann Seezeichen
-const RASTER_BASEMAP_LAYERS = ['bm-osm', 'bm-ocean', 'bm-satellite', 'bm-sat-ref', 'bm-seamarks']
+// Reihenfolge = Zeichenreihenfolge: EOX Sentinel-2 (lueckenloser Untergrund), Esri World Imagery (hochaufgeloest), Esri-Beschriftung, dann Seezeichen
+const RASTER_BASEMAP_LAYERS = ['bm-satellite', 'bm-esri', 'bm-sat-ref', 'bm-seamarks']
+// Open Waters Seascape: Ebenen aus style.json, mit Praefix ss- in die bestehende Karte eingehaengt (kein setStyle, Overlays bleiben erhalten)
+const SEASCAPE_PREFIX = 'ss-'
+const SEASCAPE_LAYERS = ['ss-osm-base', 'ss-depth-shading', 'ss-depth-areas', 'ss-depth-hillshade', 'ss-contour-lines', 'ss-contour-labels', 'ss-soundings']
+const SAFETY_DEPTHS = [1, 2, 3, 5, 10] as const
+const SAFETY_KEY = 'marine:safety-depth-m'
+function readSafetyDepth(): number {
+  try {
+    const v = Number(localStorage.getItem(SAFETY_KEY))
+    if ((SAFETY_DEPTHS as readonly number[]).includes(v)) return v
+  } catch {}
+  return 3
+}
+const seascapeStyleCache = new Map<number, Promise<maplibregl.StyleSpecification>>()
+function loadSeascapeStyle(safety: number): Promise<maplibregl.StyleSpecification> {
+  let pr = seascapeStyleCache.get(safety)
+  if (!pr) {
+    pr = fetch('https://tiles.openwaters.io/seascape/style.json?unit=m&safety=' + safety).then((r) => {
+      if (!r.ok) throw new Error('seascape ' + r.status)
+      return r.json() as Promise<maplibregl.StyleSpecification>
+    })
+    pr.catch(() => seascapeStyleCache.delete(safety))
+    seascapeStyleCache.set(safety, pr)
+  }
+  return pr
+}
 const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'approach', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']
 
 const KIEL_START: LatLon = { lat: 54.3667, lon: 10.15 }
@@ -315,6 +341,13 @@ export function ChartScreen({
   const [selectedVessel, setSelectedVessel] = useState<AisVessel | null>(null)
   const [chartStyle, setChartStyleState] = useState<ChartStyle>(() => readChartStyle(revier))
   const baseLayerIdsRef = useRef<string[]>([])
+  const [safetyDepth, setSafetyDepthState] = useState<number>(() => readSafetyDepth())
+  const setSafetyDepth = (m: number) => {
+    setSafetyDepthState(m)
+    try {
+      localStorage.setItem(SAFETY_KEY, String(m))
+    } catch {}
+  }
   const setChartStyle = (st: ChartStyle) => {
     setChartStyleState(st)
     try {
@@ -395,7 +428,7 @@ export function ChartScreen({
     scaleCtrlRef.current = scaleCtrl
     map.addControl(scaleCtrl, 'top-left')
 
-    map.on('load', () => {
+    map.on('load', async () => {
       for (const cat of VESSEL_CATEGORIES) {
         const id = `ais-${cat}`
         if (!map.hasImage(id)) {
@@ -408,15 +441,31 @@ export function ChartScreen({
 
       // Basiskarten: Esri Ozean-Bathymetrie / Esri Satellit + OpenSeaMap-Seezeichen (unter allen Overlays)
       baseLayerIdsRef.current = (map.getStyle().layers ?? []).map((l) => l.id)
-      map.addSource('bm-ocean', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 10, attribution: 'Esri, GEBCO, NOAA, National Geographic' })
-      // OpenStreetMap: scharf bis Zoom 19 weltweit (CartoDB Voyager verlangt inzwischen einen API-Schluessel und liefert nur «API KEY REQUIRED»)
-      map.addSource('bm-osm', { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap-Mitwirkende' })
+      // Esri World Imagery: hochaufgeloest bis Zoom 19; EOX Sentinel-2 liegt darunter als lueckenloser Untergrund
+      map.addSource('bm-esri', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' })
       map.addSource('bm-satellite', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 15, attribution: 'Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2021)' })
       map.addSource('bm-sat-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri' })
       map.addSource('bm-seamarks', { type: 'raster', tiles: ['https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: 'OpenSeaMap' })
       for (const id of RASTER_BASEMAP_LAYERS) {
-        map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 120, ...(id === 'bm-sat-ref' ? { 'raster-opacity': 0.85 } : {}), ...(id === 'bm-ocean' ? { 'raster-contrast': 0.5, 'raster-saturation': 0.45, 'raster-brightness-max': 0.9, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.85, 9, 0] } : {}) } })
+        map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 120, ...(id === 'bm-sat-ref' ? { 'raster-opacity': 0.85 } : {}),  } })
       }
+
+      // Open Waters Seascape (Standard-Seekarte im Meer): OSM + Tiefenschattierung, Tiefenlinien, Lotungen; Sicherheitstiefe spaeter per Paint
+      try {
+        const ss = await loadSeascapeStyle(readSafetyDepth())
+        for (const [sid, src] of Object.entries(ss.sources)) {
+          const id = SEASCAPE_PREFIX + sid
+          if (!map.getSource(id)) map.addSource(id, src as maplibregl.SourceSpecification)
+        }
+        for (const l of ss.layers) {
+          if (!(l as { source?: string }).source) continue
+          if ((l.layout as { visibility?: string } | undefined)?.visibility === 'none') continue
+          const id = SEASCAPE_PREFIX + l.id
+          if (map.getLayer(id)) continue
+          const layer = { ...l, id, source: SEASCAPE_PREFIX + (l as { source: string }).source, layout: { ...(l.layout ?? {}), visibility: 'none' } }
+          map.addLayer(layer as maplibregl.LayerSpecification, 'bm-seamarks')
+        }
+      } catch {}
 
       const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
       for (const src of CUSTOM_SOURCES) {
@@ -1037,14 +1086,20 @@ export function ChartScreen({
       } catch {}
     }
     const vis: Record<string, boolean> = {
-      'bm-ocean': chartStyle === 'ocean',
-      'bm-osm': chartStyle === 'ocean',
       'bm-satellite': chartStyle === 'satellite',
+      'bm-esri': chartStyle === 'satellite',
       'bm-sat-ref': chartStyle === 'satellite',
       'bm-seamarks': raster && layers.seamarks,
     }
     for (const [id, on] of Object.entries(vis)) {
       if (!map.getLayer(id)) continue
+      try {
+        map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+      } catch {}
+    }
+    for (const id of SEASCAPE_LAYERS) {
+      if (!map.getLayer(id)) continue
+      const on = chartStyle === 'ocean' && (id === 'ss-osm-base' || layers.depths)
       try {
         map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
       } catch {}
@@ -1061,6 +1116,32 @@ export function ChartScreen({
       }
     }
   }, [mapReady, chartStyle, layers.depths, layers.seamarks])
+
+  // Sicherheitstiefe (Untiefen-Warnung) der Seascape-Karte umschalten: nur Paint/Filter anpassen, Quellen und Overlays bleiben
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    let cancelled = false
+    loadSeascapeStyle(safetyDepth)
+      .then((ss) => {
+        if (cancelled || mapRef.current !== map) return
+        for (const l of ss.layers) {
+          const id = SEASCAPE_PREFIX + l.id
+          if (!map.getLayer(id)) continue
+          try {
+            if ('filter' in l) map.setFilter(id, ((l as { filter?: unknown }).filter ?? null) as never)
+            for (const [k, v] of Object.entries(l.paint ?? {})) map.setPaintProperty(id, k, v as never)
+            for (const [k, v] of Object.entries(l.layout ?? {})) {
+              if (k !== 'visibility') map.setLayoutProperty(id, k, v as never)
+            }
+          } catch {}
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [mapReady, safetyDepth])
 
   // Sync Anchor Watch
   useEffect(() => {
@@ -2160,7 +2241,7 @@ export function ChartScreen({
               <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface-2 p-1" role="radiogroup" aria-label={lang === 'de' ? 'Seekarten-Stil' : 'Chart style'} data-testid="chart-style-chips">
                 {(
                   [
-                    ['ocean', lang === 'de' ? 'Seekarte' : 'Chart', 'OSM + Seezeichen'],
+                    ['ocean', lang === 'de' ? 'Seekarte' : 'Chart', 'Seascape'],
                     ['satellite', lang === 'de' ? 'Satellit' : 'Satellite', lang === 'de' ? '+ Seezeichen' : '+ seamarks'],
                     ['vector', 'Vektor', 'Open Waters'],
                   ] as [ChartStyle, string, string][]
@@ -2180,17 +2261,42 @@ export function ChartScreen({
               </div>
               {chartStyle !== 'vector' && (
                 <p className="mt-1 text-[10px] text-muted">
-                  {chartStyle === 'ocean' ? '© OpenStreetMap · OpenSeaMap · Esri Ocean (Übersicht)' : 'Sentinel-2 cloudless (EOX) · Esri · OpenSeaMap'}
+                  {chartStyle === 'ocean' ? '© Open Waters Seascape · OpenStreetMap · OpenSeaMap' : 'Esri World Imagery · Sentinel-2 cloudless (EOX) · Esri · OpenSeaMap'}
                 </p>
               )}
             </div>
+
+            {chartStyle === 'ocean' && (
+              <div data-testid="safety-depth-chips">
+                <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  {lang === 'de' ? 'Sicherheitstiefe (Untiefen-Warnung)' : 'Safety depth (shallow warning)'}
+                </div>
+                <div className="grid grid-cols-5 gap-1 rounded-2xl border border-line bg-surface-2 p-1" role="radiogroup" aria-label={lang === 'de' ? 'Sicherheitstiefe' : 'Safety depth'}>
+                  {SAFETY_DEPTHS.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={safetyDepth === m}
+                      onClick={() => setSafetyDepth(m)}
+                      className={'min-h-10 rounded-xl text-xs font-bold ' + (safetyDepth === m ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface')}
+                    >
+                      {m} m
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-[10px] text-muted">
+                  {lang === 'de' ? 'Tiefen ohne Seekartennull – nicht für amtliche Navigation.' : 'Depths not referenced to chart datum – not for official navigation.'}
+                </p>
+              </div>
+            )}
 
             {/* 1-Tap Layer Toggle Chips */}
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   ['wind', 'Windfeld (72h)', Wind],
-                  ['radar', 'Regenradar', Waves],
+                  ['radar', 'Regenradar', CloudRain],
                   ['clouds', 'Wolken & Regen', Waves],
                   ['depths', 'Tiefen & Konturen', Compass],
                   ['seamarks', 'Seezeichen', Navigation],
