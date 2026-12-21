@@ -278,6 +278,33 @@ export function ChartScreen({
   const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null)
   const [selectedVessel, setSelectedVessel] = useState<AisVessel | null>(null)
   const [vfOpen, setVfOpen] = useState(false)
+  // Wenn Open Waters im Ausschnitt 0 Schiffe meldet, VesselFinder automatisch einmal öffnen
+  const vfAutoShownRef = useRef(false)
+  const vfDismissedRef = useRef(false)
+  const vfNoCoverage =
+    revier === 'sea' && aisOn && vessels.length === 0 && (aisStatus === 'live' || aisStatus === 'poll')
+  useEffect(() => {
+    if (!vfNoCoverage) {
+      vfAutoShownRef.current = false
+      return
+    }
+    if (!visible || vfAutoShownRef.current || vfDismissedRef.current) return
+    // Kurz warten: Beim Start ist die Liste kurz leer, bis der erste Abruf da ist
+    const id = window.setTimeout(() => {
+      if (vfDismissedRef.current) return
+      vfAutoShownRef.current = true
+      setVfOpen(true)
+    }, 6000)
+    return () => window.clearTimeout(id)
+  }, [vfNoCoverage, visible])
+
+  // Automatisch geöffnetes VesselFinder wieder schliessen, sobald Open Waters Schiffe liefert
+  useEffect(() => {
+    if (vessels.length > 0 && vfAutoShownRef.current) {
+      vfAutoShownRef.current = false
+      setVfOpen(false)
+    }
+  }, [vessels.length])
   const [selectedSeamark, setSelectedSeamark] = useState<Record<string, string> | null>(null)
 
   // Measure
@@ -1410,7 +1437,10 @@ export function ChartScreen({
           {revier === 'sea' && (
             <button
               type="button"
-              onClick={() => setVfOpen(true)}
+              onClick={() => {
+                vfDismissedRef.current = false
+                setVfOpen(true)
+              }}
               aria-label="Weltweit-AIS (VesselFinder) öffnen"
               className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-num text-xs font-semibold shadow-md backdrop-blur-md ${
                 aisOn && aisStatus !== 'wide' && vessels.length === 0
@@ -1419,7 +1449,9 @@ export function ChartScreen({
               }`}
             >
               <Globe className="size-3.5" />
-              {aisOn && aisStatus !== 'wide' && vessels.length === 0 ? 'AIS: 0 · VesselFinder' : 'Weltweit-AIS (VesselFinder)'}
+              {aisOn && aisStatus !== 'wide' && vessels.length === 0
+                ? 'Open Waters: 0 · VesselFinder öffnen'
+                : 'Weltweit-AIS (VesselFinder)'}
             </button>
           )}
           {layers.wind && centerWind && (
@@ -2113,7 +2145,10 @@ export function ChartScreen({
               <span className="text-xs font-bold text-ink">Weltweit-AIS (VesselFinder)</span>
               <button
                 type="button"
-                onClick={() => setVfOpen(false)}
+                onClick={() => {
+                  vfDismissedRef.current = true
+                  setVfOpen(false)
+                }}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 text-xs font-semibold text-ink"
               >
                 <X className="size-4" />

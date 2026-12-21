@@ -33,7 +33,8 @@ export function ShipsScreen({
   onSelectOnMap,
   getChartView,
 }: ShipsScreenProps) {
-  const [mode, setMode] = useState<'openwaters' | 'vesselfinder'>('openwaters')
+  // null = automatisch: VesselFinder, sobald Open Waters hier 0 Schiffe meldet
+  const [modeChoice, setModeChoice] = useState<'openwaters' | 'vesselfinder' | null>(null)
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<VesselCategory | 'all'>('all')
 
@@ -50,7 +51,10 @@ export function ShipsScreen({
       .sort((a, b) => a.dist - b.dist)
   }, [vessels, query, cat, refPoint])
 
-  const noCoverage = aisOn && aisStatus !== 'wide' && vessels.length === 0
+  const noCoverage =
+    aisOn && vessels.length === 0 && (aisStatus === 'live' || aisStatus === 'poll' || aisStatus === 'error')
+  const mode: 'openwaters' | 'vesselfinder' = modeChoice ?? (noCoverage ? 'vesselfinder' : 'openwaters')
+  const setMode = (m: 'openwaters' | 'vesselfinder') => setModeChoice(m)
 
   const modeToggle = (
     <div
@@ -89,6 +93,11 @@ export function ShipsScreen({
     return (
       <div className="mx-auto flex h-full min-h-[calc(100dvh-8.5rem)] max-w-6xl flex-col gap-3 p-3 pb-24 lg:pb-4">
         {modeToggle}
+        {noCoverage && (
+          <div className="shrink-0 rounded-xl border border-[var(--accent)] bg-surface px-3 py-2 text-xs font-semibold text-ink shadow-sm">
+            Open Waters: 0 Schiffe hier — VesselFinder aktiv
+          </div>
+        )}
         <VesselFinderEmbed getView={getChartView} className="min-h-[420px] flex-1" />
       </div>
     )
@@ -203,6 +212,7 @@ export function ShipsScreen({
               <Globe className="size-4" />
               VesselFinder Live-AIS öffnen
             </button>
+            <VesselFinderEmbed getView={getChartView} className="mt-3 h-[62dvh] min-h-[420px]" />
           </div>
         )}
 
