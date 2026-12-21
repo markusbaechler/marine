@@ -97,6 +97,7 @@ export default function App() {
 
   // Cross-tab triggers for ChartScreen & LogbuchScreen
   const [dropWaypointRequest, setDropWaypointRequest] = useState(0)
+  const [editRouteRequest, setEditRouteRequest] = useState(0)
   const [layerPresetRequest, setLayerPresetRequest] = useState<{ layer: 'wind' | 'radar'; nonce: number } | null>(null)
   const [openToolRequest, setOpenToolRequest] = useState<{ panel: 'anchor' | 'nav'; nonce: number } | null>(null)
   const [openLogFormNonce, setOpenLogFormNonce] = useState(0)
@@ -156,6 +157,12 @@ export default function App() {
 
   const handleJumpToMap = useCallback((pt?: LatLon) => {
     if (pt) setFlyTarget({ lat: pt.lat, lon: pt.lon, zoom: 11.5, nonce: Date.now() })
+    setWorld('meer')
+    setMeerTab('karte')
+  }, [])
+
+  const handleEditRouteOnMap = useCallback(() => {
+    setEditRouteRequest((n) => n + 1)
     setWorld('meer')
     setMeerTab('karte')
   }, [])
@@ -260,6 +267,7 @@ export default function App() {
             flyTarget={flyTarget}
             onGoHome={goHome}
             dropWaypointRequest={dropWaypointRequest}
+            editRouteRequest={editRouteRequest}
             layerPresetRequest={layerPresetRequest}
             openToolRequest={openToolRequest}
           />
@@ -290,6 +298,7 @@ export default function App() {
             onToggleNav={() => setNavActive((a) => !a)}
             onJumpToMap={handleJumpToMap}
             onPickOnMap={handlePickWaypointOnMap}
+            onEditOnMap={handleEditRouteOnMap}
             onGoHome={goHome}
           />
         )}

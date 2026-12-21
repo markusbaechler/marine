@@ -7,6 +7,7 @@ import {
   Compass,
   Download,
   MapPin,
+  Pencil,
   Navigation,
   Plus,
   RotateCcw,
@@ -50,6 +51,7 @@ interface RouteScreenProps {
   onToggleNav: () => void
   onJumpToMap: (pt?: LatLon) => void
   onPickOnMap?: () => void
+  onEditOnMap?: () => void
   onGoHome?: () => void
 }
 
@@ -64,6 +66,7 @@ export function RouteScreen({
   onToggleNav,
   onJumpToMap,
   onPickOnMap,
+  onEditOnMap,
   onGoHome,
 }: RouteScreenProps) {
   const t = I18N[lang]
@@ -244,6 +247,18 @@ export function RouteScreen({
           </div>
         </div>
       </div>
+
+      {onEditOnMap && (
+        <button
+          type="button"
+          onClick={onEditOnMap}
+          data-testid="toern-edit-on-map"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-[var(--accent)] bg-surface px-3 text-sm font-bold text-accent shadow-xs"
+        >
+          <Pencil className="size-4" />
+          {lang === 'de' ? 'Auf Karte bearbeiten' : 'Edit on chart'}
+        </button>
+      )}
 
       {/* Primary Thumb-Friendly Actions: + Wegpunkt suchen & Auf Karte tippen */}
       <div className="grid grid-cols-2 gap-2.5">

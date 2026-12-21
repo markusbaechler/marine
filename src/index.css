@@ -155,3 +155,76 @@ body,
 [data-mode="night"] .chart-satellite .maplibregl-canvas {
   filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(9) brightness(0.42) contrast(1.25);
 }
+
+/* Wegpunkt-Pins und Mittelpunkt-Griffe fuer das Live-Bearbeiten der Route */
+.marine-wp-marker {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.marine-wp-marker .marine-wp-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #ff5a1f;
+  color: #fff;
+  font: 700 13px/1 system-ui, sans-serif;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.marine-wp-marker.is-edit .marine-wp-pin {
+  width: 30px;
+  height: 30px;
+  box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.35), 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.marine-wp-marker.is-target .marine-wp-pin {
+  box-shadow: 0 0 0 4px #00e5ff, 0 1px 4px rgba(0, 0, 0, 0.45);
+  animation: marine-target-pulse 1.8s ease-in-out infinite;
+}
+@keyframes marine-target-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px #00e5ff, 0 1px 4px rgba(0, 0, 0, 0.45); }
+  50% { box-shadow: 0 0 0 8px rgba(0, 229, 255, 0.35), 0 1px 4px rgba(0, 0, 0, 0.45); }
+}
+.marine-wp-marker.is-selected .marine-wp-pin {
+  background: #f2b705;
+  color: #1f1300;
+}
+.marine-mid-marker {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 9999px;
+  border: 2px dashed #ff5a1f;
+  background: rgba(255, 255, 255, 0.92);
+  color: #c2410c;
+  font: 800 18px/1 system-ui, sans-serif;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+[data-mode="night"] .marine-wp-marker .marine-wp-pin {
+  background: #b71c1c;
+  border-color: #ff6b6b;
+  color: #ffe0e0;
+}
+[data-mode="night"] .marine-wp-marker.is-target .marine-wp-pin {
+  box-shadow: 0 0 0 4px #ff3b30, 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+[data-mode="night"] .marine-mid-marker {
+  background: rgba(20, 0, 0, 0.92);
+  border-color: #d32f2f;
+  color: #ff6b6b;
+}
+:root { --brg-accent: #0284c7; }
+[data-mode="night"] { --brg-accent: #ff6b6b; }
+[data-mode="dusk"] { --brg-accent: #38bdf8; }

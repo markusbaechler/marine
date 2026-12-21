@@ -16,6 +16,9 @@ import {
   Plus,
   Radio,
   Route as RouteIcon,
+  Pencil,
+  Undo2,
+  ArrowLeftRight,
   Ruler,
   Search,
   Ship,
@@ -81,6 +84,21 @@ import {
 } from '../lib/windField'
 import { LAKE_RULES, ZONES } from '../lib/zones'
 import { approachLineCoords, formatBearing, formatLegDistance, legToWaypoint } from '../lib/navLeg'
+import {
+  activeIndexAfterInsert,
+  activeIndexAfterRemove,
+  activeIndexAfterReverse,
+  appendWaypoint,
+  insertWaypointAt,
+  legInfo,
+  legMidpoint,
+  moveWaypoint,
+  removeWaypoint,
+  renameWaypoint,
+  reverseWaypoints,
+  routeDistanceNm,
+} from '../lib/routeEdit'
+import { cogVectorLengthNm, courseDeviationDeg, destinationPoint, steeringSide } from '../lib/navCourse'
 
 import type { LogbookPrefill } from './LogbuchScreen'
 
@@ -125,7 +143,7 @@ function loadSeascapeStyle(safety: number): Promise<maplibregl.StyleSpecificatio
   }
   return pr
 }
-const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'approach', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']
+const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'route-legs', 'approach', 'cog-vector', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']
 
 const KIEL_START: LatLon = { lat: 54.3667, lon: 10.15 }
 const LAGO_START: LatLon = { lat: 46.08, lon: 8.71 }
@@ -165,6 +183,7 @@ interface ChartScreenProps {
   // Native navigation & cross-tab triggers
   onGoHome?: () => void
   dropWaypointRequest?: number
+  editRouteRequest?: number
   layerPresetRequest?: { layer: 'wind' | 'radar'; nonce: number } | null
   openToolRequest?: { panel: 'anchor' | 'nav'; nonce: number } | null
 }
@@ -274,6 +293,7 @@ export function ChartScreen({
   flyTarget,
   onGoHome,
   dropWaypointRequest,
+  editRouteRequest,
   layerPresetRequest,
   openToolRequest,
 }: ChartScreenProps) {
@@ -308,6 +328,24 @@ export function ChartScreen({
   // Explicit tap-to-drop mode (so normal panning NEVER accidentally adds waypoints!)
   const [dropWaypointMode, setDropWaypointMode] = useState(false)
   const [navIndex, setNavIndex] = useState(0)
+  // Live-Bearbeiten der Route direkt auf der Karte
+  const [editRouteMode, setEditRouteMode] = useState(false)
+  const editRouteModeRef = useRef(false)
+  editRouteModeRef.current = editRouteMode
+  const [undoStack, setUndoStack] = useState<Waypoint[][]>([])
+  const [selectedWpId, setSelectedWpId] = useState<string | null>(null)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !map.getLayer('route-leg-labels')) return
+    try {
+      map.setLayoutProperty('route-leg-labels', 'text-offset', editRouteMode ? [0, -1.3] : [0, 1.1])
+    } catch {}
+  }, [mapReady, editRouteMode])
+  const [wpNameDraft, setWpNameDraft] = useState('')
+  const wpMarkersRef = useRef<Map<string, maplibregl.Marker>>(new Map())
+  const midMarkersRef = useRef<maplibregl.Marker[]>([])
+  const draggingRef = useRef(false)
+  const dragWpRef = useRef<Waypoint[] | null>(null)
 
   // Layers (Wind animated ON by default in Fahrwasser!)
   const [layers, setLayers] = useState({
@@ -645,8 +683,73 @@ export function ChartScreen({
           'circle-color': '#e11d48',
           'circle-stroke-width': 3,
           'circle-stroke-color': '#ffffff',
+          'circle-opacity': ['case', ['==', ['get', 'hasHdg'], true], 0, 1],
+          'circle-stroke-opacity': ['case', ['==', ['get', 'hasHdg'], true], 0, 1],
         },
       })
+
+      // Bootspfeil fuer Kurs ueber Grund (zeigt in Fahrtrichtung)
+      if (!map.hasImage('own-boat')) {
+        const size = 48
+        const c = document.createElement('canvas')
+        c.width = size
+        c.height = size
+        const ctx = c.getContext('2d')!
+        ctx.lineJoin = 'round'
+        ctx.beginPath()
+        ctx.moveTo(24, 3)
+        ctx.lineTo(41, 43)
+        ctx.lineTo(24, 34)
+        ctx.lineTo(7, 43)
+        ctx.closePath()
+        ctx.strokeStyle = '#ffffff'
+        ctx.lineWidth = 7
+        ctx.stroke()
+        ctx.fillStyle = '#e11d48'
+        ctx.fill()
+        ctx.strokeStyle = '#7f0d2a'
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+        const img = ctx.getImageData(0, 0, size, size)
+        map.addImage('own-boat', { width: size, height: size, data: new Uint8Array(img.data.buffer) }, { pixelRatio: 2 })
+      }
+      // Aktives Ziel: heller Cyan-Ring
+      map.addLayer({
+        id: 'route-active-ring',
+        type: 'circle',
+        source: 'route',
+        filter: ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', 'target'], true]],
+        paint: { 'circle-radius': 19, 'circle-color': 'rgba(0,229,255,0.18)', 'circle-stroke-color': '#00e5ff', 'circle-stroke-width': 3.5 },
+      }, 'route-casing')
+      // Schenkel-Beschriftung (Distanz · Kurs)
+      map.addLayer({
+        id: 'route-leg-labels',
+        type: 'symbol',
+        source: 'route-legs',
+        layout: {
+          'text-field': ['get', 'label'],
+          'text-font': ['Noto Sans SemiBold'],
+          'text-size': 11,
+          'text-offset': [0, 1.1],
+          'text-allow-overlap': false,
+        },
+        paint: { 'text-color': '#7a2400', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+      })
+      // COG-Vorausvektor (gestrichelt, wohin das Boot gerade faehrt)
+      map.addLayer({
+        id: 'cog-vector-line',
+        type: 'line',
+        source: 'cog-vector',
+        paint: { 'line-color': '#e11d48', 'line-width': 2.5, 'line-dasharray': [1.5, 1.8], 'line-opacity': 0.9 },
+      })
+      map.addLayer({
+        id: 'own-boat',
+        type: 'symbol',
+        source: 'own',
+        filter: ['==', ['get', 'hasHdg'], true],
+        layout: { 'icon-image': 'own-boat', 'icon-rotate': ['get', 'hdg'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+      })
+      map.setPaintProperty('own-pt', 'circle-opacity', 1)
 
       setMapReady(true)
       {
@@ -894,6 +997,16 @@ export function ChartScreen({
         setMeasurePts((prev) => [...prev, pt])
         return
       }
+      if (editRouteModeRef.current) {
+        const cur = waypointsRef.current
+        pushUndoRef.current(cur)
+        onChangeWaypoints(appendWaypoint(cur, pt.lat, pt.lon))
+        setSelectedWpId(null)
+        return
+      }
+      if (selectedWpIdRef.current) {
+        setSelectedWpId(null)
+      }
       if (dropModeRef.current) {
         const cur = waypointsRef.current
         onChangeWaypoints([
@@ -988,10 +1101,21 @@ export function ChartScreen({
     src?.setData({
       type: 'FeatureCollection',
       features: ownPos
-        ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [ownPos.lon, ownPos.lat] }, properties: {} }]
+        ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [ownPos.lon, ownPos.lat] }, properties: { hdg: fix?.heading ?? 0, hasHdg: fix?.heading != null } }]
         : [],
     })
-  }, [mapReady, ownPos])
+    const cogSrc = mapRef.current.getSource('cog-vector') as maplibregl.GeoJSONSource | undefined
+    const hdg = fix?.heading
+    const moving = fix?.speedKn == null || fix.speedKn >= 0.4
+    if (cogSrc) {
+      if (ownPos && hdg != null && Number.isFinite(hdg) && moving) {
+        const end = destinationPoint(ownPos.lat, ownPos.lon, hdg, cogVectorLengthNm(fix?.speedKn))
+        cogSrc.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: [[ownPos.lon, ownPos.lat], [end.lon, end.lat]] }, properties: {} }] })
+      } else {
+        cogSrc.setData({ type: 'FeatureCollection', features: [] })
+      }
+    }
+  }, [mapReady, ownPos, fix?.heading, fix?.speedKn])
 
   // Sync Track
   useEffect(() => {
@@ -1050,7 +1174,7 @@ export function ChartScreen({
     const features: GeoJSON.Feature[] = waypoints.map((w, idx) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [w.lon, w.lat] },
-      properties: { active: navActive && idx === navIndex, name: w.name, idx: idx + 1 },
+      properties: { active: navActive && idx === navIndex, target: idx === navIndex, name: w.name, idx: idx + 1 },
     }))
     if (waypoints.length >= 2) {
       features.push({
@@ -1060,19 +1184,31 @@ export function ChartScreen({
       })
     }
     src.setData({ type: 'FeatureCollection', features })
-  }, [mapReady, waypoints, navActive, navIndex])
+    const legSrc = mapRef.current.getSource('route-legs') as maplibregl.GeoJSONSource | undefined
+    if (legSrc) {
+      const legs: GeoJSON.Feature[] = []
+      for (let i = 1; i < waypoints.length; i++) {
+        const a = waypoints[i - 1]
+        const b = waypoints[i]
+        const mid = legMidpoint(a, b)
+        const info = legInfo(a, b)
+        legs.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [mid.lon, mid.lat] }, properties: { label: formatLegDistance(info.distanceNm, revier === 'lago') + ' · ' + formatBearing(info.bearingDeg) } })
+      }
+      legSrc.setData({ type: 'FeatureCollection', features: legs })
+    }
+  }, [mapReady, waypoints, navActive, navIndex, revier])
 
-  // Sync Anfahrtsschenkel: eigene Position (GPS bzw. manuelle Position) -> WP 1
+  // Sync Zielkurs-Linie: eigene Position (GPS bzw. manuelle Position) -> aktives Ziel
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
     const src = mapRef.current.getSource('approach') as maplibregl.GeoJSONSource | undefined
     if (!src) return
-    const coords = approachLineCoords(ownPos, waypoints, 0)
+    const coords = approachLineCoords(ownPos, waypoints, Math.min(navIndex, Math.max(0, waypoints.length - 1)))
     src.setData({
       type: 'FeatureCollection',
       features: coords ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} }] : [],
     })
-  }, [mapReady, ownPos, waypoints])
+  }, [mapReady, ownPos, waypoints, navIndex])
 
   // Basiskarte umschalten (Ozean / Satellit / Vektor)
   useEffect(() => {
@@ -1694,6 +1830,230 @@ export function ChartScreen({
                 ? t.anchorWatch
                 : ''
 
+
+  // ---- Live-Routenbearbeitung auf der Karte ----
+  const selectedWpIdRef = useRef<string | null>(null)
+  selectedWpIdRef.current = selectedWpId
+  const navIndexRef = useRef(navIndex)
+  navIndexRef.current = navIndex
+  const pushUndo = (snapshot: Waypoint[]) => setUndoStack((st) => [...st.slice(-29), snapshot.map((w) => ({ ...w }))])
+  const pushUndoRef = useRef(pushUndo)
+  pushUndoRef.current = pushUndo
+
+  const startEditRoute = () => {
+    setPanel(null)
+    setSearchOpen(false)
+    setDropWaypointMode(false)
+    setSelectedWpId(null)
+    setEditRouteMode(true)
+  }
+  const finishEditRoute = () => {
+    setEditRouteMode(false)
+    setSelectedWpId(null)
+    setUndoStack([])
+  }
+  const undoEdit = () => {
+    setUndoStack((st) => {
+      if (!st.length) return st
+      const prev = st[st.length - 1]
+      onChangeWaypoints(prev)
+      setNavIndex((i) => Math.max(0, Math.min(i, prev.length - 1)))
+      return st.slice(0, -1)
+    })
+    setSelectedWpId(null)
+  }
+
+  useEffect(() => {
+    if (!editRouteRequest) return
+    startEditRoute()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editRouteRequest])
+
+  // Aktives Ziel begrenzen, wenn Wegpunkte geloescht werden
+  useEffect(() => {
+    if (navIndex > 0 && navIndex >= waypoints.length) setNavIndex(Math.max(0, waypoints.length - 1))
+  }, [waypoints.length, navIndex])
+
+  // Route waehrend des Ziehens direkt in die Quellen zeichnen (ohne React-Render)
+  const paintRouteLive = (wps: Waypoint[]) => {
+    const map = mapRef.current
+    if (!map) return
+    const routeSrc = map.getSource('route') as maplibregl.GeoJSONSource | undefined
+    if (routeSrc) {
+      const features: GeoJSON.Feature[] = wps.map((w, idx) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [w.lon, w.lat] },
+        properties: { active: navActive && idx === navIndexRef.current, target: idx === navIndexRef.current, name: w.name, idx: idx + 1 },
+      }))
+      if (wps.length >= 2) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: wps.map((w) => [w.lon, w.lat]) }, properties: {} })
+      routeSrc.setData({ type: 'FeatureCollection', features })
+    }
+    const legSrc = map.getSource('route-legs') as maplibregl.GeoJSONSource | undefined
+    if (legSrc) {
+      const legs: GeoJSON.Feature[] = []
+      for (let i = 1; i < wps.length; i++) {
+        const mid = legMidpoint(wps[i - 1], wps[i])
+        const info = legInfo(wps[i - 1], wps[i])
+        legs.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [mid.lon, mid.lat] }, properties: { label: formatLegDistance(info.distanceNm, revier === 'lago') + ' · ' + formatBearing(info.bearingDeg) } })
+      }
+      legSrc.setData({ type: 'FeatureCollection', features: legs })
+    }
+    const appr = map.getSource('approach') as maplibregl.GeoJSONSource | undefined
+    if (appr) {
+      const coords = approachLineCoords(ownPos, wps, Math.min(navIndexRef.current, Math.max(0, wps.length - 1)))
+      appr.setData({ type: 'FeatureCollection', features: coords ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} }] : [] })
+    }
+    // Mittelpunkt-Griffe der angrenzenden Schenkel mitfuehren
+    if (editRouteModeRef.current) {
+      midMarkersRef.current.forEach((m) => {
+        const i = Number(m.getElement().dataset.leg ?? '-1')
+        if (i >= 0 && wps[i] && wps[i + 1]) {
+          const mid = legMidpoint(wps[i], wps[i + 1])
+          m.setLngLat([mid.lon, mid.lat])
+        }
+      })
+    }
+  }
+
+  // Wegpunkt-Pins (ziehbar) und Mittelpunkt-«+»-Griffe als MapLibre-Marker
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    if (draggingRef.current) return
+    const markers = wpMarkersRef.current
+    const ids = new Set(waypoints.map((w) => w.id))
+    for (const [id, m] of markers) {
+      if (!ids.has(id)) {
+        m.remove()
+        markers.delete(id)
+      }
+    }
+    waypoints.forEach((w, idx) => {
+      let m = markers.get(w.id)
+      if (!m) {
+        const el = document.createElement('button')
+        el.type = 'button'
+        el.className = 'marine-wp-marker'
+        el.dataset.wpId = w.id
+        el.innerHTML = '<span class="marine-wp-pin"></span>'
+        m = new maplibregl.Marker({ element: el, draggable: true, anchor: 'center' }).setLngLat([w.lon, w.lat]).addTo(map)
+        markers.set(w.id, m)
+        let moved = false
+        m.on('dragstart', () => {
+          draggingRef.current = true
+          moved = false
+          dragWpRef.current = waypointsRef.current.map((x) => ({ ...x }))
+        })
+        m.on('drag', () => {
+          moved = true
+          const ll = m!.getLngLat()
+          dragWpRef.current = moveWaypoint(dragWpRef.current ?? waypointsRef.current, w.id, ll.lat, ll.lng)
+          paintRouteLive(dragWpRef.current)
+        })
+        m.on('dragend', () => {
+          const ll = m!.getLngLat()
+          const before = waypointsRef.current
+          draggingRef.current = false
+          dragWpRef.current = null
+          if (moved) {
+            pushUndoRef.current(before)
+            onChangeWaypoints(moveWaypoint(before, w.id, ll.lat, ll.lng))
+          }
+          window.setTimeout(() => { moved = false }, 0)
+        })
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation()
+          if (moved) return
+          setSelectedWpId((cur) => (cur === w.id ? null : w.id))
+        })
+      }
+      m.setLngLat([w.lon, w.lat])
+      const el = m.getElement()
+      const pin = el.querySelector('.marine-wp-pin') as HTMLElement | null
+      if (pin) pin.textContent = String(idx + 1)
+      el.dataset.testid = 'wp-marker-' + (idx + 1)
+      el.setAttribute('aria-label', w.name)
+      el.classList.toggle('is-target', idx === navIndex)
+      el.classList.toggle('is-edit', editRouteMode)
+      el.classList.toggle('is-selected', selectedWpId === w.id)
+    })
+
+    // Mittelpunkt-Griffe nur im Bearbeiten-Modus
+    for (const m of midMarkersRef.current) m.remove()
+    midMarkersRef.current = []
+    if (editRouteMode && waypoints.length >= 2) {
+      for (let i = 0; i < waypoints.length - 1; i++) {
+        const mid = legMidpoint(waypoints[i], waypoints[i + 1])
+        const el = document.createElement('button')
+        el.type = 'button'
+        el.className = 'marine-mid-marker'
+        el.dataset.leg = String(i)
+        el.dataset.testid = 'mid-handle-' + (i + 1)
+        el.setAttribute('aria-label', lang === 'de' ? 'Wegpunkt einfuegen' : 'Insert waypoint')
+        el.textContent = '+'
+        const m = new maplibregl.Marker({ element: el, draggable: true, anchor: 'center' }).setLngLat([mid.lon, mid.lat]).addTo(map)
+        midMarkersRef.current.push(m)
+        let moved = false
+        let insertedId: string | null = null
+        let base: Waypoint[] = []
+        m.on('dragstart', () => {
+          draggingRef.current = true
+          moved = false
+          base = waypointsRef.current.map((x) => ({ ...x }))
+          const ll = m.getLngLat()
+          const ins = insertWaypointAt(base, i + 1, ll.lat, ll.lng)
+          insertedId = ins[i + 1].id
+          dragWpRef.current = ins
+        })
+        m.on('drag', () => {
+          moved = true
+          if (!insertedId) return
+          const ll = m.getLngLat()
+          dragWpRef.current = moveWaypoint(dragWpRef.current ?? base, insertedId, ll.lat, ll.lng)
+          paintRouteLive(dragWpRef.current)
+        })
+        m.on('dragend', () => {
+          draggingRef.current = false
+          const result = dragWpRef.current
+          dragWpRef.current = null
+          if (moved && result) {
+            pushUndoRef.current(base)
+            onChangeWaypoints(result)
+            setNavIndex((a) => activeIndexAfterInsert(a, i + 1))
+          }
+        })
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation()
+          if (moved) return
+          const cur = waypointsRef.current
+          if (!cur[i] || !cur[i + 1]) return
+          const mp = legMidpoint(cur[i], cur[i + 1])
+          pushUndoRef.current(cur)
+          onChangeWaypoints(insertWaypointAt(cur, i + 1, mp.lat, mp.lon))
+          setNavIndex((a) => activeIndexAfterInsert(a, i + 1))
+        })
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, waypoints, editRouteMode, navIndex, selectedWpId, lang])
+
+  useEffect(() => {
+    const markers = wpMarkersRef.current
+    return () => {
+      for (const m of markers.values()) m.remove()
+      markers.clear()
+      for (const m of midMarkersRef.current) m.remove()
+      midMarkersRef.current = []
+    }
+  }, [])
+
+  const selectedWpIndex = selectedWpId ? waypoints.findIndex((w) => w.id === selectedWpId) : -1
+  const selectedWp = selectedWpIndex >= 0 ? waypoints[selectedWpIndex] : null
+  useEffect(() => {
+    if (selectedWp) setWpNameDraft(selectedWp.name)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWpId])
+
   // Single compact bottom-left status pill (never overlapping pills!)
   const statusPill = (() => {
     if (anchor.watching) {
@@ -1742,7 +2102,15 @@ export function ChartScreen({
   // Live-Nav-HUD: sichtbar, sobald GPS aktiv ist (auch während «GPS sucht…»)
   const navHudVisible = gpsEnabled || fix != null
   const dockVisible = navHudVisible || waypoints.length >= 1
-  const targetLeg = legToWaypoint(ownPos, waypoints, 0)
+  const activeTargetIndex = Math.min(navIndex, Math.max(0, waypoints.length - 1))
+  const targetLeg = legToWaypoint(ownPos, waypoints, activeTargetIndex)
+  const cogDeg = fix?.heading != null && Number.isFinite(fix.heading) ? ((fix.heading % 360) + 360) % 360 : null
+  const steer = (() => {
+    if (cogDeg == null || !targetLeg || !waypoints.length) return null
+    if (fix?.speedKn != null && fix.speedKn < 0.4) return null
+    const delta = courseDeviationDeg(cogDeg, targetLeg.bearingDeg)
+    return { delta, side: steeringSide(delta) }
+  })()
   const hudWaiting = gpsEnabled && !fix
   const hudPrimary =
     revier === 'lago'
@@ -1821,7 +2189,65 @@ export function ChartScreen({
             </button>
           )}
 
-          {/* Floating Search Pill */}
+          {/* Live-Bearbeiten: kompakte Bearbeiten-Leiste ersetzt die Suche */}
+          {editRouteMode ? (
+            <div className="pointer-events-auto flex min-h-11 flex-1 items-center gap-1.5 rounded-full border border-[var(--accent)] bg-surface/96 py-1 pr-1 pl-3 shadow-md backdrop-blur-xl" data-testid="route-edit-bar">
+              <Pencil className="size-4 shrink-0 text-accent" />
+              <div className="min-w-0 flex-1 leading-tight">
+                <div className="truncate text-xs font-bold text-ink">{lang === 'de' ? 'Törn bearbeiten' : 'Edit route'}</div>
+                <div className="truncate font-mono-num text-[11px] text-muted">
+                  {waypoints.length} WP · {routeDistanceNm(waypoints).toFixed(1)} nm
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!waypoints.length) return
+                  pushUndo(waypoints)
+                  onChangeWaypoints(reverseWaypoints(waypoints))
+                  setNavIndex((a) => activeIndexAfterReverse(a, waypoints.length))
+                }}
+                disabled={!waypoints.length}
+                aria-label={lang === 'de' ? 'Route umkehren' : 'Reverse route'}
+                className="grid size-9 shrink-0 place-items-center rounded-full text-ink disabled:opacity-35"
+              >
+                <ArrowLeftRight className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!waypoints.length) return
+                  pushUndo(waypoints)
+                  onChangeWaypoints([])
+                  setNavIndex(0)
+                  setSelectedWpId(null)
+                }}
+                disabled={!waypoints.length}
+                aria-label={lang === 'de' ? 'Route leeren' : 'Clear route'}
+                className="grid size-9 shrink-0 place-items-center rounded-full text-ink disabled:opacity-35"
+              >
+                <Trash2 className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={undoEdit}
+                disabled={!undoStack.length}
+                aria-label={lang === 'de' ? 'Rückgängig' : 'Undo'}
+                data-testid="route-undo"
+                className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-ink disabled:opacity-35"
+              >
+                <Undo2 className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={finishEditRoute}
+                data-testid="route-edit-done"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-xs font-bold"
+              >
+                <Check className="size-3.5" /> {lang === 'de' ? 'Fertig' : 'Done'}
+              </button>
+            </div>
+          ) : (
           <form
             onSubmit={handleSearch}
             className="pointer-events-auto flex min-h-11 flex-1 items-center gap-2 rounded-full border border-line bg-surface/94 px-3.5 shadow-md backdrop-blur-xl"
@@ -1855,6 +2281,7 @@ export function ChartScreen({
               </button>
             )}
           </form>
+          )}
         </div>
 
         {/* Search Dropdown Overlay (closes immediately on result selection!) */}
@@ -2009,7 +2436,7 @@ export function ChartScreen({
 
       {/* Compact On-Map 72h Wind/Weather Timeline OR RainViewer Radar Timeline */}
       {!panel && (layers.wind || layers.clouds) && wxGrid && (
-        <div className={'absolute ' + (dockVisible ? 'bottom-[3.75rem]' : 'bottom-2') + ' left-2 right-[4.5rem] z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-2.5 py-1.5 shadow-lg backdrop-blur-xl'} data-testid="wx-timeline">
+        <div className={'absolute ' + (dockVisible ? (editRouteMode ? 'bottom-[5.1rem]' : 'bottom-[5.1rem]') : 'bottom-2') + ' left-2 right-[4.5rem] z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-2.5 py-1.5 shadow-lg backdrop-blur-xl'} data-testid="wx-timeline">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-ink">
             {layers.wind ? <Wind className="size-3.5 text-accent" /> : <Waves className="size-3.5 text-accent" />}
             <span>{layers.wind ? (lang === 'de' ? 'Wind-Simulation' : 'Wind Simulation') : lang === 'de' ? 'Wolken & Regen' : 'Clouds & Rain'}</span>
@@ -2073,7 +2500,7 @@ export function ChartScreen({
       )}
 
       {!panel && layers.radar && radarFrames.length > 0 && !layers.wind && !layers.clouds && (
-        <div className={'absolute ' + (dockVisible ? 'bottom-[3.75rem]' : 'bottom-2') + ' left-2 right-[4.5rem] z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-2.5 py-1.5 shadow-lg backdrop-blur-xl'} data-testid="radar-timeline">
+        <div className={'absolute ' + (dockVisible ? (editRouteMode ? 'bottom-[5.1rem]' : 'bottom-[5.1rem]') : 'bottom-2') + ' left-2 right-[4.5rem] z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-2.5 py-1.5 shadow-lg backdrop-blur-xl'} data-testid="radar-timeline">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-ink">
             <CloudRain className="size-3.5 text-accent" />
             <span>Regenradar</span>
@@ -2116,69 +2543,197 @@ export function ChartScreen({
         </div>
       )}
 
-      {/* Docked Instrumentenleiste: SOG · COG · Ziel WP 1 (ueber der Tab-Leiste, ohne Ueberlappung) */}
+      {/* Docked Navigationsleiste: Fahrt (SOG) · Kurs (COG) · Zielkurs (BRG) · Ziel/Distanz + Steuerhilfe */}
       {dockVisible && (
         <div
-          className="absolute inset-x-0 bottom-0 z-20 grid h-[3.25rem] grid-cols-3 divide-x divide-[var(--line)] border-t border-line bg-surface/95 text-ink backdrop-blur-xl"
+          className="absolute inset-x-0 bottom-0 z-20 flex h-[4.6rem] flex-col border-t border-line bg-surface/95 text-ink backdrop-blur-xl"
           role="group"
-          aria-label={lang === 'de' ? 'Instrumente' : 'Instruments'}
+          aria-label={lang === 'de' ? 'Navigationsinstrumente' : 'Navigation instruments'}
           data-testid="instrument-bar"
         >
-          <button type="button" onClick={() => setPanel('nav')} className="flex min-w-0 flex-col items-center justify-center px-2 text-center">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-muted">SOG</span>
-            <span className="flex items-baseline gap-1 font-mono-num leading-none">
-              <span className="text-xl font-bold tabular-nums">{hudWaiting ? '–' : hudPrimary.value}</span>
-              <span className="text-[11px] font-semibold text-muted">{hudPrimary.unit}</span>
-            </span>
-            <span className="font-mono-num text-[10px] leading-tight text-muted">{hudWaiting ? '' : hudSecondary}</span>
-          </button>
-          <button type="button" onClick={() => setPanel('nav')} className="flex min-w-0 flex-col items-center justify-center px-2 text-center">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-muted">COG</span>
-            <span className="font-mono-num text-xl font-bold leading-none tabular-nums">
-              {fix?.heading != null ? `${Math.round(fix.heading) % 360}°` : '–'}
-            </span>
-            <span className="inline-flex items-center gap-1 font-mono-num text-[10px] leading-tight text-muted">
-              <span
-                className={`size-1.5 rounded-full ${
-                  fix ? 'bg-good' : geoStatus === 'denied' || geoStatus === 'error' || geoStatus === 'timeout' ? 'bg-bad' : 'bg-warn animate-pulse'
-                }`}
-              />
-              {fix
-                ? `±${fix.accuracy} m`
-                : geoStatus === 'denied'
-                  ? lang === 'de' ? 'verweigert' : 'denied'
-                  : geoStatus === 'timeout' || geoStatus === 'error' || geoStatus === 'unsupported'
-                    ? lang === 'de' ? 'kein GPS' : 'no GPS'
-                    : lang === 'de' ? 'GPS sucht…' : 'GPS…'}
-            </span>
-          </button>
-          {waypoints.length >= 1 ? (
-            <button type="button" onClick={() => setPanel('route')} className="flex min-w-0 flex-col items-center justify-center px-2 text-center" data-testid="hud-target">
-              <span className="text-[9px] font-bold uppercase tracking-wider text-muted">{lang === 'de' ? 'Ziel' : 'To'} WP 1</span>
-              <span className="flex items-baseline gap-1 font-mono-num leading-none">
-                <span className="text-xl font-bold tabular-nums">{targetLeg ? formatLegDistance(targetLeg.distanceNm, revier === 'lago').replace(/ (nm|km)$/, '') : '–'}</span>
-                <span className="text-[11px] font-semibold text-muted">{revier === 'lago' ? 'km' : 'nm'}</span>
+          <div className="flex h-[0.95rem] items-center justify-center" data-testid="steering-cue">
+            {steer ? (
+              steer.side === 'on' ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-none text-good">✓ {lang === 'de' ? 'Auf Kurs' : 'On course'}</span>
+              ) : steer.side === 'stb' ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-none text-good">
+                  → +{Math.round(steer.delta)}° {lang === 'de' ? 'Stb' : 'stbd'}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-none text-bad">
+                  ← {Math.round(Math.abs(steer.delta))}° {lang === 'de' ? 'Bb' : 'port'}
+                </span>
+              )
+            ) : (
+              <span className="text-[10px] font-semibold leading-none text-muted">
+                {waypoints.length
+                  ? cogDeg == null
+                    ? lang === 'de' ? 'Steuerhilfe ab Fahrt' : 'Steering cue once moving'
+                    : ''
+                  : revier === 'sea'
+                    ? lang === 'de' ? 'Route planen: «Route» unten rechts' : 'Plan a route: «Route» bottom right'
+                    : ''}
               </span>
-              <span className="font-mono-num text-[10px] leading-tight text-muted">
-                {targetLeg ? `${lang === 'de' ? 'Peilung' : 'BRG'} ${formatBearing(targetLeg.bearingDeg)}` : lang === 'de' ? 'keine Position' : 'no position'}
+            )}
+          </div>
+          <div className="grid min-h-0 flex-1 grid-cols-4 divide-x divide-[var(--line)] pb-1">
+            <button type="button" onClick={() => setPanel('nav')} className="flex min-w-0 flex-col items-center justify-center px-1 text-center" data-testid="hud-sog">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-muted">{lang === 'de' ? 'Fahrt' : 'SOG'}</span>
+              <span className="flex items-baseline gap-0.5 font-mono-num leading-none">
+                <span className="text-xl font-bold tabular-nums">{hudWaiting ? '–' : hudPrimary.value}</span>
+                <span className="text-[10px] font-semibold text-muted">{hudPrimary.unit}</span>
+              </span>
+              <span className="font-mono-num text-[9px] leading-tight text-muted">{hudWaiting ? '' : hudSecondary}</span>
+            </button>
+            <button type="button" onClick={() => setPanel('nav')} className="flex min-w-0 flex-col items-center justify-center px-1 text-center" data-testid="hud-cog">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-muted">{lang === 'de' ? 'Kurs' : 'COG'}</span>
+              <span className="font-mono-num text-xl font-bold leading-none tabular-nums">
+                {cogDeg != null ? formatBearing(cogDeg) : '–°'}
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono-num text-[9px] leading-tight text-muted">
+                <span
+                  className={'size-1.5 rounded-full ' + (
+                    fix ? 'bg-good' : geoStatus === 'denied' || geoStatus === 'error' || geoStatus === 'timeout' ? 'bg-bad' : 'bg-warn animate-pulse'
+                  )}
+                />
+                {fix
+                  ? '±' + fix.accuracy + ' m'
+                  : geoStatus === 'denied'
+                    ? lang === 'de' ? 'verweigert' : 'denied'
+                    : geoStatus === 'timeout' || geoStatus === 'error' || geoStatus === 'unsupported'
+                      ? lang === 'de' ? 'kein GPS' : 'no GPS'
+                      : lang === 'de' ? 'GPS sucht…' : 'GPS…'}
               </span>
             </button>
-          ) : (
-            <button type="button" onClick={statusPill.onClick} className="flex min-w-0 flex-col items-center justify-center px-2 text-center">
-              <span className="text-[9px] font-bold uppercase tracking-wider text-muted">
-                {anchor.watching ? (lang === 'de' ? 'Anker' : 'Anchor') : trip.recording ? 'Track' : 'Position'}
+            <button
+              type="button"
+              onClick={() => (waypoints.length ? setPanel('route') : revier === 'sea' ? startEditRoute() : undefined)}
+              className="flex min-w-0 flex-col items-center justify-center px-1 text-center"
+              data-testid="hud-brg"
+            >
+              <span className="text-[9px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400" style={{ color: 'var(--brg-accent, #0284c7)' }}>
+                {lang === 'de' ? 'Zielkurs' : 'BRG'}
               </span>
-              <span className="inline-flex max-w-full items-center gap-1 font-mono-num text-[11px] font-semibold leading-tight">
-                {statusPill.icon}
-                <span className="truncate">{statusPill.label}</span>
+              <span className="font-mono-num text-xl font-extrabold leading-none tabular-nums" style={{ color: 'var(--brg-accent, #0284c7)' }}>
+                {targetLeg && waypoints.length ? formatBearing(targetLeg.bearingDeg) : '–°'}
+              </span>
+              <span className="font-mono-num text-[9px] leading-tight text-muted">
+                {waypoints.length ? (targetLeg ? 'BRG' : lang === 'de' ? 'keine Position' : 'no position') : '–'}
               </span>
             </button>
-          )}
+            {waypoints.length >= 1 ? (
+              <button
+                type="button"
+                onClick={() => setNavIndex((i) => (waypoints.length > 1 ? (i + 1) % waypoints.length : 0))}
+                className="flex min-w-0 flex-col items-center justify-center px-1 text-center"
+                data-testid="hud-target"
+                aria-label={lang === 'de' ? 'Ziel-Wegpunkt wechseln' : 'Cycle target waypoint'}
+              >
+                <span className="max-w-full truncate text-[9px] font-bold uppercase tracking-wider text-muted">
+                  {lang === 'de' ? 'Ziel' : 'To'} WP {Math.min(navIndex, waypoints.length - 1) + 1}
+                  {waypoints.length > 1 ? ' ▸' : ''}
+                </span>
+                <span className="flex items-baseline gap-0.5 font-mono-num leading-none">
+                  <span className="text-xl font-bold tabular-nums">{targetLeg ? formatLegDistance(targetLeg.distanceNm, revier === 'lago').replace(/ (nm|km)$/, '') : '–'}</span>
+                  <span className="text-[10px] font-semibold text-muted">{revier === 'lago' ? 'km' : 'nm'}</span>
+                </span>
+                <span className="font-mono-num text-[9px] leading-tight text-muted">{lang === 'de' ? 'Distanz' : 'Distance'}</span>
+              </button>
+            ) : revier === 'sea' ? (
+              <button type="button" onClick={startEditRoute} className="flex min-w-0 flex-col items-center justify-center px-1 text-center" data-testid="hud-route-add">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-muted">{lang === 'de' ? 'Ziel' : 'Target'}</span>
+                <span className="inline-flex items-center gap-1 text-sm font-bold text-accent">
+                  <Plus className="size-4" /> Route
+                </span>
+              </button>
+            ) : (
+              <button type="button" onClick={statusPill.onClick} className="flex min-w-0 flex-col items-center justify-center px-1 text-center">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-muted">
+                  {anchor.watching ? (lang === 'de' ? 'Anker' : 'Anchor') : trip.recording ? 'Track' : 'Position'}
+                </span>
+                <span className="inline-flex max-w-full items-center gap-1 font-mono-num text-[11px] font-semibold leading-tight">
+                  {statusPill.icon}
+                  <span className="truncate">{statusPill.label}</span>
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Hinweis im Bearbeiten-Modus */}
+      {editRouteMode && !panel && (
+        <div
+          className="pointer-events-none absolute left-2 right-2 top-[max(6.6rem,calc(env(safe-area-inset-top,0px)+5.85rem))] z-10 flex justify-center"
+          data-testid="route-edit-hint"
+        >
+          <div className="rounded-full border border-line bg-surface/95 px-3 py-1 text-center text-[11px] font-semibold text-ink shadow-md backdrop-blur-xl">
+            {lang === 'de' ? 'Tippen = neuer WP · Ziehen = verschieben · + = einfügen' : 'Tap = new WP · Drag = move · + = insert'}
+          </div>
+        </div>
+      )}
+
+      {/* Wegpunkt-Aktionen */}
+      {selectedWp && !panel && (
+        <div
+          className={'absolute left-2 right-[4.5rem] z-30 max-w-md rounded-2xl border border-line bg-surface/97 p-2.5 shadow-xl backdrop-blur-xl ' + (dockVisible ? 'bottom-[5.1rem]' : 'bottom-3')}
+          data-testid="wp-actions"
+        >
+          <div className="flex items-center gap-2">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#ff5a1f] text-xs font-bold text-white">{selectedWpIndex + 1}</span>
+            <input
+              value={wpNameDraft}
+              onChange={(e) => setWpNameDraft(e.target.value)}
+              onBlur={() => {
+                if (wpNameDraft.trim() && wpNameDraft.trim() !== selectedWp.name) {
+                  pushUndo(waypoints)
+                  onChangeWaypoints(renameWaypoint(waypoints, selectedWpIndex, wpNameDraft))
+                }
+              }}
+              aria-label={lang === 'de' ? 'Name des Wegpunkts' : 'Waypoint name'}
+              className="min-h-9 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-2.5 text-sm font-semibold text-ink focus:outline-none"
+            />
+            <button type="button" onClick={() => setSelectedWpId(null)} aria-label={t.close} className="grid size-8 shrink-0 place-items-center rounded-full text-muted">
+              <X className="size-4" />
+            </button>
+          </div>
+          <div className="mt-1 font-mono-num text-[11px] text-muted">
+            {formatLatLon(selectedWp.lat, selectedWp.lon, coordFmt)}
+            {selectedWpIndex > 0 && waypoints[selectedWpIndex - 1]
+              ? ' · ' + formatLegDistance(legInfo(waypoints[selectedWpIndex - 1], selectedWp).distanceNm, revier === 'lago') + ' · ' + formatBearing(legInfo(waypoints[selectedWpIndex - 1], selectedWp).bearingDeg)
+              : ownPos
+                ? ' · ' + formatLegDistance(legInfo(ownPos, selectedWp).distanceNm, revier === 'lago') + ' · ' + formatBearing(legInfo(ownPos, selectedWp).bearingDeg)
+                : ''}
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setNavIndex(selectedWpIndex)
+                setSelectedWpId(null)
+              }}
+              className={'min-h-10 rounded-xl text-xs font-bold ' + (selectedWpIndex === navIndex ? 'border border-line bg-surface-2 text-muted' : 'bg-accent')}
+            >
+              {selectedWpIndex === navIndex ? (lang === 'de' ? '✓ Aktives Ziel' : '✓ Active target') : lang === 'de' ? 'Als Ziel setzen' : 'Set as target'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                pushUndo(waypoints)
+                onChangeWaypoints(removeWaypoint(waypoints, selectedWpIndex))
+                setNavIndex((a) => activeIndexAfterRemove(a, selectedWpIndex, waypoints.length - 1))
+                setSelectedWpId(null)
+              }}
+              className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl border border-[var(--bad)] text-xs font-bold text-bad"
+            >
+              <Trash2 className="size-3.5" /> {lang === 'de' ? 'Löschen' : 'Delete'}
+            </button>
+          </div>
         </div>
       )}
 
       {/* Bottom-Right Thumb Cluster: Exactly 2 Clean 48px Glass Buttons (GPS + Layers) */}
-      <div className={'absolute right-3 z-20 flex flex-col gap-2.5 ' + (dockVisible ? 'bottom-[3.75rem]' : 'bottom-4')}>
+      <div className={'absolute right-3 z-20 flex flex-col gap-2.5 ' + (dockVisible ? 'bottom-[5.1rem]' : 'bottom-4')}>
         <button
           type="button"
           onClick={() => {
@@ -2215,6 +2770,25 @@ export function ChartScreen({
           )}
         </button>
 
+        {revier === 'sea' && (
+          <button
+            type="button"
+            onClick={() => (editRouteMode ? finishEditRoute() : startEditRoute())}
+            aria-label={lang === 'de' ? 'Route bearbeiten' : 'Edit route'}
+            aria-pressed={editRouteMode}
+            data-testid="route-edit-toggle"
+            className={'relative grid size-12 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-transform active:scale-95 ' + (
+              editRouteMode ? 'border-[var(--accent)] bg-accent' : 'border-line bg-surface/94 text-ink'
+            )}
+          >
+            <RouteIcon className="size-5" />
+            {waypoints.length > 0 && !editRouteMode && (
+              <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-accent px-1 font-mono-num text-[10px] font-bold leading-5">
+                {waypoints.length}
+              </span>
+            )}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setPanel((p) => (p === 'layers' ? null : 'layers'))}
