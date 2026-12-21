@@ -72,8 +72,8 @@ export function ShipsScreen({
   onOpenChartTool,
 }: ShipsScreenProps) {
   const [section, setSection] = useState<'ships' | 'tools'>('ships')
-  // null = automatisch: VesselFinder, sobald Open Waters hier 0 Schiffe meldet
-  const [modeChoice, setModeChoice] = useState<'openwaters' | 'vesselfinder' | null>(null)
+  // VesselFinder (Weltweit) ist die primaere AIS-Ansicht; Open Waters bleibt als Liste verfuegbar
+  const [modeChoice, setModeChoice] = useState<'openwaters' | 'vesselfinder'>('vesselfinder')
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<VesselCategory | 'all'>('all')
   const [cacheNote, setCacheNote] = useState<string | null>(null)
@@ -91,9 +91,7 @@ export function ShipsScreen({
       .sort((a, b) => a.dist - b.dist)
   }, [vessels, query, cat, refPoint])
 
-  const noCoverage =
-    aisOn && vessels.length === 0 && (aisStatus === 'live' || aisStatus === 'poll' || aisStatus === 'error')
-  const aisMode: 'openwaters' | 'vesselfinder' = modeChoice ?? (noCoverage ? 'vesselfinder' : 'openwaters')
+  const aisMode: 'openwaters' | 'vesselfinder' = modeChoice
 
   const clearOfflineCache = () => {
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
@@ -163,18 +161,8 @@ export function ShipsScreen({
 
       {section === 'ships' ? (
         <div className="flex flex-1 flex-col gap-3">
-          {/* AIS Source Switch: Open Waters | VesselFinder Worldwide */}
+          {/* AIS Source Switch: VesselFinder Worldwide (Standard) | Open Waters */}
           <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setModeChoice('openwaters')}
-              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
-                aisMode === 'openwaters' ? 'border-[var(--accent)] bg-surface font-bold text-ink shadow-xs' : 'border-line bg-surface-2 text-muted'
-              }`}
-            >
-              <List className="size-3.5" />
-              Open Waters
-            </button>
             <button
               type="button"
               onClick={() => setModeChoice('vesselfinder')}
@@ -183,17 +171,22 @@ export function ShipsScreen({
               }`}
             >
               <Globe className="size-3.5" />
-              VesselFinder Weltweit
+              VesselFinder (Weltweit)
+            </button>
+            <button
+              type="button"
+              onClick={() => setModeChoice('openwaters')}
+              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
+                aisMode === 'openwaters' ? 'border-[var(--accent)] bg-surface font-bold text-ink shadow-xs' : 'border-line bg-surface-2 text-muted'
+              }`}
+            >
+              <List className="size-3.5" />
+              Open Waters (Liste)
             </button>
           </div>
 
           {aisMode === 'vesselfinder' ? (
             <div className="flex flex-1 flex-col gap-2.5">
-              {noCoverage && (
-                <div className="rounded-2xl border border-[var(--accent)] bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink shadow-xs">
-                  Open Waters: 0 Schiffe hier — VesselFinder Weltweit automatisch aktiv
-                </div>
-              )}
               <VesselFinderEmbed getView={getChartView} className="min-h-[460px] flex-1" />
             </div>
           ) : (

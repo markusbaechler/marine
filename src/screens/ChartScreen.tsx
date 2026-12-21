@@ -451,10 +451,20 @@ export function ChartScreen({
       })
 
       map.addLayer({
+        id: 'route-casing',
+        type: 'line',
+        source: 'route',
+        filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 9, 'line-opacity': 0.95 },
+      })
+      map.addLayer({
         id: 'route-line',
         type: 'line',
         source: 'route',
-        paint: { 'line-color': '#38bdf8', 'line-width': 3.5 },
+        filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ff5a1f', 'line-width': 5 },
       })
       map.addLayer({
         id: 'route-pts',
@@ -462,10 +472,28 @@ export function ChartScreen({
         source: 'route',
         filter: ['==', ['geometry-type'], 'Point'],
         paint: {
-          'circle-radius': 7,
-          'circle-color': ['case', ['==', ['get', 'active'], true], '#f2b705', '#0284c7'],
-          'circle-stroke-width': 2,
+          'circle-radius': 12,
+          'circle-color': ['case', ['==', ['get', 'active'], true], '#f2b705', '#ff5a1f'],
+          'circle-stroke-width': 3,
           'circle-stroke-color': '#fff',
+        },
+      })
+      map.addLayer({
+        id: 'route-labels',
+        type: 'symbol',
+        source: 'route',
+        filter: ['==', ['geometry-type'], 'Point'],
+        layout: {
+          'text-field': ['to-string', ['get', 'idx']],
+          'text-font': ['Noto Sans SemiBold'],
+          'text-size': 13,
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: {
+          'text-color': '#ffffff',
+          'text-halo-color': '#7a2400',
+          'text-halo-width': 1,
         },
       })
 
@@ -945,7 +973,7 @@ export function ChartScreen({
     const features: GeoJSON.Feature[] = waypoints.map((w, idx) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [w.lon, w.lat] },
-      properties: { active: navActive && idx === navIndex, name: w.name },
+      properties: { active: navActive && idx === navIndex, name: w.name, idx: idx + 1 },
     }))
     if (waypoints.length >= 2) {
       features.push({
@@ -1024,6 +1052,56 @@ export function ChartScreen({
       zoneSrc.setData({ type: 'FeatureCollection', features })
     }
   }, [mapReady, revier, layers.pois, layers.zones, poiFilter])
+
+  // Tiefenfarben intuitiv: je tiefer, desto dunkler (Standard-Seekarten faerben tiefes Wasser hell)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    const areaColor = [
+      'case',
+      ['!', ['has', 'drval1']], '#3b82b8',
+      ['<', ['get', 'drval1'], 0], '#9fe3d8',
+      ['step', ['get', 'drval1'],
+        '#a9ecec',
+        2, '#86dcef',
+        5, '#5cc3ea',
+        10, '#3a9bd6',
+        20, '#2478bd',
+        50, '#175a9c',
+        200, '#0f4478',
+        1000, '#0a3059'],
+    ]
+    const reliefColor = [
+      'interpolate', ['linear'], ['elevation'],
+      -10000, '#0a3059',
+      -1000, '#0f4478',
+      -200, '#175a9c',
+      -50, '#2478bd',
+      -20, '#3a9bd6',
+      -10, '#5cc3ea',
+      -5, '#86dcef',
+      -2, '#a9ecec',
+      0, '#a9ecec',
+      0.00390625, '#58af9c',
+      1.99609375, '#58af9c',
+      2, 'rgba(247,240,221,0.66)',
+    ]
+    try {
+      if (map.getLayer('depth-areas')) map.setPaintProperty('depth-areas', 'fill-color', areaColor as never)
+    } catch {}
+    try {
+      if (map.getLayer('depth-shading')) map.setPaintProperty('depth-shading', 'color-relief-color', reliefColor as never)
+    } catch {}
+    for (const id of ['contour-labels', 'soundings']) {
+      try {
+        if (map.getLayer(id)) {
+          map.setPaintProperty(id, 'text-color', '#0b2540')
+          map.setPaintProperty(id, 'text-halo-color', 'rgba(255,255,255,0.85)')
+          map.setPaintProperty(id, 'text-halo-width', 1.4)
+        }
+      } catch {}
+    }
+  }, [mapReady])
 
   // Toggle base Seamap layers
   useEffect(() => {
@@ -1469,17 +1547,11 @@ export function ChartScreen({
         onClick: () => setPanel('nav'),
       }
     }
-    if (revier === 'sea' && aisOn) {
-      const zeroOpen = aisStatus !== 'wide' && aisStatus !== 'connecting' && vessels.length === 0
+    if (revier === 'sea') {
+      // VesselFinder ist die primaere AIS-Ansicht: nie AIS-0 anzeigen
+      const zeroOpen = vessels.length === 0
       return {
-        label:
-          aisStatus === 'wide'
-            ? 'AIS: reinzoomen'
-            : aisStatus === 'connecting' && vessels.length === 0
-              ? 'AIS: laden…'
-              : zeroOpen
-                ? 'AIS: 0 · VesselFinder'
-                : `AIS: ${vessels.length}`,
+        label: vessels.length > 0 ? `AIS: ${vessels.length}` : 'AIS · VesselFinder',
         icon: zeroOpen ? <Globe className="size-3.5 text-teal" /> : <Ship className="size-3.5 text-accent" />,
         onClick: () => {
           if (zeroOpen) {
@@ -1998,36 +2070,39 @@ export function ChartScreen({
                 )
               })}
 
-              {revier === 'sea' && (
+            </div>
+
+            {/* AIS (Sea): VesselFinder Weltweit zuerst, Open Waters Karten-Overlay darunter */}
+            {revier === 'sea' && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    vfDismissedRef.current = false
+                    setPanel(null)
+                    setVfOpen(true)
+                  }}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-sm font-bold"
+                >
+                  <Globe className="size-4" />
+                  {lang === 'de' ? 'VesselFinder Live-AIS (Weltweit)' : 'VesselFinder Live AIS (Worldwide)'}
+                </button>
                 <button
                   type="button"
                   onClick={onToggleAis}
-                  className={`flex min-h-12 items-center gap-2.5 rounded-2xl border px-3.5 text-left text-xs font-semibold transition-colors ${
-                    aisOn
-                      ? 'border-[var(--accent)] bg-accent shadow-xs'
-                      : 'border-line bg-surface-2 text-ink'
-                  }`}
+                  aria-pressed={aisOn}
+                  className={`flex min-h-12 w-full items-center gap-2.5 rounded-2xl border px-3.5 text-left text-xs font-semibold transition-colors ${aisOn ? 'border-[var(--accent)] bg-surface-2 text-ink' : 'border-line bg-surface-2 text-muted'}`}
                 >
-                  <Radio className="size-4 shrink-0" />
-                  <span className="truncate">AIS-Schiffe ({vessels.length})</span>
+                  <Radio className="size-4 shrink-0 text-accent" />
+                  <span className="flex-1 truncate">
+                    {lang === 'de' ? 'Open Waters Karten-Overlay (Europa)' : 'Open Waters chart overlay (Europe)'}
+                    {vessels.length > 0 ? ` · ${vessels.length}` : ''}
+                  </span>
+                  <span className={`${aisOn ? 'bg-accent' : 'bg-surface text-muted'} rounded-full px-2 py-0.5 text-[10px] font-bold`}>
+                    {aisOn ? 'EIN' : 'AUS'}
+                  </span>
                 </button>
-              )}
-            </div>
-
-            {/* VesselFinder Worldwide Shortcut (Sea) */}
-            {revier === 'sea' && (
-              <button
-                type="button"
-                onClick={() => {
-                  vfDismissedRef.current = false
-                  setPanel(null)
-                  setVfOpen(true)
-                }}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--teal)] bg-surface-2 px-4 text-xs font-bold text-teal"
-              >
-                <Globe className="size-4" />
-                {lang === 'de' ? 'Weltweit-AIS (VesselFinder) öffnen' : 'Open Worldwide AIS (VesselFinder)'}
-              </button>
+              </div>
             )}
 
             {/* Lago POI Filter & Rules */}

@@ -57,6 +57,8 @@ export function HomeLauncher({
   const [lagoWind, setLagoWind] = useState<WindNow | null>(null)
   const [lake, setLake] = useState<LakeNow | null>(null)
   const [waterTemp, setWaterTemp] = useState<number | null>(null)
+  const [waterSrc, setWaterSrc] = useState<'alplakes' | 'estimate' | null>(null)
+  const [lakeErr, setLakeErr] = useState(false)
 
   const totals = useMemo(() => totalStats(entries), [entries])
   const tank = useMemo(() => tankRange(entries, totals.avgConsumptionLh), [entries, totals.avgConsumptionLh])
@@ -77,12 +79,20 @@ export function HomeLauncher({
       .catch(() => undefined)
     fetchLake()
       .then((l) => {
-        if (!cancelled) setLake(l)
+        if (!cancelled) {
+          setLake(l)
+          if (l.levelMasl == null) setLakeErr(true)
+        }
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) setLakeErr(true)
+      })
     getWaterTemp()
       .then((wt) => {
-        if (!cancelled) setWaterTemp(wt.value)
+        if (!cancelled) {
+          setWaterTemp(wt.value)
+          setWaterSrc(wt.source)
+        }
       })
       .catch(() => undefined)
     return () => {
@@ -235,29 +245,42 @@ export function HomeLauncher({
             </span>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold ${lagoAmpel.text}`}>
-              <span className={`size-2 rounded-full ${lagoAmpel.dot}`} />
-              {lagoAmpel.label}
-            </span>
-            {lake?.levelMasl != null && (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-ink">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-surface-2 px-3 py-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted">Wind</div>
+              <div className={`mt-0.5 inline-flex items-center gap-1.5 font-mono-num text-sm font-bold ${lagoAmpel.text}`}>
+                <span className={`size-2 rounded-full ${lagoAmpel.dot}`} />
+                {lagoAmpel.label}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-surface-2 px-3 py-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                {lang === 'de' ? 'Pegel · BAFU' : 'Level · FOEN'}
+              </div>
+              <div className="mt-0.5 inline-flex items-center gap-1.5 font-mono-num text-sm font-bold text-ink">
                 <Droplets className="size-3.5 text-accent" />
-                {lake.levelMasl.toFixed(2)} m
-              </span>
-            )}
-            {waterTemp != null && (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-ink">
+                {lake?.levelMasl != null ? `${lake.levelMasl.toFixed(2)} m` : lakeErr ? '–' : '…'}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-surface-2 px-3 py-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                {lang === 'de' ? 'Wasser' : 'Water'}
+                {waterSrc === 'alplakes' ? ' · Alplakes' : ''}
+              </div>
+              <div className="mt-0.5 inline-flex items-center gap-1.5 font-mono-num text-sm font-bold text-ink">
                 <Thermometer className="size-3.5 text-teal" />
-                {waterTemp.toFixed(1)} °C
-              </span>
-            )}
-            {tank.hasCurrent && tank.currentPct != null && tank.currentLiters != null && (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-ink">
+                {waterTemp != null ? `${waterTemp.toFixed(1)} °C` : '…'}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-surface-2 px-3 py-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted">Tank</div>
+              <div className="mt-0.5 inline-flex items-center gap-1.5 font-mono-num text-sm font-bold text-ink">
                 <Fuel className="size-3.5 text-accent" />
-                {Math.round(tank.currentPct)}% ({Math.round(tank.currentLiters)} L)
-              </span>
-            )}
+                {tank.hasCurrent && tank.currentPct != null && tank.currentLiters != null
+                  ? `${Math.round(tank.currentPct)}% (${Math.round(tank.currentLiters)} L)`
+                  : '–'}
+              </div>
+            </div>
           </div>
         </button>
 
