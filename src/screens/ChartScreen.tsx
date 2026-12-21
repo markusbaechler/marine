@@ -6,7 +6,6 @@ import {
   Check,
   Compass,
   Trash2,
-  Globe,
   Crosshair,
   Download,
   Layers,
@@ -26,7 +25,6 @@ import {
 } from 'lucide-react'
 import { BottomSheet } from '../components/BottomSheet'
 import { TideChart } from '../components/TideChart'
-import { VesselFinderEmbed } from '../components/VesselFinderEmbed'
 import { useAnchorWatch } from '../hooks/useAnchorWatch'
 import type { GeoFix, GeoStatus } from '../hooks/useGeoPosition'
 import { useTripRecorder } from '../hooks/useTripRecorder'
@@ -81,9 +79,26 @@ import {
   type ViewportWeatherGrid,
 } from '../lib/windField'
 import { LAKE_RULES, ZONES } from '../lib/zones'
+import { approachLineCoords, formatBearing, formatLegDistance, legToWaypoint } from '../lib/navLeg'
+
 import type { LogbookPrefill } from './LogbuchScreen'
 
 const SEAMAP_STYLE = 'https://tiles.openwaters.io/seamap/style.json'
+
+export type ChartStyle = 'ocean' | 'satellite' | 'vector'
+const BASE_STYLE_KEY = 'marine:chart-style:'
+function readChartStyle(revier: string): ChartStyle {
+  try {
+    const v = localStorage.getItem(BASE_STYLE_KEY + revier)
+    if (v === 'ocean' || v === 'satellite' || v === 'vector') return v
+  } catch {}
+  // Meer startet auf der Ozean-Bathymetrie, Lago auf der bisherigen Vektorkarte
+  return revier === 'sea' ? 'ocean' : 'vector'
+}
+
+const RASTER_BASEMAP_LAYERS = ['bm-ocean', 'bm-ocean-ref', 'bm-satellite', 'bm-sat-ref', 'bm-seamarks']
+const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'approach', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']
+
 const KIEL_START: LatLon = { lat: 54.3667, lon: 10.15 }
 const LAGO_START: LatLon = { lat: 46.08, lon: 8.71 }
 
@@ -224,7 +239,7 @@ export function ChartScreen({
   onOpenRouteTab,
   aisOn,
   onToggleAis,
-  aisStatus,
+
   onAisStatusChange,
   vessels,
   onVesselsChange,
@@ -296,32 +311,14 @@ export function ChartScreen({
   // Popups
   const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null)
   const [selectedVessel, setSelectedVessel] = useState<AisVessel | null>(null)
-  const [vfOpen, setVfOpen] = useState(false)
-  // Wenn Open Waters im Ausschnitt 0 Schiffe meldet, VesselFinder automatisch einmal öffnen
-  const vfAutoShownRef = useRef(false)
-  const vfDismissedRef = useRef(false)
-  const vfNoCoverage =
-    revier === 'sea' && aisOn && vessels.length === 0 && (aisStatus === 'live' || aisStatus === 'poll')
-  useEffect(() => {
-    if (!vfNoCoverage) {
-      vfAutoShownRef.current = false
-      return
-    }
-    if (!visible || vfAutoShownRef.current || vfDismissedRef.current) return
-    // Kein automatisches Vollbild-Overlay mehr: Es verdeckte beim Start in Regionen
-    // ohne Open-Waters-Empfänger (z. B. Malediven) die ganze Seekarte inkl. GPS/SOG-HUD.
-    // VesselFinder bleibt 1 Tipp entfernt über die Status-Pill «AIS: 0 · VesselFinder»,
-    // das Ebenen-Sheet und den AIS-Tab (dort weiterhin automatisch).
-    return
-  }, [vfNoCoverage, visible])
-
-  // Automatisch geöffnetes VesselFinder wieder schliessen, sobald Open Waters Schiffe liefert
-  useEffect(() => {
-    if (vessels.length > 0 && vfAutoShownRef.current) {
-      vfAutoShownRef.current = false
-      setVfOpen(false)
-    }
-  }, [vessels.length])
+  const [chartStyle, setChartStyleState] = useState<ChartStyle>(() => readChartStyle(revier))
+  const baseLayerIdsRef = useRef<string[]>([])
+  const setChartStyle = (st: ChartStyle) => {
+    setChartStyleState(st)
+    try {
+      localStorage.setItem(BASE_STYLE_KEY + revierRef.current, st)
+    } catch {}
+  }
   const [selectedSeamark, setSelectedSeamark] = useState<Record<string, string> | null>(null)
 
   // Measure
@@ -376,6 +373,7 @@ export function ChartScreen({
       zoom: map.getZoom(),
     }
     scaleCtrlRef.current?.setUnit(revier === 'lago' ? 'metric' : 'nautical')
+    setChartStyleState(readChartStyle(revier))
     const saved = revierViewsRef.current[revier]
     map.jumpTo({ center: saved.center, zoom: saved.zoom })
   }, [revier])
@@ -393,7 +391,7 @@ export function ChartScreen({
     })
     const scaleCtrl = new maplibregl.ScaleControl({ unit: revier === 'lago' ? 'metric' : 'nautical' })
     scaleCtrlRef.current = scaleCtrl
-    map.addControl(scaleCtrl, 'bottom-left')
+    map.addControl(scaleCtrl, 'top-left')
 
     map.on('load', () => {
       for (const cat of VESSEL_CATEGORIES) {
@@ -406,10 +404,37 @@ export function ChartScreen({
         map.addImage('ais-stale', createShipIcon('#94a3b8', 'vessel'), { pixelRatio: 2 })
       }
 
+      // Basiskarten: Esri Ozean-Bathymetrie / Esri Satellit + OpenSeaMap-Seezeichen (unter allen Overlays)
+      baseLayerIdsRef.current = (map.getStyle().layers ?? []).map((l) => l.id)
+      map.addSource('bm-ocean', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 10, attribution: 'Esri, GEBCO, NOAA, National Geographic' })
+      map.addSource('bm-ocean-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 10, attribution: 'Esri' })
+      map.addSource('bm-satellite', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' })
+      map.addSource('bm-sat-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri' })
+      map.addSource('bm-seamarks', { type: 'raster', tiles: ['https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: 'OpenSeaMap' })
+      for (const id of RASTER_BASEMAP_LAYERS) {
+        map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 120, ...(id === 'bm-sat-ref' ? { 'raster-opacity': 0.85 } : {}), ...(id === 'bm-ocean' ? { 'raster-contrast': 0.5, 'raster-saturation': 0.45, 'raster-brightness-max': 0.9 } : {}) } })
+      }
+
       const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-      for (const src of ['own', 'track', 'measure', 'route', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']) {
+      for (const src of CUSTOM_SOURCES) {
         map.addSource(src, { type: 'geojson', data: emptyFc })
       }
+
+      // Anfahrtsschenkel: eigene Position -> WP 1 (gestrichelt)
+      map.addLayer({
+        id: 'approach-casing',
+        type: 'line',
+        source: 'approach',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.95 },
+      })
+      map.addLayer({
+        id: 'approach-line',
+        type: 'line',
+        source: 'approach',
+        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        paint: { 'line-color': '#00e5ff', 'line-width': 4, 'line-dasharray': [2.2, 1.6] },
+      })
 
       map.addLayer({
         id: 'zones-fill',
@@ -985,6 +1010,55 @@ export function ChartScreen({
     src.setData({ type: 'FeatureCollection', features })
   }, [mapReady, waypoints, navActive, navIndex])
 
+  // Sync Anfahrtsschenkel: eigene Position (GPS bzw. manuelle Position) -> WP 1
+  useEffect(() => {
+    if (!mapReady || !mapRef.current) return
+    const src = mapRef.current.getSource('approach') as maplibregl.GeoJSONSource | undefined
+    if (!src) return
+    const coords = approachLineCoords(ownPos, waypoints, 0)
+    src.setData({
+      type: 'FeatureCollection',
+      features: coords ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} }] : [],
+    })
+  }, [mapReady, ownPos, waypoints])
+
+  // Basiskarte umschalten (Ozean / Satellit / Vektor)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    const raster = chartStyle !== 'vector'
+    for (const id of baseLayerIdsRef.current) {
+      if (!map.getLayer(id)) continue
+      try {
+        map.setLayoutProperty(id, 'visibility', raster ? 'none' : 'visible')
+      } catch {}
+    }
+    const vis: Record<string, boolean> = {
+      'bm-ocean': chartStyle === 'ocean',
+      'bm-ocean-ref': chartStyle === 'ocean',
+      'bm-satellite': chartStyle === 'satellite',
+      'bm-sat-ref': chartStyle === 'satellite',
+      'bm-seamarks': raster && layers.seamarks,
+    }
+    for (const [id, on] of Object.entries(vis)) {
+      if (!map.getLayer(id)) continue
+      try {
+        map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+      } catch {}
+    }
+    if (!raster) {
+      for (const l of map.getStyle().layers ?? []) {
+        if (CUSTOM_SOURCES.includes((l as { source?: string }).source ?? '')) continue
+        if (/depth|bathym|sounding|contour/i.test(l.id)) {
+          try { map.setLayoutProperty(l.id, 'visibility', layers.depths ? 'visible' : 'none') } catch {}
+        }
+        if (!/lightrail|rail|transit|road|bridge|tunnel/i.test(l.id) && /seamark|buoy|beacon|light|racon|harbour/i.test(l.id)) {
+          try { map.setLayoutProperty(l.id, 'visibility', layers.seamarks ? 'visible' : 'none') } catch {}
+        }
+      }
+    }
+  }, [mapReady, chartStyle, layers.depths, layers.seamarks])
+
   // Sync Anchor Watch
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
@@ -1109,6 +1183,12 @@ export function ChartScreen({
     if (!map || !mapReady) return
     const style = map.getStyle()
     if (!style?.layers) return
+    if (chartStyle !== 'vector') {
+      if (map.getLayer('bm-seamarks')) {
+        try { map.setLayoutProperty('bm-seamarks', 'visibility', layers.seamarks ? 'visible' : 'none') } catch {}
+      }
+      return
+    }
     for (const l of style.layers) {
       if (/depth|bathym|sounding|contour/i.test(l.id)) {
         try {
@@ -1121,7 +1201,7 @@ export function ChartScreen({
         } catch {}
       }
     }
-  }, [mapReady, layers.depths, layers.seamarks])
+  }, [mapReady, layers.depths, layers.seamarks, chartStyle])
 
   // RainViewer Radar Layer
   useEffect(() => {
@@ -1547,20 +1627,11 @@ export function ChartScreen({
         onClick: () => setPanel('nav'),
       }
     }
-    if (revier === 'sea') {
-      // VesselFinder ist die primaere AIS-Ansicht: nie AIS-0 anzeigen
-      const zeroOpen = vessels.length === 0
+    if (revier === 'sea' && aisOn && vessels.length > 0) {
       return {
-        label: vessels.length > 0 ? `AIS: ${vessels.length}` : 'AIS · VesselFinder',
-        icon: zeroOpen ? <Globe className="size-3.5 text-teal" /> : <Ship className="size-3.5 text-accent" />,
-        onClick: () => {
-          if (zeroOpen) {
-            vfDismissedRef.current = false
-            setVfOpen(true)
-          } else {
-            setPanel('layers')
-          }
-        },
+        label: `AIS: ${vessels.length}`,
+        icon: <Ship className="size-3.5 text-accent" />,
+        onClick: () => setPanel('layers'),
       }
     }
     if (layers.wind && centerWind) {
@@ -1586,6 +1657,8 @@ export function ChartScreen({
 
   // Live-Nav-HUD: sichtbar, sobald GPS aktiv ist (auch während «GPS sucht…»)
   const navHudVisible = gpsEnabled || fix != null
+  const dockVisible = navHudVisible || waypoints.length >= 1
+  const targetLeg = legToWaypoint(ownPos, waypoints, 0)
   const hudWaiting = gpsEnabled && !fix
   const hudPrimary =
     revier === 'lago'
@@ -1611,7 +1684,7 @@ export function ChartScreen({
           : null
 
   return (
-    <div className={`relative h-full w-full overflow-hidden bg-app ${navHudVisible ? 'chart-nav-hud' : ''}`}>
+    <div className={`relative h-full w-full overflow-hidden bg-app ${navHudVisible ? 'chart-nav-hud' : ''}${chartStyle === 'satellite' ? ' chart-satellite' : ''}`}>
       <div ref={mapContainerRef} className="h-full w-full" />
       <canvas ref={precipCanvasRef} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
       <canvas ref={windCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
@@ -1852,7 +1925,7 @@ export function ChartScreen({
 
       {/* Compact On-Map 72h Wind/Weather Timeline OR RainViewer Radar Timeline */}
       {!panel && (layers.wind || layers.clouds) && wxGrid && (
-        <div className={'absolute ' + (navHudVisible ? 'bottom-32' : 'bottom-18') + ' left-3 right-18 z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-xl'}>
+        <div className={'absolute ' + (dockVisible ? 'bottom-[3.75rem]' : 'bottom-2') + ' left-2 right-[4.5rem] z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-2.5 py-1.5 shadow-lg backdrop-blur-xl'} data-testid="wx-timeline">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1876,6 +1949,17 @@ export function ChartScreen({
             <span className="shrink-0 font-mono-num text-[11px] font-semibold">
               +{wxHour}h ({wxGrid.times[wxHour]?.slice(11, 16) ?? ''})
             </span>
+            <button
+              type="button"
+              onClick={() => {
+                setWxPlaying(false)
+                setLayers((prev) => ({ ...prev, wind: false, clouds: false }))
+              }}
+              aria-label={lang === 'de' ? 'Windfeld / Wetter ausblenden' : 'Hide wind / weather'}
+              className="grid size-8 shrink-0 place-items-center rounded-lg border border-line text-muted"
+            >
+              <X className="size-4" />
+            </button>
           </div>
           {layers.wind && (
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-mono-num text-muted">
@@ -1901,7 +1985,7 @@ export function ChartScreen({
       )}
 
       {!panel && layers.radar && radarFrames.length > 0 && !layers.wind && !layers.clouds && (
-        <div className={'absolute ' + (navHudVisible ? 'bottom-32' : 'bottom-18') + ' left-3 right-18 z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-xl'}>
+        <div className={'absolute ' + (dockVisible ? 'bottom-[3.75rem]' : 'bottom-2') + ' left-2 right-[4.5rem] z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-2.5 py-1.5 shadow-lg backdrop-blur-xl'} data-testid="radar-timeline">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1925,35 +2009,45 @@ export function ChartScreen({
             <span className="shrink-0 font-mono-num text-[11px] font-semibold">
               {new Date(radarFrames[radarIdx].time * 1000).toTimeString().slice(0, 5)}
             </span>
+            <button
+              type="button"
+              onClick={() => {
+                setRadarPlaying(false)
+                setLayers((prev) => ({ ...prev, radar: false }))
+              }}
+              aria-label={lang === 'de' ? 'Regenradar ausblenden' : 'Hide rain radar'}
+              className="grid size-8 shrink-0 place-items-center rounded-lg border border-line text-muted"
+            >
+              <X className="size-4" />
+            </button>
           </div>
         </div>
       )}
 
-      {/* Live-Nav-HUD: SOG · COG · GPS-Genauigkeit */}
-      {navHudVisible && (
-        <button
-          type="button"
-          onClick={() => setPanel('nav')}
-          aria-label={lang === 'de' ? 'GPS-Navigation: Geschwindigkeit, Kurs, Genauigkeit' : 'GPS navigation'}
-          className="absolute bottom-3 left-3 z-20 flex min-h-14 items-stretch gap-3 rounded-2xl border border-line bg-surface/95 px-3.5 py-2 text-left text-ink shadow-lg backdrop-blur-xl"
+      {/* Docked Instrumentenleiste: SOG · COG · Ziel WP 1 (ueber der Tab-Leiste, ohne Ueberlappung) */}
+      {dockVisible && (
+        <div
+          className="absolute inset-x-0 bottom-0 z-20 grid h-[3.25rem] grid-cols-3 divide-x divide-[var(--line)] border-t border-line bg-surface/95 text-ink backdrop-blur-xl"
+          role="group"
+          aria-label={lang === 'de' ? 'Instrumente' : 'Instruments'}
+          data-testid="instrument-bar"
         >
-          <div className="flex flex-col justify-center">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-muted">SOG</div>
-            <div className="flex items-baseline gap-1 font-mono-num leading-none">
-              <span className="text-[26px] font-bold tabular-nums">{hudWaiting ? '–' : hudPrimary.value}</span>
-              <span className="text-xs font-semibold text-muted">{hudPrimary.unit}</span>
-            </div>
-            <div className="mt-0.5 font-mono-num text-[11px] text-muted">{hudWaiting ? '' : hudSecondary}</div>
-          </div>
-          <div className="w-px self-stretch bg-[var(--line)]" />
-          <div className="flex flex-col justify-center">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-muted">COG</div>
-            <div className="font-mono-num text-xl font-bold leading-tight tabular-nums">
+          <button type="button" onClick={() => setPanel('nav')} className="flex min-w-0 flex-col items-center justify-center px-2 text-center">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-muted">SOG</span>
+            <span className="flex items-baseline gap-1 font-mono-num leading-none">
+              <span className="text-xl font-bold tabular-nums">{hudWaiting ? '–' : hudPrimary.value}</span>
+              <span className="text-[11px] font-semibold text-muted">{hudPrimary.unit}</span>
+            </span>
+            <span className="font-mono-num text-[10px] leading-tight text-muted">{hudWaiting ? '' : hudSecondary}</span>
+          </button>
+          <button type="button" onClick={() => setPanel('nav')} className="flex min-w-0 flex-col items-center justify-center px-2 text-center">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-muted">COG</span>
+            <span className="font-mono-num text-xl font-bold leading-none tabular-nums">
               {fix?.heading != null ? `${Math.round(fix.heading) % 360}°` : '–'}
-            </div>
-            <div className="mt-0.5 inline-flex items-center gap-1 font-mono-num text-[11px] text-muted">
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono-num text-[10px] leading-tight text-muted">
               <span
-                className={`size-2 rounded-full ${
+                className={`size-1.5 rounded-full ${
                   fix ? 'bg-good' : geoStatus === 'denied' || geoStatus === 'error' || geoStatus === 'timeout' ? 'bg-bad' : 'bg-warn animate-pulse'
                 }`}
               />
@@ -1964,23 +2058,35 @@ export function ChartScreen({
                   : geoStatus === 'timeout' || geoStatus === 'error' || geoStatus === 'unsupported'
                     ? lang === 'de' ? 'kein GPS' : 'no GPS'
                     : lang === 'de' ? 'GPS sucht…' : 'GPS…'}
-            </div>
-          </div>
-        </button>
+            </span>
+          </button>
+          {waypoints.length >= 1 ? (
+            <button type="button" onClick={() => setPanel('route')} className="flex min-w-0 flex-col items-center justify-center px-2 text-center" data-testid="hud-target">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-muted">{lang === 'de' ? 'Ziel' : 'To'} WP 1</span>
+              <span className="flex items-baseline gap-1 font-mono-num leading-none">
+                <span className="text-xl font-bold tabular-nums">{targetLeg ? formatLegDistance(targetLeg.distanceNm, revier === 'lago').replace(/ (nm|km)$/, '') : '–'}</span>
+                <span className="text-[11px] font-semibold text-muted">{revier === 'lago' ? 'km' : 'nm'}</span>
+              </span>
+              <span className="font-mono-num text-[10px] leading-tight text-muted">
+                {targetLeg ? `${lang === 'de' ? 'Peilung' : 'BRG'} ${formatBearing(targetLeg.bearingDeg)}` : lang === 'de' ? 'keine Position' : 'no position'}
+              </span>
+            </button>
+          ) : (
+            <button type="button" onClick={statusPill.onClick} className="flex min-w-0 flex-col items-center justify-center px-2 text-center">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-muted">
+                {anchor.watching ? (lang === 'de' ? 'Anker' : 'Anchor') : trip.recording ? 'Track' : 'Position'}
+              </span>
+              <span className="inline-flex max-w-full items-center gap-1 font-mono-num text-[11px] font-semibold leading-tight">
+                {statusPill.icon}
+                <span className="truncate">{statusPill.label}</span>
+              </span>
+            </button>
+          )}
+        </div>
       )}
 
-      {/* Bottom-Left: Single Compact Status Pill (oberhalb des Nav-HUD, falls sichtbar) */}
-      <button
-        type="button"
-        onClick={statusPill.onClick}
-        className={'absolute ' + (navHudVisible ? 'bottom-[5.25rem]' : 'bottom-4') + ' left-3 z-20 inline-flex min-h-10 max-w-[calc(100%-5.5rem)] items-center gap-2 rounded-full border border-line bg-surface/94 px-3.5 font-mono-num text-xs font-semibold text-ink shadow-md backdrop-blur-xl transition-transform active:scale-95'}
-      >
-        {statusPill.icon}
-        <span className="truncate">{statusPill.label}</span>
-      </button>
-
       {/* Bottom-Right Thumb Cluster: Exactly 2 Clean 48px Glass Buttons (GPS + Layers) */}
-      <div className="absolute right-3 bottom-4 z-20 flex flex-col gap-2.5">
+      <div className={'absolute right-3 z-20 flex flex-col gap-2.5 ' + (dockVisible ? 'bottom-[3.75rem]' : 'bottom-4')}>
         <button
           type="button"
           onClick={() => {
@@ -2035,6 +2141,39 @@ export function ChartScreen({
       <BottomSheet open={panel !== null} onClose={() => setPanel(null)} title={panelTitle}>
         {panel === 'layers' && (
           <div className="space-y-4 text-sm">
+            {/* Seekarten-Stil: 1-Tap-Chips */}
+            <div>
+              <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                {lang === 'de' ? 'Seekarte' : 'Chart style'}
+              </div>
+              <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface-2 p-1" role="radiogroup" aria-label={lang === 'de' ? 'Seekarten-Stil' : 'Chart style'} data-testid="chart-style-chips">
+                {(
+                  [
+                    ['ocean', lang === 'de' ? 'Ozean' : 'Ocean', lang === 'de' ? 'Bathymetrie' : 'Bathymetry'],
+                    ['satellite', lang === 'de' ? 'Satellit' : 'Satellite', lang === 'de' ? '+ Seezeichen' : '+ seamarks'],
+                    ['vector', 'Vektor', 'Open Waters'],
+                  ] as [ChartStyle, string, string][]
+                ).map(([id, title, sub]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={chartStyle === id}
+                    onClick={() => setChartStyle(id)}
+                    className={'flex min-h-12 flex-col items-center justify-center rounded-xl px-1 text-center ' + (chartStyle === id ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface')}
+                  >
+                    <span className="text-xs font-bold leading-tight">{title}</span>
+                    <span className={'text-[10px] leading-tight ' + (chartStyle === id ? 'opacity-80' : 'text-muted')}>{sub}</span>
+                  </button>
+                ))}
+              </div>
+              {chartStyle !== 'vector' && (
+                <p className="mt-1 text-[10px] text-muted">
+                  {chartStyle === 'ocean' ? 'Esri, GEBCO, NOAA, National Geographic · OpenSeaMap' : 'Esri, Maxar · OpenSeaMap'}
+                </p>
+              )}
+            </div>
+
             {/* 1-Tap Layer Toggle Chips */}
             <div className="grid grid-cols-2 gap-2">
               {(
@@ -2072,21 +2211,9 @@ export function ChartScreen({
 
             </div>
 
-            {/* AIS (Sea): VesselFinder Weltweit zuerst, Open Waters Karten-Overlay darunter */}
+            {/* Live-AIS (Open Waters, Europa) – standardmaessig aus */}
             {revier === 'sea' && (
               <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    vfDismissedRef.current = false
-                    setPanel(null)
-                    setVfOpen(true)
-                  }}
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-sm font-bold"
-                >
-                  <Globe className="size-4" />
-                  {lang === 'de' ? 'VesselFinder Live-AIS (Weltweit)' : 'VesselFinder Live AIS (Worldwide)'}
-                </button>
                 <button
                   type="button"
                   onClick={onToggleAis}
@@ -2095,7 +2222,7 @@ export function ChartScreen({
                 >
                   <Radio className="size-4 shrink-0 text-accent" />
                   <span className="flex-1 truncate">
-                    {lang === 'de' ? 'Open Waters Karten-Overlay (Europa)' : 'Open Waters chart overlay (Europe)'}
+                    {lang === 'de' ? 'Live-AIS (Open Waters · Europa)' : 'Live AIS (Open Waters · Europe)'}
                     {vessels.length > 0 ? ` · ${vessels.length}` : ''}
                   </span>
                   <span className={`${aisOn ? 'bg-accent' : 'bg-surface text-muted'} rounded-full px-2 py-0.5 text-[10px] font-bold`}>
@@ -2584,36 +2711,6 @@ export function ChartScreen({
         </div>
       )}
 
-      {/* Weltweit-AIS: offizielle VesselFinder-Einbettung über der Seekarte */}
-      {vfOpen && revier === 'sea' && (
-        <div className="absolute inset-0 z-40 flex flex-col bg-app/90 p-3 backdrop-blur-sm">
-          <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2">
-            <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-3.5 py-2 shadow-md">
-              <span className="text-xs font-bold text-ink">Weltweit-AIS (VesselFinder)</span>
-              <button
-                type="button"
-                onClick={() => {
-                  vfDismissedRef.current = true
-                  setVfOpen(false)
-                }}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 text-xs font-semibold text-ink"
-              >
-                <X className="size-4" />
-                Zurück zur Seekarte
-              </button>
-            </div>
-            <VesselFinderEmbed
-              getView={() => {
-                const m = mapRef.current
-                if (!m) return { lat: center.lat, lon: center.lon, zoom: 9 }
-                const cc = m.getCenter()
-                return { lat: cc.lat, lon: cc.lng, zoom: m.getZoom() }
-              }}
-              className="min-h-0 flex-1"
-            />
-          </div>
-        </div>
-      )}
     </div>
   )
 }

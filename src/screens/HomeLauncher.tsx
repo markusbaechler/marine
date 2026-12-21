@@ -286,8 +286,8 @@ export function HomeLauncher({
 
         <p className="pt-1 text-center text-xs font-medium text-muted">
           {lang === 'de'
-            ? 'Open Waters · MeteoSwiss · BAFU · VesselFinder · Bordbuch'
-            : 'Open Waters · MeteoSwiss · FOEN · VesselFinder · Logbook'}
+            ? 'Open Waters · MeteoSwiss · BAFU · OpenSeaMap · Bordbuch'
+            : 'Open Waters · MeteoSwiss · FOEN · OpenSeaMap · Logbook'}
         </p>
       </main>
     </div>

@@ -96,25 +96,11 @@ body,
   filter: var(--map-filter);
 }
 
-/* Keep MapLibre scale bar clear of bottom tab bar and status pills */
-.maplibregl-ctrl-bottom-left {
-  bottom: 5.25rem !important;
+/* Massstab oben links, direkt unter der Zeile mit Zurueck-Pfeil und Suche */
+.maplibregl-ctrl-top-left {
+  top: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 3.25rem) !important;
   left: 0.75rem !important;
   pointer-events: none;
-}
-
-/* Mit Live-Nav-HUD: Massstab oberhalb von HUD + Status-Pill */
-.chart-nav-hud .maplibregl-ctrl-bottom-left {
-  bottom: 9.75rem !important;
-}
-
-@media (min-width: 1024px) {
-  .maplibregl-ctrl-bottom-left {
-    bottom: 1rem !important;
-  }
-  .chart-nav-hud .maplibregl-ctrl-bottom-left {
-    bottom: 5.5rem !important;
-  }
 }
 
 .maplibregl-ctrl-scale {
@@ -163,4 +149,9 @@ body,
   .anchor-alarm-overlay {
     background: rgba(180, 20, 20, 0.95);
   }
+}
+
+/* Nachtmodus auf Satellitenbild: kraeftiger Rot-Filter, damit keine Gruen-/Blautoene bleiben */
+[data-mode="night"] .chart-satellite .maplibregl-canvas {
+  filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(9) brightness(0.42) contrast(1.25);
 }

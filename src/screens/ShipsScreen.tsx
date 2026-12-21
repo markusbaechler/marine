@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   Anchor,
   ArrowLeft,
-  Globe,
-  List,
+
   MapPin,
   Moon,
   Navigation,
@@ -15,7 +14,6 @@ import {
   Sunrise,
   Trash2,
 } from 'lucide-react'
-import { VesselFinderEmbed, type VesselFinderView } from '../components/VesselFinderEmbed'
 import type { DisplayMode } from '../hooks/useThemeMode'
 import { isStaleVessel, VESSEL_COLORS, type AisStatus, type AisVessel, type VesselCategory } from '../lib/ais'
 import { distNm, type CoordFmt, type LatLon } from '../lib/geo'
@@ -28,8 +26,6 @@ interface ShipsScreenProps {
   onToggleAis: () => void
   refPoint: LatLon
   onSelectOnMap: (v: AisVessel) => void
-  /** Aktuelle Mitte/Zoom der Seekarte für die VesselFinder-Synchronisierung */
-  getChartView: () => VesselFinderView
   onGoHome?: () => void
   // Meer-Tools props
   lang: Lang
@@ -59,7 +55,6 @@ export function ShipsScreen({
   onToggleAis,
   refPoint,
   onSelectOnMap,
-  getChartView,
   onGoHome,
   lang,
   onLangChange,
@@ -71,9 +66,7 @@ export function ShipsScreen({
   onToggleGps,
   onOpenChartTool,
 }: ShipsScreenProps) {
-  const [section, setSection] = useState<'ships' | 'tools'>('ships')
-  // VesselFinder (Weltweit) ist die primaere AIS-Ansicht; Open Waters bleibt als Liste verfuegbar
-  const [modeChoice, setModeChoice] = useState<'openwaters' | 'vesselfinder'>('vesselfinder')
+  const [section, setSection] = useState<'ships' | 'tools'>('tools')
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<VesselCategory | 'all'>('all')
   const [cacheNote, setCacheNote] = useState<string | null>(null)
@@ -91,7 +84,6 @@ export function ShipsScreen({
       .sort((a, b) => a.dist - b.dist)
   }, [vessels, query, cat, refPoint])
 
-  const aisMode: 'openwaters' | 'vesselfinder' = modeChoice
 
   const clearOfflineCache = () => {
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
@@ -118,33 +110,21 @@ export function ShipsScreen({
           )}
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
-              {lang === 'de' ? 'Meer · AIS & Werkzeuge' : 'Sea · AIS & Tools'}
+              {lang === 'de' ? 'Meer · Werkzeuge' : 'Sea · Tools'}
             </p>
             <h1 className="truncate font-display text-2xl font-bold leading-tight">
-              {section === 'ships' ? (lang === 'de' ? 'Schiffe (AIS)' : 'Ships (AIS)') : 'Tools'}
+              {section === 'ships' ? 'Live-AIS · Open Waters (Europa)' : 'Tools'}
             </h1>
           </div>
         </div>
       </div>
 
-      {/* Top Segmented Control: Schiffe | Tools */}
+      {/* Segmented Control: Tools (Standard) | Live-AIS · Open Waters (Europa) */}
       <div
         role="tablist"
-        aria-label="AIS und Tools"
+        aria-label="Tools und Live-AIS"
         className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-surface-2 p-1 text-xs font-bold"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={section === 'ships'}
-          onClick={() => setSection('ships')}
-          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 ${
-            section === 'ships' ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface'
-          }`}
-        >
-          <Ship className="size-4" />
-          Schiffe ({vessels.length})
-        </button>
         <button
           type="button"
           role="tab"
@@ -157,43 +137,26 @@ export function ShipsScreen({
           <Settings className="size-4" />
           Tools
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={section === 'ships'}
+          onClick={() => setSection('ships')}
+          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 ${
+            section === 'ships' ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface'
+          }`}
+        >
+          <Ship className="size-4" />
+          <span className="truncate">Live-AIS (Europa)</span>
+        </button>
       </div>
 
       {section === 'ships' ? (
         <div className="flex flex-1 flex-col gap-3">
-          {/* AIS Source Switch: VesselFinder Worldwide (Standard) | Open Waters */}
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setModeChoice('vesselfinder')}
-              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
-                aisMode === 'vesselfinder' ? 'border-[var(--accent)] bg-surface font-bold text-ink shadow-xs' : 'border-line bg-surface-2 text-muted'
-              }`}
-            >
-              <Globe className="size-3.5" />
-              VesselFinder (Weltweit)
-            </button>
-            <button
-              type="button"
-              onClick={() => setModeChoice('openwaters')}
-              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
-                aisMode === 'openwaters' ? 'border-[var(--accent)] bg-surface font-bold text-ink shadow-xs' : 'border-line bg-surface-2 text-muted'
-              }`}
-            >
-              <List className="size-3.5" />
-              Open Waters (Liste)
-            </button>
-          </div>
-
-          {aisMode === 'vesselfinder' ? (
-            <div className="flex flex-1 flex-col gap-2.5">
-              <VesselFinderEmbed getView={getChartView} className="min-h-[460px] flex-1" />
-            </div>
-          ) : (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-muted">
-                  Open Waters Live-AIS · {filtered.length} Schiffe
+                  Live-AIS · Open Waters (Europa) · {filtered.length} Schiffe
                 </span>
                 <button
                   type="button"
@@ -282,13 +245,12 @@ export function ShipsScreen({
                 {filtered.length === 0 && (
                   <div className="rounded-3xl border border-line bg-surface p-6 text-center text-sm text-muted">
                     {aisOn
-                      ? 'Keine Schiffe in diesem Kartenausschnitt. Tippe oben auf «VesselFinder Weltweit» für weltweites Live-AIS.'
+                      ? 'Keine Schiffe von Open Waters in diesem Ausschnitt. Open Waters deckt vor allem europäische Küsten ab.'
                       : 'AIS ist ausgeschaltet. Aktiviere es oben, um Live-Schiffe zu sehen.'}
                   </div>
                 )}
               </div>
             </div>
-          )}
         </div>
       ) : (
         /* TOOLS TAB: Ankerwache, GPS/Manuelle Pos, Offline-Cache, Darstellung, Sprache, Einheiten */

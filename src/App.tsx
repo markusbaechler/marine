@@ -5,7 +5,7 @@ import {
   CloudSun,
   Map as MapIcon,
   Route as RouteIcon,
-  Ship,
+  SlidersHorizontal,
   Wrench,
 } from 'lucide-react'
 import { useEntries } from './hooks/useEntries'
@@ -64,7 +64,6 @@ export default function App() {
   const [seaSpot, setSeaSpot] = useState<LatLon>({ lat: 54.3667, lon: 10.15 })
 
   const chartViewRef = useRef<{ lat: number; lon: number; zoom: number }>({ lat: 54.3667, lon: 10.15, zoom: 10.2 })
-  const getChartView = useCallback(() => ({ ...chartViewRef.current }), [])
 
   const [gpsEnabled, setGpsEnabled] = useState(false)
   // Auto-GPS: Beim Betreten von «Meer» GPS automatisch starten (nur HTTPS/Secure Context).
@@ -91,7 +90,7 @@ export default function App() {
   const [navActive, setNavActive] = useState(false)
 
   // Shared Live-AIS state (ON by default in Meer)
-  const [aisOn, setAisOn] = useState(true)
+  const [aisOn, setAisOn] = useState(false)
   const [aisStatus, setAisStatus] = useState<AisStatus>('connecting')
   const [vessels, setVessels] = useState<AisVessel[]>([])
   const [flyTarget, setFlyTarget] = useState<{ lat: number; lon: number; zoom?: number; vesselMmsi?: string; nonce: number } | null>(null)
@@ -216,7 +215,7 @@ export default function App() {
     { id: 'karte', label: lang === 'de' ? 'Karte' : 'Chart', icon: MapIcon },
     { id: 'briefing', label: 'Briefing', icon: CloudSun },
     { id: 'toern', label: lang === 'de' ? 'Törn' : 'Route', icon: RouteIcon, badge: waypoints.length || undefined },
-    { id: 'ais', label: 'AIS', icon: Ship, badge: vessels.length || undefined },
+    { id: 'ais', label: 'Tools', icon: SlidersHorizontal, badge: vessels.length || undefined },
   ]
 
   const lagoNav: { id: LagoTab; label: string; icon: typeof Anchor; badge?: number }[] = [
@@ -303,7 +302,6 @@ export default function App() {
             onToggleAis={() => setAisOn((a) => !a)}
             refPoint={fix ? { lat: fix.lat, lon: fix.lon } : seaSpot}
             onSelectOnMap={handleSelectVesselOnMap}
-            getChartView={getChartView}
             onGoHome={goHome}
             lang={lang}
             onLangChange={setLang}
