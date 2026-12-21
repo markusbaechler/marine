@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   CloudSun,
@@ -63,6 +63,9 @@ export default function App() {
   const [coordFmt, setCoordFmt] = useState<CoordFmt>(() => readStr<CoordFmt>('marine:coordFmt', 'dm'))
   const [seaModel, setSeaModel] = useState<SeaWeatherModel>(() => readStr<SeaWeatherModel>('marine:seaModel', 'best_match'))
   const [seaSpot, setSeaSpot] = useState<LatLon>({ lat: 54.3667, lon: 10.15 })
+  // Letzte Ansicht der Seekarte (Mitte + Zoom) für die VesselFinder-Synchronisierung
+  const chartViewRef = useRef<{ lat: number; lon: number; zoom: number }>({ lat: 54.3667, lon: 10.15, zoom: 10.2 })
+  const getChartView = useCallback(() => ({ ...chartViewRef.current }), [])
 
   const [gpsEnabled, setGpsEnabled] = useState(false)
   const [keepAlive, setKeepAlive] = useState(false)
@@ -276,6 +279,9 @@ export default function App() {
               onChartCenterChange={(c) => {
                 if (space === 'fahrwasser') setSeaSpot(c)
               }}
+              onChartViewChange={(v) => {
+                chartViewRef.current = v
+              }}
               onCopyToLogbook={handleCopyToLogbook}
               waypoints={waypoints}
               onChangeWaypoints={setWaypoints}
@@ -326,6 +332,7 @@ export default function App() {
               onToggleAis={() => setAisOn((a) => !a)}
               refPoint={fix ? { lat: fix.lat, lon: fix.lon } : seaSpot}
               onSelectOnMap={handleSelectVesselOnMap}
+              getChartView={getChartView}
             />
           )}
 

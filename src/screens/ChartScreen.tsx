@@ -3,6 +3,7 @@ import maplibregl from 'maplibre-gl'
 import {
   Anchor,
   Compass,
+  Globe,
   Crosshair,
   Download,
   Layers,
@@ -21,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { TideChart } from '../components/TideChart'
+import { VesselFinderEmbed } from '../components/VesselFinderEmbed'
 import { useAnchorWatch } from '../hooks/useAnchorWatch'
 import type { GeoFix, GeoStatus } from '../hooks/useGeoPosition'
 import { useTripRecorder } from '../hooks/useTripRecorder'
@@ -95,6 +97,7 @@ interface ChartScreenProps {
   geoStatus: GeoStatus
   onKeepAliveChange: (keep: boolean) => void
   onChartCenterChange: (center: LatLon) => void
+  onChartViewChange?: (view: { lat: number; lon: number; zoom: number }) => void
   onCopyToLogbook: (prefill: LogbookPrefill) => void
   // Shared Route state
   waypoints: Waypoint[]
@@ -202,6 +205,7 @@ export function ChartScreen({
   geoStatus,
   onKeepAliveChange,
   onChartCenterChange,
+  onChartViewChange,
   onCopyToLogbook,
   waypoints,
   onChangeWaypoints,
@@ -222,6 +226,8 @@ export function ChartScreen({
   const windCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const precipCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
+  const onChartViewChangeRef = useRef(onChartViewChange)
+  onChartViewChangeRef.current = onChartViewChange
 
   const [mapReady, setMapReady] = useState(false)
   const [center, setCenter] = useState<LatLon>(revier === 'lago' ? LAGO_START : KIEL_START)
@@ -271,6 +277,7 @@ export function ChartScreen({
   // Popups
   const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null)
   const [selectedVessel, setSelectedVessel] = useState<AisVessel | null>(null)
+  const [vfOpen, setVfOpen] = useState(false)
   const [selectedSeamark, setSelectedSeamark] = useState<Record<string, string> | null>(null)
 
   // Measure
@@ -491,6 +498,10 @@ export function ChartScreen({
       })
 
       setMapReady(true)
+      {
+        const c0 = map.getCenter()
+        onChartViewChangeRef.current?.({ lat: c0.lat, lon: c0.lng, zoom: map.getZoom() })
+      }
       setViewportTick((x) => x + 1)
     })
 
@@ -500,6 +511,7 @@ export function ChartScreen({
       revierViewsRef.current[revierRef.current] = { center: [c.lng, c.lat], zoom: map.getZoom() }
       setCenter(next)
       onChartCenterChange(next)
+      onChartViewChangeRef.current?.({ lat: c.lat, lon: c.lng, zoom: map.getZoom() })
       setViewportTick((x) => x + 1)
     })
 
@@ -1371,7 +1383,7 @@ export function ChartScreen({
       )}
 
       {/* Top-Left HUD: Coordinates, AIS Pill, Wind Pill */}
-      <div className="pointer-events-none absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+      <div className="pointer-events-none absolute top-2 left-2 right-14 z-10 flex flex-col items-start gap-1.5">
         <div className="pointer-events-auto rounded-xl border border-line bg-surface/95 px-3 py-1.5 shadow-md backdrop-blur-md font-mono-num text-xs">
           <div className="font-semibold">
             {formatLatLon(ownPos?.lat ?? center.lat, ownPos?.lon ?? center.lon, coordFmt)}
@@ -1393,6 +1405,21 @@ export function ChartScreen({
             >
               <Ship className="size-3.5 text-accent" />
               AIS: {aisOn ? (aisStatus === 'wide' ? 'Weiter reinzoomen' : `${vessels.length} (${aisStatus})`) : 'Aus'}
+            </button>
+          )}
+          {revier === 'sea' && (
+            <button
+              type="button"
+              onClick={() => setVfOpen(true)}
+              aria-label="Weltweit-AIS (VesselFinder) öffnen"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-num text-xs font-semibold shadow-md backdrop-blur-md ${
+                aisOn && aisStatus !== 'wide' && vessels.length === 0
+                  ? 'border-[var(--accent)] bg-accent'
+                  : 'border-line bg-surface/95 text-ink'
+              }`}
+            >
+              <Globe className="size-3.5" />
+              {aisOn && aisStatus !== 'wide' && vessels.length === 0 ? 'AIS: 0 · VesselFinder' : 'Weltweit-AIS (VesselFinder)'}
             </button>
           )}
           {layers.wind && centerWind && (
@@ -2076,6 +2103,33 @@ export function ChartScreen({
               ))}
             </dl>
           )}
+        </div>
+      )}
+      {/* Weltweit-AIS: offizielle VesselFinder-Einbettung über der Seekarte */}
+      {vfOpen && revier === 'sea' && (
+        <div className="absolute inset-0 z-40 flex flex-col bg-app/80 p-2 pb-20 backdrop-blur-sm lg:p-4 lg:pb-4">
+          <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2">
+            <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 shadow-md">
+              <span className="text-xs font-bold text-ink">Weltweit-AIS (VesselFinder)</span>
+              <button
+                type="button"
+                onClick={() => setVfOpen(false)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 text-xs font-semibold text-ink"
+              >
+                <X className="size-4" />
+                Zurück zur Seekarte
+              </button>
+            </div>
+            <VesselFinderEmbed
+              getView={() => {
+                const m = mapRef.current
+                if (!m) return { lat: center.lat, lon: center.lon, zoom: 9 }
+                const cc = m.getCenter()
+                return { lat: cc.lat, lon: cc.lng, zoom: m.getZoom() }
+              }}
+              className="min-h-0 flex-1"
+            />
+          </div>
         </div>
       )}
     </div>

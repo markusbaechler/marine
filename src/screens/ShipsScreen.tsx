@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { MapPin, Radio, Search, Ship } from 'lucide-react'
+import { Globe, List, MapPin, Radio, Search, Ship } from 'lucide-react'
+import { VesselFinderEmbed, type VesselFinderView } from '../components/VesselFinderEmbed'
 import { isStaleVessel, VESSEL_COLORS, type AisStatus, type AisVessel, type VesselCategory } from '../lib/ais'
 import { distNm, type LatLon } from '../lib/geo'
 
@@ -10,6 +11,8 @@ interface ShipsScreenProps {
   onToggleAis: () => void
   refPoint: LatLon
   onSelectOnMap: (v: AisVessel) => void
+  /** Aktuelle Mitte/Zoom der Seekarte für die VesselFinder-Synchronisierung */
+  getChartView: () => VesselFinderView
 }
 
 const CAT_LABELS: { key: VesselCategory | 'all'; label: string }[] = [
@@ -28,7 +31,9 @@ export function ShipsScreen({
   onToggleAis,
   refPoint,
   onSelectOnMap,
+  getChartView,
 }: ShipsScreenProps) {
+  const [mode, setMode] = useState<'openwaters' | 'vesselfinder'>('openwaters')
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<VesselCategory | 'all'>('all')
 
@@ -45,8 +50,53 @@ export function ShipsScreen({
       .sort((a, b) => a.dist - b.dist)
   }, [vessels, query, cat, refPoint])
 
+  const noCoverage = aisOn && aisStatus !== 'wide' && vessels.length === 0
+
+  const modeToggle = (
+    <div
+      role="tablist"
+      aria-label="AIS-Quelle"
+      className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-surface-2 p-1 text-xs font-semibold"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'openwaters'}
+        onClick={() => setMode('openwaters')}
+        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 ${
+          mode === 'openwaters' ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface'
+        }`}
+      >
+        <List className="size-4" />
+        Open Waters (Liste)
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'vesselfinder'}
+        onClick={() => setMode('vesselfinder')}
+        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 ${
+          mode === 'vesselfinder' ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface'
+        }`}
+      >
+        <Globe className="size-4" />
+        VesselFinder (Weltweit)
+      </button>
+    </div>
+  )
+
+  if (mode === 'vesselfinder') {
+    return (
+      <div className="mx-auto flex h-full min-h-[calc(100dvh-8.5rem)] max-w-6xl flex-col gap-3 p-3 pb-24 lg:pb-4">
+        {modeToggle}
+        <VesselFinderEmbed getView={getChartView} className="min-h-[420px] flex-1" />
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4 pb-24 lg:pb-8">
+      {modeToggle}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">Open Waters Live-AIS</p>
@@ -137,8 +187,27 @@ export function ShipsScreen({
           )
         })}
 
-        {filtered.length === 0 && (
-          <div className="rounded-2xl border border-line bg-surface p-6 text-center text-sm text-muted">
+        {noCoverage && (
+          <div className="rounded-2xl border border-[var(--accent)] bg-surface p-4 text-sm shadow-md">
+            <div className="font-semibold text-ink">
+              Keine freien terrestrischen Open-Waters-Empfänger in dieser Region (z. B. Malediven).
+            </div>
+            <p className="mt-1 text-xs font-medium text-muted">
+              VesselFinder zeigt weltweit Live-AIS, auch dort, wo Open Waters keine Empfänger hat.
+            </p>
+            <button
+              type="button"
+              onClick={() => setMode('vesselfinder')}
+              className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-bold sm:w-auto"
+            >
+              <Globe className="size-4" />
+              VesselFinder Live-AIS öffnen
+            </button>
+          </div>
+        )}
+
+        {filtered.length === 0 && !noCoverage && (
+          <div className="rounded-2xl border border-line bg-surface p-6 text-center text-sm font-medium text-muted">
             {aisOn
               ? 'Keine Schiffe für diese Auswahl im Kartenausschnitt. Öffne die Karte (z. B. Kieler Förde oder Adria), um Live-AIS zu laden.'
               : 'AIS ist ausgeschaltet. Aktiviere es oben, um Live-Schiffe zu sehen.'}
