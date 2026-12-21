@@ -256,6 +256,7 @@ export type SeaWeatherModel =
   | 'gfs_seamless'
   | 'meteofrance_seamless'
   | 'ukmo_seamless'
+  | 'gem_seamless'
 
 export const SEA_WEATHER_MODELS: { id: SeaWeatherModel; label: string }[] = [
   { id: 'best_match', label: 'Auto (Best Match)' },
@@ -264,6 +265,7 @@ export const SEA_WEATHER_MODELS: { id: SeaWeatherModel; label: string }[] = [
   { id: 'gfs_seamless', label: 'NOAA GFS' },
   { id: 'meteofrance_seamless', label: 'Météo-France' },
   { id: 'ukmo_seamless', label: 'UK Met Office' },
+  { id: 'gem_seamless', label: 'CMC GEM' },
 ]
 
 export interface SeaWeatherHour {
@@ -275,6 +277,7 @@ export interface SeaWeatherHour {
   precipMm: number
   cloudCover: number
   weatherCode: number
+  pressureHpa: number | null
   waveHeightM: number | null
   wavePeriodS: number | null
   waveDir: number | null
@@ -291,6 +294,7 @@ export interface SeaWeatherData {
     gustKn: number
     windDir: number
     weatherCode: number
+    pressureHpa: number | null
     waveHeightM: number | null
     wavePeriodS: number | null
     waveDir: number | null
@@ -306,8 +310,8 @@ export async function fetchSeaWeather(
   const modelParam = model === 'best_match' ? '' : `&models=${model}`
   const wxUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
-    `&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m` +
-    `&hourly=temperature_2m,precipitation,cloud_cover,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m` +
+    `&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl` +
+    `&hourly=temperature_2m,precipitation,cloud_cover,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl` +
     `&forecast_hours=72&wind_speed_unit=kn&timezone=auto${modelParam}`
 
   const marineUrl =
@@ -340,6 +344,7 @@ export async function fetchSeaWeather(
     precipMm: Number(wx.hourly.precipitation?.[i] ?? 0),
     cloudCover: Math.round(wx.hourly.cloud_cover?.[i] ?? 0),
     weatherCode: Number(wx.hourly.weather_code?.[i] ?? 0),
+    pressureHpa: typeof wx.hourly.pressure_msl?.[i] === 'number' ? Math.round(wx.hourly.pressure_msl[i] * 10) / 10 : null,
     waveHeightM: marHourly?.wave_height?.[i] ?? null,
     wavePeriodS: marHourly?.wave_period?.[i] ?? null,
     waveDir: marHourly?.wave_direction?.[i] ?? null,
@@ -357,6 +362,7 @@ export async function fetchSeaWeather(
       gustKn: Math.round(wx.current?.wind_gusts_10m ?? 0),
       windDir: Math.round(wx.current?.wind_direction_10m ?? 0),
       weatherCode: Number(wx.current?.weather_code ?? 0),
+      pressureHpa: typeof wx.current?.pressure_msl === 'number' ? Math.round(wx.current.pressure_msl * 10) / 10 : null,
       waveHeightM: marCur?.wave_height ?? null,
       wavePeriodS: marCur?.wave_period ?? null,
       waveDir: marCur?.wave_direction ?? null,
