@@ -67,6 +67,21 @@ export default function App() {
   const getChartView = useCallback(() => ({ ...chartViewRef.current }), [])
 
   const [gpsEnabled, setGpsEnabled] = useState(false)
+  // Auto-GPS: Beim Betreten von «Meer» GPS automatisch starten (nur HTTPS/Secure Context).
+  // Hat der Nutzer GPS bewusst ausgeschaltet, wird es in dieser Sitzung nicht erneut automatisch gestartet.
+  const gpsUserDisabledRef = useRef(false)
+  const toggleGps = useCallback(() => {
+    setGpsEnabled((g) => {
+      if (g) gpsUserDisabledRef.current = true
+      else gpsUserDisabledRef.current = false
+      return !g
+    })
+  }, [])
+  useEffect(() => {
+    if (world !== 'meer' || gpsEnabled || gpsUserDisabledRef.current) return
+    if (typeof window === 'undefined' || !window.isSecureContext || !('geolocation' in navigator)) return
+    setGpsEnabled(true)
+  }, [world, gpsEnabled])
   const [keepAlive, setKeepAlive] = useState(false)
   const { fix, status: geoStatus } = useGeoPosition(gpsEnabled, keepAlive)
 
@@ -224,7 +239,7 @@ export default function App() {
             coordFmt={coordFmt}
             seaModel={seaModel}
             gpsEnabled={gpsEnabled}
-            onToggleGps={() => setGpsEnabled((g) => !g)}
+            onToggleGps={toggleGps}
             fix={fix}
             geoStatus={geoStatus}
             onKeepAliveChange={setKeepAlive}
@@ -297,7 +312,7 @@ export default function App() {
             coordFmt={coordFmt}
             onCoordFmtChange={setCoordFmt}
             gpsEnabled={gpsEnabled}
-            onToggleGps={() => setGpsEnabled((g) => !g)}
+            onToggleGps={toggleGps}
             onOpenChartTool={handleOpenChartTool}
           />
         )}

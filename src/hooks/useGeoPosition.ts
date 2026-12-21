@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MS_TO_KMH, MS_TO_KN, haversineM } from '../lib/geo'
+import { INITIAL_MOTION, updateMotion, type MotionState } from '../lib/gpsMotion'
 
 export interface GeoFix {
   lat: number
@@ -7,16 +7,17 @@ export interface GeoFix {
   accuracy: number
   speedKn: number | null
   speedKmh: number | null
+  /** Kurs über Grund (COG) in Grad */
   heading: number | null
   timestamp: number
 }
 
-export type GeoStatus = 'idle' | 'watching' | 'denied' | 'unsupported' | 'error'
+export type GeoStatus = 'idle' | 'watching' | 'denied' | 'unsupported' | 'error' | 'timeout'
 
 export function useGeoPosition(enabled: boolean, keepAlive = false) {
   const [fix, setFix] = useState<GeoFix | null>(null)
   const [status, setStatus] = useState<GeoStatus>(enabled ? 'watching' : 'idle')
-  const prevRef = useRef<{ lat: number; lon: number; ts: number } | null>(null)
+  const motionRef = useRef<MotionState>(INITIAL_MOTION)
 
   useEffect(() => {
     if (!enabled) {
@@ -27,39 +28,38 @@ export function useGeoPosition(enabled: boolean, keepAlive = false) {
       setStatus('unsupported')
       return
     }
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      // Browser blockieren navigator.geolocation ausserhalb von HTTPS
+      setStatus('unsupported')
+      return
+    }
 
     let watchId: number | null = null
 
     const start = () => {
       if (watchId != null) return
-      setStatus('watching')
+      setStatus((s) => (s === 'denied' ? s : 'watching'))
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
           const { latitude: lat, longitude: lon, accuracy, speed, heading } = pos.coords
           const ts = pos.timestamp || Date.now()
-          let speedMs = speed != null && Number.isFinite(speed) && speed >= 0 ? speed : null
-          if (speedMs == null && prevRef.current) {
-            const dt = (ts - prevRef.current.ts) / 1000
-            if (dt > 0.5 && dt < 30) {
-              const d = haversineM(prevRef.current.lat, prevRef.current.lon, lat, lon)
-              if (d > 2) speedMs = d / dt
-              else speedMs = 0
-            }
-          }
-          prevRef.current = { lat, lon, ts }
+          const m = updateMotion(motionRef.current, { lat, lon, ts, accuracy, speedMs: speed, heading })
+          motionRef.current = m
           setFix({
             lat,
             lon,
             accuracy: Math.round(accuracy),
-            speedKn: speedMs != null ? speedMs * MS_TO_KN : null,
-            speedKmh: speedMs != null ? speedMs * MS_TO_KMH : null,
-            heading: heading != null && Number.isFinite(heading) ? heading : null,
+            speedKn: m.speedKn,
+            speedKmh: m.speedKmh,
+            heading: m.cog,
             timestamp: ts,
           })
           setStatus('watching')
         },
         (err) => {
-          setStatus(err.code === 1 ? 'denied' : 'error')
+          if (err.code === 1) setStatus('denied')
+          else if (err.code === 3) setStatus('timeout')
+          else setStatus('error')
         },
         { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
       )

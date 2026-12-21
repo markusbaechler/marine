@@ -245,6 +245,10 @@ export function ChartScreen({
   const [mapReady, setMapReady] = useState(false)
   const [center, setCenter] = useState<LatLon>(revier === 'lago' ? LAGO_START : KIEL_START)
   const [follow, setFollow] = useState(false)
+  const autoCenteredRef = useRef(false)
+  const userMovedMapRef = useRef(false)
+  const [secureCtx] = useState(() => typeof window === 'undefined' || window.isSecureContext !== false)
+  const [gpsMsgDismissed, setGpsMsgDismissed] = useState(false)
   const [manualFix, setManualFix] = useState<LatLon | null>(null)
   const [panel, setPanel] = useState<ToolPanel>(null)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -304,13 +308,11 @@ export function ChartScreen({
       return
     }
     if (!visible || vfAutoShownRef.current || vfDismissedRef.current) return
-    // Kurz warten: Beim Start ist die Liste kurz leer, bis der erste Abruf da ist
-    const id = window.setTimeout(() => {
-      if (vfDismissedRef.current) return
-      vfAutoShownRef.current = true
-      setVfOpen(true)
-    }, 6000)
-    return () => window.clearTimeout(id)
+    // Kein automatisches Vollbild-Overlay mehr: Es verdeckte beim Start in Regionen
+    // ohne Open-Waters-Empfänger (z. B. Malediven) die ganze Seekarte inkl. GPS/SOG-HUD.
+    // VesselFinder bleibt 1 Tipp entfernt über die Status-Pill «AIS: 0 · VesselFinder»,
+    // das Ebenen-Sheet und den AIS-Tab (dort weiterhin automatisch).
+    return
   }, [vfNoCoverage, visible])
 
   // Automatisch geöffnetes VesselFinder wieder schliessen, sobald Open Waters Schiffe liefert
@@ -351,6 +353,8 @@ export function ChartScreen({
   // External fly-to request (e.g. tap vessel in ShipsScreen or "Auf Karte" in RouteScreen)
   useEffect(() => {
     if (!flyTarget || !mapRef.current) return
+    userMovedMapRef.current = true
+    setFollow(false)
     mapRef.current.flyTo({ center: [flyTarget.lon, flyTarget.lat], zoom: flyTarget.zoom ?? 12.5, duration: 800 })
     if (flyTarget.vesselMmsi) {
       const found = vesselsMapRef.current.get(flyTarget.vesselMmsi) ?? vessels.find((v) => v.mmsi === flyTarget.vesselMmsi)
@@ -557,7 +561,10 @@ export function ChartScreen({
       setViewportTick((x) => x + 1)
     })
 
-    map.on('dragstart', () => setFollow(false))
+    map.on('dragstart', () => {
+      setFollow(false)
+      userMovedMapRef.current = true
+    })
 
     const ro = new ResizeObserver(() => {
       const el = mapContainerRef.current
@@ -851,6 +858,16 @@ export function ChartScreen({
       map.off('click', onClick)
     }
   }, [mapReady, onChangeWaypoints])
+
+  // Erster GPS-Fix: Karte automatisch auf die Position zentrieren (ausser Nutzer hat
+  // bereits selbst verschoben/gesucht oder «Hier» manuell gesetzt).
+  useEffect(() => {
+    if (!fix || autoCenteredRef.current || !mapReady || !mapRef.current) return
+    autoCenteredRef.current = true
+    if (manualFix || userMovedMapRef.current) return
+    setFollow(true)
+    mapRef.current.flyTo({ center: [fix.lon, fix.lat], zoom: Math.max(mapRef.current.getZoom(), 12.5), duration: 900 })
+  }, [fix, mapReady, manualFix])
 
   // Follow GPS
   useEffect(() => {
@@ -1383,6 +1400,8 @@ export function ChartScreen({
     if (coords) {
       setSearchResults([{ name: `Koordinate ${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}`, lat: coords.lat, lon: coords.lon }])
       mapRef.current?.flyTo({ center: [coords.lon, coords.lat], zoom: 12.5 })
+      userMovedMapRef.current = true
+      setFollow(false)
       setSearchOpen(false)
       setSearchResults([])
       return
@@ -1493,8 +1512,34 @@ export function ChartScreen({
     }
   })()
 
+  // Live-Nav-HUD: sichtbar, sobald GPS aktiv ist (auch während «GPS sucht…»)
+  const navHudVisible = gpsEnabled || fix != null
+  const hudWaiting = gpsEnabled && !fix
+  const hudPrimary =
+    revier === 'lago'
+      ? { value: fix?.speedKmh != null ? fix.speedKmh.toFixed(1) : '–', unit: 'km/h' }
+      : { value: fix?.speedKn != null ? fix.speedKn.toFixed(1) : '–', unit: 'kn' }
+  const hudSecondary =
+    revier === 'lago'
+      ? fix?.speedKn != null ? `${fix.speedKn.toFixed(1)} kn` : '– kn'
+      : fix?.speedKmh != null ? `${fix.speedKmh.toFixed(1)} km/h` : '– km/h'
+  const gpsProblem =
+    geoStatus === 'denied'
+      ? lang === 'de'
+        ? 'GPS-Zugriff verweigert. Erlaube den Standortzugriff für marine.mb73.ch in den Browser-/Handy-Einstellungen.'
+        : 'Location access denied. Allow location for marine.mb73.ch in your browser/phone settings.'
+      : geoStatus === 'timeout' || geoStatus === 'error'
+        ? lang === 'de'
+          ? 'GPS-Signal nicht gefunden. Bitte im Freien erneut versuchen oder Position manuell mit «Hier» setzen.'
+          : 'No GPS signal. Try again outdoors or set the position manually with «Here».'
+        : geoStatus === 'unsupported' && secureCtx
+          ? lang === 'de'
+            ? 'Dieses Gerät unterstützt keine GPS-Ortung.'
+            : 'This device does not support GPS.'
+          : null
+
   return (
-    <div className="relative h-full w-full overflow-hidden bg-app">
+    <div className={`relative h-full w-full overflow-hidden bg-app ${navHudVisible ? 'chart-nav-hud' : ''}`}>
       <div ref={mapContainerRef} className="h-full w-full" />
       <canvas ref={precipCanvasRef} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
       <canvas ref={windCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
@@ -1597,6 +1642,8 @@ export function ChartScreen({
                     type="button"
                     onClick={() => {
                       mapRef.current?.flyTo({ center: [r.lon, r.lat], zoom: 12.5 })
+                      userMovedMapRef.current = true
+                      setFollow(false)
                       setSearchOpen(false)
                       setSearchResults([])
                       setSearchQuery(r.name.split(',')[0].trim())
@@ -1623,6 +1670,40 @@ export function ChartScreen({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* HTTPS-Hinweis: Browser erlauben GPS nur über HTTPS */}
+        {!secureCtx && !gpsMsgDismissed && (
+          <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-[var(--warn)] bg-surface/96 px-3.5 py-2 text-xs shadow-lg backdrop-blur-xl">
+            <a href="https://marine.mb73.ch/" className="min-w-0 flex-1 font-semibold text-ink underline decoration-[var(--warn)] underline-offset-2">
+              {lang === 'de'
+                ? 'GPS braucht HTTPS — hier zu https://marine.mb73.ch wechseln'
+                : 'GPS requires HTTPS — switch to https://marine.mb73.ch'}
+            </a>
+            <button type="button" onClick={() => setGpsMsgDismissed(true)} aria-label={t.close} className="grid size-8 shrink-0 place-items-center rounded-full text-muted">
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
+        {/* GPS-Fehler (verweigert / Timeout) */}
+        {secureCtx && gpsEnabled && gpsProblem && !gpsMsgDismissed && (
+          <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-[var(--bad)] bg-surface/96 px-3.5 py-2 text-xs shadow-lg backdrop-blur-xl">
+            <span className="min-w-0 flex-1 font-semibold text-ink">{gpsProblem}</span>
+            <button
+              type="button"
+              onClick={() => {
+                onToggleGps()
+                window.setTimeout(() => onToggleGps(), 150)
+              }}
+              className="min-h-8 shrink-0 rounded-xl bg-accent px-2.5 font-bold"
+            >
+              {lang === 'de' ? 'Erneut' : 'Retry'}
+            </button>
+            <button type="button" onClick={() => setGpsMsgDismissed(true)} aria-label={t.close} className="grid size-8 shrink-0 place-items-center rounded-full text-muted">
+              <X className="size-4" />
+            </button>
           </div>
         )}
 
@@ -1699,7 +1780,7 @@ export function ChartScreen({
 
       {/* Compact On-Map 72h Wind/Weather Timeline OR RainViewer Radar Timeline */}
       {!panel && (layers.wind || layers.clouds) && wxGrid && (
-        <div className="absolute bottom-18 left-3 right-18 z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-xl">
+        <div className={'absolute ' + (navHudVisible ? 'bottom-32' : 'bottom-18') + ' left-3 right-18 z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-xl'}>
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1748,7 +1829,7 @@ export function ChartScreen({
       )}
 
       {!panel && layers.radar && radarFrames.length > 0 && !layers.wind && !layers.clouds && (
-        <div className="absolute bottom-18 left-3 right-18 z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-xl">
+        <div className={'absolute ' + (navHudVisible ? 'bottom-32' : 'bottom-18') + ' left-3 right-18 z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-xl'}>
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1776,11 +1857,51 @@ export function ChartScreen({
         </div>
       )}
 
-      {/* Bottom-Left: Single Compact Status Pill */}
+      {/* Live-Nav-HUD: SOG · COG · GPS-Genauigkeit */}
+      {navHudVisible && (
+        <button
+          type="button"
+          onClick={() => setPanel('nav')}
+          aria-label={lang === 'de' ? 'GPS-Navigation: Geschwindigkeit, Kurs, Genauigkeit' : 'GPS navigation'}
+          className="absolute bottom-3 left-3 z-20 flex min-h-14 items-stretch gap-3 rounded-2xl border border-line bg-surface/95 px-3.5 py-2 text-left text-ink shadow-lg backdrop-blur-xl"
+        >
+          <div className="flex flex-col justify-center">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-muted">SOG</div>
+            <div className="flex items-baseline gap-1 font-mono-num leading-none">
+              <span className="text-[26px] font-bold tabular-nums">{hudWaiting ? '–' : hudPrimary.value}</span>
+              <span className="text-xs font-semibold text-muted">{hudPrimary.unit}</span>
+            </div>
+            <div className="mt-0.5 font-mono-num text-[11px] text-muted">{hudWaiting ? '' : hudSecondary}</div>
+          </div>
+          <div className="w-px self-stretch bg-[var(--line)]" />
+          <div className="flex flex-col justify-center">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-muted">COG</div>
+            <div className="font-mono-num text-xl font-bold leading-tight tabular-nums">
+              {fix?.heading != null ? `${Math.round(fix.heading) % 360}°` : '–'}
+            </div>
+            <div className="mt-0.5 inline-flex items-center gap-1 font-mono-num text-[11px] text-muted">
+              <span
+                className={`size-2 rounded-full ${
+                  fix ? 'bg-good' : geoStatus === 'denied' || geoStatus === 'error' || geoStatus === 'timeout' ? 'bg-bad' : 'bg-warn animate-pulse'
+                }`}
+              />
+              {fix
+                ? `±${fix.accuracy} m`
+                : geoStatus === 'denied'
+                  ? lang === 'de' ? 'verweigert' : 'denied'
+                  : geoStatus === 'timeout' || geoStatus === 'error' || geoStatus === 'unsupported'
+                    ? lang === 'de' ? 'kein GPS' : 'no GPS'
+                    : lang === 'de' ? 'GPS sucht…' : 'GPS…'}
+            </div>
+          </div>
+        </button>
+      )}
+
+      {/* Bottom-Left: Single Compact Status Pill (oberhalb des Nav-HUD, falls sichtbar) */}
       <button
         type="button"
         onClick={statusPill.onClick}
-        className="absolute bottom-4 left-3 z-20 inline-flex min-h-10 max-w-[calc(100%-5.5rem)] items-center gap-2 rounded-full border border-line bg-surface/94 px-3.5 font-mono-num text-xs font-semibold text-ink shadow-md backdrop-blur-xl transition-transform active:scale-95"
+        className={'absolute ' + (navHudVisible ? 'bottom-[5.25rem]' : 'bottom-4') + ' left-3 z-20 inline-flex min-h-10 max-w-[calc(100%-5.5rem)] items-center gap-2 rounded-full border border-line bg-surface/94 px-3.5 font-mono-num text-xs font-semibold text-ink shadow-md backdrop-blur-xl transition-transform active:scale-95'}
       >
         {statusPill.icon}
         <span className="truncate">{statusPill.label}</span>
@@ -1791,21 +1912,34 @@ export function ChartScreen({
         <button
           type="button"
           onClick={() => {
-            if (fix && !follow) {
+            if (!gpsEnabled) onToggleGps()
+            setGpsMsgDismissed(false)
+            if (fix) {
+              // Follow-Me (wieder) aktivieren und auf die Position zentrieren
               setFollow(true)
-              mapRef.current?.flyTo({ center: [fix.lon, fix.lat], zoom: 13 })
-            } else {
+              mapRef.current?.flyTo({ center: [fix.lon, fix.lat], zoom: Math.max(mapRef.current.getZoom(), 13), duration: 700 })
+            } else if (gpsEnabled && follow) {
+              // Bereits aktiv, aber noch kein Fix → Positions-/Track-Details öffnen
               setPanel((p) => (p === 'nav' ? null : 'nav'))
+            } else {
+              setFollow(true)
+              if (!gpsEnabled) setPanel(null)
             }
           }}
           aria-label={lang === 'de' ? 'GPS & Position' : 'GPS & Position'}
+          aria-pressed={follow}
           className={`relative grid size-12 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-transform active:scale-95 ${
-            follow || panel === 'nav'
+            follow && gpsEnabled
               ? 'border-[var(--accent)] bg-accent'
-              : 'border-line bg-surface/94 text-ink'
+              : panel === 'nav'
+                ? 'border-[var(--accent)] bg-surface/94 text-accent'
+                : 'border-line bg-surface/94 text-ink'
           }`}
         >
-          <Crosshair className="size-5" />
+          {follow && gpsEnabled && fix && (
+            <span className="pointer-events-none absolute inset-0 animate-ping rounded-full bg-[var(--accent)] opacity-30" />
+          )}
+          <Crosshair className={`relative size-5 ${gpsEnabled && !fix && geoStatus === 'watching' ? 'animate-pulse' : ''}`} />
           {(gpsEnabled || manualFix) && (
             <span className="absolute top-2 right-2 size-2 rounded-full bg-good ring-2 ring-[var(--surface)]" />
           )}

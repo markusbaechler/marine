@@ -103,9 +103,17 @@ body,
   pointer-events: none;
 }
 
+/* Mit Live-Nav-HUD: Massstab oberhalb von HUD + Status-Pill */
+.chart-nav-hud .maplibregl-ctrl-bottom-left {
+  bottom: 9.75rem !important;
+}
+
 @media (min-width: 1024px) {
   .maplibregl-ctrl-bottom-left {
     bottom: 1rem !important;
+  }
+  .chart-nav-hud .maplibregl-ctrl-bottom-left {
+    bottom: 5.5rem !important;
   }
 }
 
