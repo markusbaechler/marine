@@ -228,3 +228,38 @@ body,
 :root { --brg-accent: #0284c7; }
 [data-mode="night"] { --brg-accent: #ff6b6b; }
 [data-mode="dusk"] { --brg-accent: #38bdf8; }
+
+/* Messpunkte (Messen) */
+.marine-measure-marker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #c026d3;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  border: 2.5px solid #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  touch-action: none;
+  font-variant-numeric: tabular-nums;
+}
+.marine-measure-marker::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 9999px;
+}
+[data-mode="night"] .marine-measure-marker {
+  background: #7f1d1d;
+  color: #fecaca;
+  border-color: #fca5a5;
+}
+
+/* Jahresvergleich Wassertemperatur */
+:root { --temp-cur: #0284c7; --temp-prev: #94a3b8; }
+[data-mode="dusk"] { --temp-cur: #38bdf8; --temp-prev: #94a3b8; }
+[data-mode="night"] { --temp-cur: #ff5252; --temp-prev: #8a3a3a; }

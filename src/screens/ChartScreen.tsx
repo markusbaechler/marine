@@ -56,7 +56,6 @@ import {
   formatDistance,
   formatLatLon,
   formatSpeed,
-  haversineM,
   parseCoords,
   reciprocalDeg,
   type CoordFmt,
@@ -99,6 +98,13 @@ import {
   routeDistanceNm,
 } from '../lib/routeEdit'
 import { cogVectorLengthNm, courseDeviationDeg, destinationPoint, steeringSide } from '../lib/navCourse'
+import {
+  formatBearingLabel,
+  formatLegLabel,
+  formatMeasureTotal,
+  measurePath,
+  moveMeasurePoint,
+} from '../lib/measure'
 
 import type { LogbookPrefill } from './LogbuchScreen'
 
@@ -396,7 +402,15 @@ export function ChartScreen({
 
   // Measure
   const [measurePts, setMeasurePts] = useState<LatLon[]>([])
-  const [useWaterRoute, setUseWaterRoute] = useState(true)
+  const [measureMode, setMeasureMode] = useState(false)
+  const measureModeRef = useRef(false)
+  measureModeRef.current = measureMode
+  const measurePtsRef = useRef<LatLon[]>([])
+  measurePtsRef.current = measurePts
+  const measureMarkersRef = useRef<maplibregl.Marker[]>([])
+  const measureDraggingRef = useRef(false)
+  const measureDragPtsRef = useRef<LatLon[] | null>(null)
+  const [useWaterRoute, setUseWaterRoute] = useState(false)
 
   // Search
   const [searchQuery, setSearchQuery] = useState('')
@@ -552,17 +566,40 @@ export function ChartScreen({
       })
 
       map.addLayer({
+        id: 'measure-casing',
+        type: 'line',
+        source: 'measure',
+        filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 },
+      })
+      map.addLayer({
         id: 'measure-line',
         type: 'line',
         source: 'measure',
-        paint: { 'line-color': '#f59e0b', 'line-width': 3, 'line-dasharray': [2, 2] },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#c026d3', 'line-width': 3.5, 'line-dasharray': [2, 1.6] },
       })
       map.addLayer({
         id: 'measure-pts',
         type: 'circle',
         source: 'measure',
-        filter: ['==', ['geometry-type'], 'Point'],
-        paint: { 'circle-radius': 5, 'circle-color': '#f59e0b', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' },
+        filter: ['==', ['get', 'kind'], 'none'],
+        paint: { 'circle-radius': 4, 'circle-color': '#c026d3', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' },
+      })
+      map.addLayer({
+        id: 'measure-leg-labels',
+        type: 'symbol',
+        source: 'measure',
+        filter: ['==', ['get', 'kind'], 'leg'],
+        layout: {
+          'text-field': ['get', 'label'],
+          'text-font': ['Noto Sans SemiBold'],
+          'text-size': 11.5,
+          'text-offset': [0, -0.9],
+          'text-allow-overlap': true,
+        },
+        paint: { 'text-color': '#86198f', 'text-halo-color': '#ffffff', 'text-halo-width': 2.2 },
       })
 
       map.addLayer({
@@ -993,7 +1030,7 @@ export function ChartScreen({
 
     const onClick = (e: maplibregl.MapMouseEvent) => {
       const pt: LatLon = { lat: e.lngLat.lat, lon: e.lngLat.lng }
-      if (panelRef.current === 'measure') {
+      if (measureModeRef.current || panelRef.current === 'measure') {
         setMeasurePts((prev) => [...prev, pt])
         return
       }
@@ -1133,38 +1170,114 @@ export function ChartScreen({
   // Sync Measure
   const measureSummary = useMemo(() => {
     if (measurePts.length < 2) return null
-    let coords: [number, number][] = []
-    let totalM = 0
+    const base = measurePath(measurePts)
+    let coords: [number, number][] = measurePts.map((p) => [p.lon, p.lat])
+    let totalM = base.totalM
+    let routed = false
     if (revier === 'lago' && useWaterRoute && measurePts.length === 2) {
-      const routed = routeOnWater([measurePts[0].lat, measurePts[0].lon], [measurePts[1].lat, measurePts[1].lon])
-      coords = routed.path.map(([lat, lon]: [number, number]) => [lon, lat])
-      totalM = routed.distanceM
-    } else {
-      coords = measurePts.map((p) => [p.lon, p.lat])
-      for (let i = 1; i < measurePts.length; i++) {
-        totalM += haversineM(measurePts[i - 1].lat, measurePts[i - 1].lon, measurePts[i].lat, measurePts[i].lon)
+      const r = routeOnWater([measurePts[0].lat, measurePts[0].lon], [measurePts[1].lat, measurePts[1].lon])
+      if (r.path.length >= 2) {
+        coords = r.path.map(([lat, lon]: [number, number]) => [lon, lat])
+        totalM = r.distanceM
+        routed = true
       }
     }
     const lastA = measurePts[measurePts.length - 2]
     const lastB = measurePts[measurePts.length - 1]
     const crs = bearingDeg(lastA.lat, lastA.lon, lastB.lat, lastB.lon)
-    return { coords, totalM, courseDeg: crs, revDeg: reciprocalDeg(crs) }
+    return { coords, totalM, courseDeg: crs, revDeg: reciprocalDeg(crs), legs: base.legs, routed }
   }, [measurePts, revier, useWaterRoute])
+
+  const paintMeasure = (pts: LatLon[]) => {
+    const map = mapRef.current
+    if (!map) return
+    const src = map.getSource('measure') as maplibregl.GeoJSONSource | undefined
+    if (!src) return
+    const features: GeoJSON.Feature[] = pts.map((p, i) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
+      properties: { kind: 'pt', n: i + 1 },
+    }))
+    if (pts.length >= 2) {
+      const waterRoute = revier === 'lago' && useWaterRoute && pts.length === 2
+      const summary = waterRoute ? null : measurePath(pts)
+      let coords: [number, number][] = pts.map((p) => [p.lon, p.lat])
+      if (waterRoute) {
+        const r = routeOnWater([pts[0].lat, pts[0].lon], [pts[1].lat, pts[1].lon])
+        if (r.path.length >= 2) coords = r.path.map(([lat, lon]: [number, number]) => [lon, lat])
+      }
+      features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: { kind: 'line' } })
+      const legs = (summary ?? measurePath(pts)).legs
+      for (const leg of legs) {
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [leg.mid.lon, leg.mid.lat] },
+          properties: {
+            kind: 'leg',
+            label: formatLegLabel(leg.distanceM, revier === 'lago', lang) + ' · ' + formatBearingLabel(leg.bearingDeg),
+          },
+        })
+      }
+    }
+    src.setData({ type: 'FeatureCollection', features })
+  }
+  const paintMeasureRef = useRef(paintMeasure)
+  paintMeasureRef.current = paintMeasure
 
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
-    const src = mapRef.current.getSource('measure') as maplibregl.GeoJSONSource | undefined
-    if (!src) return
-    const features: GeoJSON.Feature[] = measurePts.map((p) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-      properties: {},
-    }))
-    if (measureSummary && measureSummary.coords.length >= 2) {
-      features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: measureSummary.coords }, properties: {} })
-    }
-    src.setData({ type: 'FeatureCollection', features })
-  }, [mapReady, measurePts, measureSummary])
+    if (measureDraggingRef.current) return
+    paintMeasureRef.current(measurePts)
+  }, [mapReady, measurePts, measureSummary, lang, revier])
+
+  // Messpunkte als ziehbare Marker (nummeriert)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    if (measureDraggingRef.current) return
+    for (const m of measureMarkersRef.current) m.remove()
+    measureMarkersRef.current = []
+    const show = measureMode || panel === 'measure' || measurePts.length > 0
+    if (!show) return
+    measurePts.forEach((p, idx) => {
+      const el = document.createElement('div')
+      el.className = 'marine-measure-marker'
+      el.dataset.testid = 'measure-marker-' + (idx + 1)
+      el.textContent = String(idx + 1)
+      const m = new maplibregl.Marker({ element: el, draggable: measureMode, anchor: 'center' })
+        .setLngLat([p.lon, p.lat])
+        .addTo(map)
+      m.on('dragstart', () => {
+        measureDraggingRef.current = true
+        measureDragPtsRef.current = measurePtsRef.current.map((x) => ({ ...x }))
+      })
+      m.on('drag', () => {
+        const ll = m.getLngLat()
+        measureDragPtsRef.current = moveMeasurePoint(measureDragPtsRef.current ?? measurePtsRef.current, idx, ll.lat, ll.lng)
+        paintMeasureRef.current(measureDragPtsRef.current)
+      })
+      m.on('dragend', () => {
+        const ll = m.getLngLat()
+        measureDraggingRef.current = false
+        measureDragPtsRef.current = null
+        setMeasurePts((prev) => moveMeasurePoint(prev, idx, ll.lat, ll.lng))
+      })
+      measureMarkersRef.current.push(m)
+    })
+  }, [mapReady, measurePts, measureMode, panel])
+
+  const startMeasure = () => {
+    setPanel(null)
+    setSearchOpen(false)
+    setDropWaypointMode(false)
+    if (editRouteMode) setEditRouteMode(false)
+    setSelectedWpId(null)
+    setMeasureMode(true)
+  }
+  const finishMeasure = () => {
+    setMeasureMode(false)
+    setMeasurePts([])
+  }
 
   // Sync Route
   useEffect(() => {
@@ -1845,6 +1958,8 @@ export function ChartScreen({
     setSearchOpen(false)
     setDropWaypointMode(false)
     setSelectedWpId(null)
+    setMeasureMode(false)
+    setMeasurePts([])
     setEditRouteMode(true)
   }
   const finishEditRoute = () => {
@@ -2189,8 +2304,61 @@ export function ChartScreen({
             </button>
           )}
 
-          {/* Live-Bearbeiten: kompakte Bearbeiten-Leiste ersetzt die Suche */}
-          {editRouteMode ? (
+          {/* Messen: kompakte Mess-Leiste ersetzt die Suche */}
+          {measureMode ? (
+            <div className="pointer-events-auto flex min-h-11 flex-1 items-center gap-1 rounded-full border border-[#c026d3] bg-surface/96 py-1 pr-1 pl-3 shadow-md min-w-0 backdrop-blur-xl" data-testid="measure-bar">
+              
+              <div className="min-w-0 flex-1 leading-tight">
+                <div className="truncate text-xs font-bold text-ink">
+                  {lang === 'de' ? 'Messen' : 'Measure'}
+                  {measureSummary && <span className="font-mono-num"> · {formatBearingLabel(measureSummary.courseDeg)}</span>}
+                  {measurePts.length < 2 && (
+                    <span className="font-medium text-muted"> · {lang === 'de' ? 'Tippen für Punkte' : 'Tap for points'}</span>
+                  )}
+                </div>
+                <div className="truncate font-mono-num text-[10.5px] text-muted" data-testid="measure-readout">
+                  {measureSummary ? (
+                    <>
+                      <span className="font-bold text-ink">{formatMeasureTotal(measureSummary.totalM, lang)}</span>
+                    </>
+                  ) : (
+                    <>
+                      {measurePts.length}{' '}
+                      {lang === 'de' ? (measurePts.length === 1 ? 'Punkt' : 'Punkte') : measurePts.length === 1 ? 'point' : 'points'}
+                    </>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMeasurePts((prev) => prev.slice(0, -1))}
+                disabled={!measurePts.length}
+                aria-label={lang === 'de' ? 'Rückgängig' : 'Undo'}
+                data-testid="measure-undo"
+                className="grid size-8 shrink-0 place-items-center rounded-full border border-line text-ink disabled:opacity-35"
+              >
+                <Undo2 className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMeasurePts([])}
+                disabled={!measurePts.length}
+                aria-label={lang === 'de' ? 'Neu' : 'New'}
+                data-testid="measure-reset"
+                className="grid size-8 shrink-0 place-items-center rounded-full text-ink disabled:opacity-35"
+              >
+                <Trash2 className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={finishMeasure}
+                data-testid="measure-done"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-2 text-xs font-bold"
+              >
+                <Check className="size-3.5" /> <span className="hidden min-[380px]:inline">{lang === 'de' ? 'Fertig' : 'Done'}</span>
+              </button>
+            </div>
+          ) : editRouteMode ? (
             <div className="pointer-events-auto flex min-h-11 flex-1 items-center gap-1.5 rounded-full border border-[var(--accent)] bg-surface/96 py-1 pr-1 pl-3 shadow-md backdrop-blur-xl" data-testid="route-edit-bar">
               <Pencil className="size-4 shrink-0 text-accent" />
               <div className="min-w-0 flex-1 leading-tight">
@@ -2661,6 +2829,42 @@ export function ChartScreen({
         </div>
       )}
 
+      {/* Hinweis im Mess-Modus */}
+      {measureMode && !panel && (
+        <div
+          className="pointer-events-none absolute left-2 right-2 top-[max(6.6rem,calc(env(safe-area-inset-top,0px)+5.85rem))] z-10 flex flex-col items-center gap-1.5"
+          data-testid="measure-hint"
+        >
+          <div className="rounded-full border border-line bg-surface/95 px-3 py-1 text-center text-[11px] font-semibold text-ink shadow-md backdrop-blur-xl">
+            {lang === 'de' ? 'Tippen = Messpunkt · Ziehen = verschieben' : 'Tap = measure point · Drag = move'}
+            {measureSummary?.routed ? (lang === 'de' ? ' · Distanz entlang Wasserweg' : ' · distance along water route') : ''}
+          </div>
+          <div className="pointer-events-auto flex gap-1.5">
+            {ownPos && (
+              <button
+                type="button"
+                onClick={() => setMeasurePts((prev) => (prev.length ? prev : [ownPos]))}
+                disabled={measurePts.length > 0}
+                className="min-h-8 rounded-full border border-line bg-surface/95 px-3 text-[11px] font-semibold text-ink shadow-md backdrop-blur-xl disabled:opacity-40"
+              >
+                {t.measureFromOwn}
+              </button>
+            )}
+            {revier === 'lago' && (
+              <button
+                type="button"
+                onClick={() => setUseWaterRoute((v) => !v)}
+                aria-pressed={useWaterRoute}
+                data-testid="measure-water-route"
+                className={'min-h-8 rounded-full border px-3 text-[11px] font-semibold shadow-md backdrop-blur-xl ' + (useWaterRoute ? 'border-[#c026d3] bg-[#c026d3] text-white' : 'border-line bg-surface/95 text-ink')}
+              >
+                {t.waterRouting}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Hinweis im Bearbeiten-Modus */}
       {editRouteMode && !panel && (
         <div
@@ -2981,7 +3185,8 @@ export function ChartScreen({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPanel('measure')}
+                  onClick={startMeasure}
+                  data-testid="measure-start"
                   className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
                 >
                   <Ruler className="size-4 text-accent" />
@@ -3119,68 +3324,6 @@ export function ChartScreen({
                   </>
                 )}
               </div>
-            </div>
-          </div>
-        )}
-
-        {panel === 'measure' && (
-          <div className="space-y-3 text-sm">
-            <p className="text-xs text-muted">Tippe zwei oder mehr Punkte auf die Karte.</p>
-            <div className="flex flex-wrap gap-2">
-              {ownPos && (
-                <button
-                  type="button"
-                  onClick={() => setMeasurePts([ownPos])}
-                  className="min-h-10 rounded-xl border border-line bg-surface-2 px-3.5 text-xs font-semibold"
-                >
-                  {t.measureFromOwn}
-                </button>
-              )}
-              {revier === 'lago' && (
-                <label className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-surface-2 px-3.5 text-xs font-medium">
-                  <input
-                    type="checkbox"
-                    checked={useWaterRoute}
-                    onChange={(e) => setUseWaterRoute(e.target.checked)}
-                    className="accent-[var(--accent)]"
-                  />
-                  {t.waterRouting}
-                </label>
-              )}
-            </div>
-            {measureSummary && (
-              <div className="grid grid-cols-3 gap-2 rounded-2xl bg-surface-2 p-3.5 font-mono-num text-xs">
-                <div>
-                  <div className="text-muted">Distanz</div>
-                  <div className="font-bold">{formatDistance(measureSummary.totalM, revier)}</div>
-                </div>
-                <div>
-                  <div className="text-muted">Kurs rw</div>
-                  <div className="font-bold">{Math.round(measureSummary.courseDeg)}°</div>
-                </div>
-                <div>
-                  <div className="text-muted">Gegenkurs</div>
-                  <div className="font-bold">{Math.round(measureSummary.revDeg)}°</div>
-                </div>
-              </div>
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setMeasurePts((p) => p.slice(0, -1))}
-                disabled={!measurePts.length}
-                className="min-h-10 rounded-xl border border-line px-4 text-xs font-semibold disabled:opacity-40"
-              >
-                {t.undo}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMeasurePts([])}
-                disabled={!measurePts.length}
-                className="min-h-10 rounded-xl border border-line px-4 text-xs font-semibold disabled:opacity-40"
-              >
-                {t.clear}
-              </button>
             </div>
           </div>
         )}

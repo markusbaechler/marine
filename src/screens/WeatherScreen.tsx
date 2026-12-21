@@ -14,6 +14,7 @@ import {
   Wind,
 } from 'lucide-react'
 import { TideChart } from '../components/TideChart'
+import { LakeHistoryCard } from '../components/LakeHistoryCard'
 import {
   LOCARNO,
   SEA_WEATHER_MODELS,
@@ -295,6 +296,9 @@ export function WeatherScreen({
             </p>
           </div>
         </div>
+
+        {/* Verlauf: Seepegel (30/90/360 Tage) und Wassertemperatur (Vorjahr vs. aktuelles Jahr) */}
+        <LakeHistoryCard lang={lang} />
 
         {/* Prominent Full-Width Thumb-Zone CTA: + Fahrt eintragen */}
         {onNewTrip && (
