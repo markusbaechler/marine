@@ -21,6 +21,7 @@ import {
   Ship,
   Waves,
   Wind,
+  CloudRain,
   X,
 } from 'lucide-react'
 import { BottomSheet } from '../components/BottomSheet'
@@ -96,7 +97,8 @@ function readChartStyle(revier: string): ChartStyle {
   return revier === 'sea' ? 'ocean' : 'vector'
 }
 
-const RASTER_BASEMAP_LAYERS = ['bm-ocean', 'bm-ocean-ref', 'bm-satellite', 'bm-sat-ref', 'bm-seamarks']
+// Reihenfolge = Zeichenreihenfolge: OSM unten, Esri-Bathymetrie darueber (nur weit draussen sichtbar), dann Seezeichen
+const RASTER_BASEMAP_LAYERS = ['bm-osm', 'bm-ocean', 'bm-satellite', 'bm-sat-ref', 'bm-seamarks']
 const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'approach', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']
 
 const KIEL_START: LatLon = { lat: 54.3667, lon: 10.15 }
@@ -407,12 +409,13 @@ export function ChartScreen({
       // Basiskarten: Esri Ozean-Bathymetrie / Esri Satellit + OpenSeaMap-Seezeichen (unter allen Overlays)
       baseLayerIdsRef.current = (map.getStyle().layers ?? []).map((l) => l.id)
       map.addSource('bm-ocean', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 10, attribution: 'Esri, GEBCO, NOAA, National Geographic' })
-      map.addSource('bm-ocean-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 10, attribution: 'Esri' })
-      map.addSource('bm-satellite', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' })
+      // OpenStreetMap: scharf bis Zoom 19 weltweit (CartoDB Voyager verlangt inzwischen einen API-Schluessel und liefert nur «API KEY REQUIRED»)
+      map.addSource('bm-osm', { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap-Mitwirkende' })
+      map.addSource('bm-satellite', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 15, attribution: 'Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2021)' })
       map.addSource('bm-sat-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri' })
       map.addSource('bm-seamarks', { type: 'raster', tiles: ['https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: 'OpenSeaMap' })
       for (const id of RASTER_BASEMAP_LAYERS) {
-        map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 120, ...(id === 'bm-sat-ref' ? { 'raster-opacity': 0.85 } : {}), ...(id === 'bm-ocean' ? { 'raster-contrast': 0.5, 'raster-saturation': 0.45, 'raster-brightness-max': 0.9 } : {}) } })
+        map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 120, ...(id === 'bm-sat-ref' ? { 'raster-opacity': 0.85 } : {}), ...(id === 'bm-ocean' ? { 'raster-contrast': 0.5, 'raster-saturation': 0.45, 'raster-brightness-max': 0.9, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.85, 9, 0] } : {}) } })
       }
 
       const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -1035,7 +1038,7 @@ export function ChartScreen({
     }
     const vis: Record<string, boolean> = {
       'bm-ocean': chartStyle === 'ocean',
-      'bm-ocean-ref': chartStyle === 'ocean',
+      'bm-osm': chartStyle === 'ocean',
       'bm-satellite': chartStyle === 'satellite',
       'bm-sat-ref': chartStyle === 'satellite',
       'bm-seamarks': raster && layers.seamarks,
@@ -1926,6 +1929,13 @@ export function ChartScreen({
       {/* Compact On-Map 72h Wind/Weather Timeline OR RainViewer Radar Timeline */}
       {!panel && (layers.wind || layers.clouds) && wxGrid && (
         <div className={'absolute ' + (dockVisible ? 'bottom-[3.75rem]' : 'bottom-2') + ' left-2 right-[4.5rem] z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-2.5 py-1.5 shadow-lg backdrop-blur-xl'} data-testid="wx-timeline">
+          <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-ink">
+            {layers.wind ? <Wind className="size-3.5 text-accent" /> : <Waves className="size-3.5 text-accent" />}
+            <span>{layers.wind ? (lang === 'de' ? 'Wind-Simulation' : 'Wind Simulation') : lang === 'de' ? 'Wolken & Regen' : 'Clouds & Rain'}</span>
+            <span className="ml-auto font-mono-num text-[11px] font-semibold text-muted">
+              +{wxHour}h ({wxGrid.times[wxHour]?.slice(11, 16) ?? ''})
+            </span>
+          </div>
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1946,9 +1956,6 @@ export function ChartScreen({
               }}
               className="flex-1 accent-[var(--accent)]"
             />
-            <span className="shrink-0 font-mono-num text-[11px] font-semibold">
-              +{wxHour}h ({wxGrid.times[wxHour]?.slice(11, 16) ?? ''})
-            </span>
             <button
               type="button"
               onClick={() => {
@@ -1986,6 +1993,13 @@ export function ChartScreen({
 
       {!panel && layers.radar && radarFrames.length > 0 && !layers.wind && !layers.clouds && (
         <div className={'absolute ' + (dockVisible ? 'bottom-[3.75rem]' : 'bottom-2') + ' left-2 right-[4.5rem] z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-2.5 py-1.5 shadow-lg backdrop-blur-xl'} data-testid="radar-timeline">
+          <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-ink">
+            <CloudRain className="size-3.5 text-accent" />
+            <span>Regenradar</span>
+            <span className="ml-auto font-mono-num text-[11px] font-semibold text-muted">
+              {new Date(radarFrames[radarIdx].time * 1000).toTimeString().slice(0, 5)}
+            </span>
+          </div>
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -2006,9 +2020,6 @@ export function ChartScreen({
               }}
               className="flex-1 accent-[var(--accent)]"
             />
-            <span className="shrink-0 font-mono-num text-[11px] font-semibold">
-              {new Date(radarFrames[radarIdx].time * 1000).toTimeString().slice(0, 5)}
-            </span>
             <button
               type="button"
               onClick={() => {
@@ -2149,7 +2160,7 @@ export function ChartScreen({
               <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface-2 p-1" role="radiogroup" aria-label={lang === 'de' ? 'Seekarten-Stil' : 'Chart style'} data-testid="chart-style-chips">
                 {(
                   [
-                    ['ocean', lang === 'de' ? 'Ozean' : 'Ocean', lang === 'de' ? 'Bathymetrie' : 'Bathymetry'],
+                    ['ocean', lang === 'de' ? 'Seekarte' : 'Chart', 'OSM + Seezeichen'],
                     ['satellite', lang === 'de' ? 'Satellit' : 'Satellite', lang === 'de' ? '+ Seezeichen' : '+ seamarks'],
                     ['vector', 'Vektor', 'Open Waters'],
                   ] as [ChartStyle, string, string][]
@@ -2169,7 +2180,7 @@ export function ChartScreen({
               </div>
               {chartStyle !== 'vector' && (
                 <p className="mt-1 text-[10px] text-muted">
-                  {chartStyle === 'ocean' ? 'Esri, GEBCO, NOAA, National Geographic · OpenSeaMap' : 'Esri, Maxar · OpenSeaMap'}
+                  {chartStyle === 'ocean' ? '© OpenStreetMap · OpenSeaMap · Esri Ocean (Übersicht)' : 'Sentinel-2 cloudless (EOX) · Esri · OpenSeaMap'}
                 </p>
               )}
             </div>
