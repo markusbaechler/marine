@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Anchor,
+  ChevronRight,
+  Compass,
+  Droplets,
+  Fuel,
+  Moon,
+  Ship,
+  Sun,
+  Sunrise,
+  Thermometer,
+  Waves,
+  Wind,
+} from 'lucide-react'
+import type { DisplayMode } from '../hooks/useThemeMode'
+import { tankRange } from '../lib/boat'
+import { totalStats } from '../lib/calc'
+import type { LatLon } from '../lib/geo'
+import type { Lang } from '../lib/i18n'
+import {
+  cardinal,
+  fetchLake,
+  fetchSeaWeather,
+  fetchWind,
+  type LakeNow,
+  type SeaWeatherModel,
+  type WindNow,
+} from '../lib/liveData'
+import type { Entry } from '../lib/types'
+import { getWaterTemp } from '../lib/waterTemp'
+
+interface HomeLauncherProps {
+  lang: Lang
+  onLangChange: (l: Lang) => void
+  mode: DisplayMode
+  onCycleMode: () => void
+  seaSpot: LatLon
+  seaModel: SeaWeatherModel
+  entries: Entry[]
+  onEnterMeer: () => void
+  onEnterLago: () => void
+}
+
+export function HomeLauncher({
+  lang,
+  onLangChange,
+  mode,
+  onCycleMode,
+  seaSpot,
+  seaModel,
+  entries,
+  onEnterMeer,
+  onEnterLago,
+}: HomeLauncherProps) {
+  const [seaWind, setSeaWind] = useState<{ kn: number; dir: number; waveM: number | null } | null>(null)
+  const [lagoWind, setLagoWind] = useState<WindNow | null>(null)
+  const [lake, setLake] = useState<LakeNow | null>(null)
+  const [waterTemp, setWaterTemp] = useState<number | null>(null)
+
+  const totals = useMemo(() => totalStats(entries), [entries])
+  const tank = useMemo(() => tankRange(entries, totals.avgConsumptionLh), [entries, totals.avgConsumptionLh])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchSeaWeather(seaSpot.lat, seaSpot.lon, seaModel)
+      .then((wx) => {
+        if (!cancelled) {
+          setSeaWind({ kn: wx.current.windKn, dir: wx.current.windDir, waveM: wx.current.waveHeightM })
+        }
+      })
+      .catch(() => undefined)
+    fetchWind()
+      .then((w) => {
+        if (!cancelled) setLagoWind(w)
+      })
+      .catch(() => undefined)
+    fetchLake()
+      .then((l) => {
+        if (!cancelled) setLake(l)
+      })
+      .catch(() => undefined)
+    getWaterTemp()
+      .then((wt) => {
+        if (!cancelled) setWaterTemp(wt.value)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [seaSpot.lat, seaSpot.lon, seaModel])
+
+  const ModeIcon = mode === 'day' ? Sun : mode === 'dusk' ? Sunrise : Moon
+  const modeLabel =
+    mode === 'day'
+      ? lang === 'de' ? 'Hell' : 'Day'
+      : mode === 'dusk'
+        ? lang === 'de' ? 'Dämmerung' : 'Dusk'
+        : lang === 'de' ? 'Nacht' : 'Night'
+
+  const lagoAmpel =
+    lagoWind == null
+      ? { text: 'text-muted', dot: 'bg-muted', label: 'MeteoSwiss …' }
+      : lagoWind.level === 'good'
+        ? { text: 'text-good', dot: 'bg-good', label: `${lagoWind.windKn} kn · ${lang === 'de' ? 'Ruhig' : 'Calm'}` }
+        : lagoWind.level === 'warn'
+          ? { text: 'text-warn', dot: 'bg-warn', label: `${lagoWind.windKn} kn · ${lang === 'de' ? 'Mässig' : 'Moderate'}` }
+          : { text: 'text-bad', dot: 'bg-bad', label: `${lagoWind.windKn} kn · ${lang === 'de' ? 'Starkwind' : 'Strong'}` }
+
+  const seaAmpel =
+    seaWind == null
+      ? { dot: 'bg-muted', label: 'Wetter …' }
+      : seaWind.kn < 15
+        ? { dot: 'bg-good', label: `${Math.round(seaWind.kn)} kn ${cardinal(seaWind.dir)}` }
+        : seaWind.kn < 25
+          ? { dot: 'bg-warn', label: `${Math.round(seaWind.kn)} kn ${cardinal(seaWind.dir)}` }
+          : { dot: 'bg-bad', label: `${Math.round(seaWind.kn)} kn ${cardinal(seaWind.dir)}` }
+
+  return (
+    <div className="flex h-dvh w-full flex-col overflow-y-auto bg-app text-ink">
+      {/* Subtle Top Bar */}
+      <header className="mx-auto flex w-full max-w-xl shrink-0 items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-2">
+        <div className="flex items-center gap-2.5">
+          <div className="grid size-9 place-items-center rounded-xl bg-accent shadow-xs">
+            <Compass className="size-5" />
+          </div>
+          <div>
+            <div className="font-display text-xl font-bold leading-none tracking-wide">MARINE</div>
+            <div className="text-[11px] font-medium text-muted">marine.mb73.ch</div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onLangChange(lang === 'de' ? 'en' : 'de')}
+            aria-label="Sprache wechseln"
+            className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3 font-mono-num text-xs font-bold text-ink shadow-xs"
+          >
+            {lang.toUpperCase()}
+          </button>
+          <button
+            type="button"
+            onClick={onCycleMode}
+            aria-label="Darstellung wechseln"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink shadow-xs"
+          >
+            <ModeIcon className="size-4 text-accent" />
+            <span>{modeLabel}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Launcher Content */}
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 px-5 py-6 pb-[max(2rem,env(safe-area-inset-bottom,0px))]">
+        <div className="space-y-1">
+          <p className="text-xs font-bold uppercase tracking-widest text-accent">
+            {lang === 'de' ? 'Revier wählen' : 'Choose Area'}
+          </p>
+          <h1 className="font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">
+            {lang === 'de' ? 'Wohin geht es heute?' : 'Where are we heading?'}
+          </h1>
+        </div>
+
+        {/* Card 1: Meer · Navigation & Törn */}
+        <button
+          type="button"
+          onClick={onEnterMeer}
+          className="group relative flex w-full flex-col gap-4 rounded-3xl border border-line bg-surface p-5 text-left shadow-md transition-transform active:scale-[0.99] hover:border-[var(--accent)]"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="grid size-13 shrink-0 place-items-center rounded-2xl bg-accent shadow-sm">
+                <Waves className="size-7" />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl font-bold leading-tight text-ink">
+                  {lang === 'de' ? 'Meer · Navigation & Törn' : 'Sea · Navigation & Passage'}
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-muted">
+                  {lang === 'de'
+                    ? 'Segeln · GPS-Position · Seekarte · Weltweit'
+                    : 'Sailing · GPS Position · Sea Chart · Worldwide'}
+                </p>
+              </div>
+            </div>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink transition-colors group-hover:bg-accent">
+              <ChevronRight className="size-5" />
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-ink">
+              <span className={`size-2 rounded-full ${seaAmpel.dot}`} />
+              <Wind className="size-3.5 text-teal" />
+              {seaAmpel.label}
+            </span>
+            {seaWind?.waveM != null && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-ink">
+                <Waves className="size-3.5 text-accent" />
+                {seaWind.waveM.toFixed(1)} m
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-muted">
+              <Ship className="size-3.5 text-accent" />
+              {seaSpot.lat.toFixed(2)}°N {seaSpot.lon.toFixed(2)}°E
+            </span>
+          </div>
+        </button>
+
+        {/* Card 2: Lago Maggiore · MY «Seeluft» */}
+        <button
+          type="button"
+          onClick={onEnterLago}
+          className="group relative flex w-full flex-col gap-4 rounded-3xl border border-line bg-surface p-5 text-left shadow-md transition-transform active:scale-[0.99] hover:border-[var(--accent)]"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="grid size-13 shrink-0 place-items-center rounded-2xl border border-line bg-surface-2 text-teal shadow-xs">
+                <Anchor className="size-7" />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl font-bold leading-tight text-ink">
+                  Lago Maggiore · MY «Seeluft»
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-muted">
+                  {lang === 'de'
+                    ? 'Eigenes Boot · Abfahrt · See-Karte · Bordbuch'
+                    : 'Own Boat · Departure · Lake Chart · Logbook'}
+                </p>
+              </div>
+            </div>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink transition-colors group-hover:bg-accent">
+              <ChevronRight className="size-5" />
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold ${lagoAmpel.text}`}>
+              <span className={`size-2 rounded-full ${lagoAmpel.dot}`} />
+              {lagoAmpel.label}
+            </span>
+            {lake?.levelMasl != null && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-ink">
+                <Droplets className="size-3.5 text-accent" />
+                {lake.levelMasl.toFixed(2)} m
+              </span>
+            )}
+            {waterTemp != null && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-ink">
+                <Thermometer className="size-3.5 text-teal" />
+                {waterTemp.toFixed(1)} °C
+              </span>
+            )}
+            {tank.hasCurrent && tank.currentPct != null && tank.currentLiters != null && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 font-mono-num text-xs font-semibold text-ink">
+                <Fuel className="size-3.5 text-accent" />
+                {Math.round(tank.currentPct)}% ({Math.round(tank.currentLiters)} L)
+              </span>
+            )}
+          </div>
+        </button>
+
+        <p className="pt-1 text-center text-xs font-medium text-muted">
+          {lang === 'de'
+            ? 'Open Waters · MeteoSwiss · BAFU · VesselFinder · Bordbuch'
+            : 'Open Waters · MeteoSwiss · FOEN · VesselFinder · Logbook'}
+        </p>
+      </main>
+    </div>
+  )
+}

@@ -24,6 +24,8 @@ interface LogbuchScreenProps {
   onCreate: (input: EntryInput) => Promise<Entry>
   onUpdate: (id: string, changes: Partial<EntryInput>) => Promise<Entry>
   onDelete: (id: string) => Promise<void>
+  onGoHome?: () => void
+  openFormNonce?: number
 }
 
 type ViewMode = 'list' | 'detail' | 'form'
@@ -40,6 +42,8 @@ export function LogbuchScreen({
   onCreate,
   onUpdate,
   onDelete,
+  onGoHome,
+  openFormNonce,
 }: LogbuchScreenProps) {
   const t = I18N[lang]
   const [view, setView] = useState<ViewMode>('list')
@@ -101,6 +105,12 @@ export function LogbuchScreen({
       onClearPrefill()
     }
   }, [prefill])
+
+  useEffect(() => {
+    if (openFormNonce && openFormNonce > 0) {
+      openNew(null)
+    }
+  }, [openFormNonce])
 
   const openEdit = (entry: Entry) => {
     setEditing(entry)
@@ -364,11 +374,25 @@ export function LogbuchScreen({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4 pb-24 lg:pb-8">
+    <div className="mx-auto max-w-2xl space-y-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-28 lg:max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">MY «Seeluft» · Google Sheet</p>
-          <h2 className="font-display text-2xl font-bold">{t.navLogbuch} ({filtered.length})</h2>
+        <div className="flex min-w-0 items-center gap-2.5">
+          {onGoHome && (
+            <button
+              type="button"
+              onClick={onGoHome}
+              aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
+            >
+              <ArrowLeft className="size-5" />
+            </button>
+          )}
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-accent">MY «Seeluft» · Google Sheet</p>
+            <h1 className="truncate font-display text-2xl font-bold leading-tight">
+              {t.navLogbuch} ({filtered.length})
+            </h1>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -476,6 +500,15 @@ export function LogbuchScreen({
           </div>
         )}
       </div>
+      {/* Thumb-zone + Fahrt FAB */}
+      <button
+        type="button"
+        onClick={() => openNew(null)}
+        className="fixed right-4 bottom-20 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold shadow-xl transition-transform active:scale-95"
+      >
+        <Plus className="size-5" />
+        Fahrt
+      </button>
     </div>
   )
 }

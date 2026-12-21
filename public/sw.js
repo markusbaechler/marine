@@ -1,5 +1,5 @@
-// Service Worker für marine.mb73.ch (Offline App-Shell v3 + Seekarten-Kachel-Cache bis 4000 Kacheln)
-const SHELL = 'marine-shell-v3';
+// Service Worker für marine.mb73.ch (Offline App-Shell v4 + Seekarten-Kachel-Cache bis 4000 Kacheln)
+const SHELL = 'marine-shell-v4';
 const TILES = 'marine-tiles-v1';
 const MAX_TILES = 4000;
 const CACHEABLE_HOSTS = [

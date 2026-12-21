@@ -2,7 +2,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import {
   Anchor,
+  ArrowLeft,
+  Check,
   Compass,
+  Trash2,
   Globe,
   Crosshair,
   Download,
@@ -21,6 +24,7 @@ import {
   Wind,
   X,
 } from 'lucide-react'
+import { BottomSheet } from '../components/BottomSheet'
 import { TideChart } from '../components/TideChart'
 import { VesselFinderEmbed } from '../components/VesselFinderEmbed'
 import { useAnchorWatch } from '../hooks/useAnchorWatch'
@@ -115,6 +119,11 @@ interface ChartScreenProps {
   onVesselsChange: (v: AisVessel[]) => void
   // External fly-to request (e.g. from ShipsScreen or RouteScreen)
   flyTarget: { lat: number; lon: number; zoom?: number; vesselMmsi?: string; nonce: number } | null
+  // Native navigation & cross-tab triggers
+  onGoHome?: () => void
+  dropWaypointRequest?: number
+  layerPresetRequest?: { layer: 'wind' | 'radar'; nonce: number } | null
+  openToolRequest?: { panel: 'anchor' | 'nav'; nonce: number } | null
 }
 
 function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): [number, number][] {
@@ -220,6 +229,10 @@ export function ChartScreen({
   vessels,
   onVesselsChange,
   flyTarget,
+  onGoHome,
+  dropWaypointRequest,
+  layerPresetRequest,
+  openToolRequest,
 }: ChartScreenProps) {
   const t = I18N[lang]
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -234,6 +247,8 @@ export function ChartScreen({
   const [follow, setFollow] = useState(false)
   const [manualFix, setManualFix] = useState<LatLon | null>(null)
   const [panel, setPanel] = useState<ToolPanel>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [tileCacheNote, setTileCacheNote] = useState<string | null>(null)
   const [viewportTick, setViewportTick] = useState(0)
   const scaleCtrlRef = useRef<maplibregl.ScaleControl | null>(null)
   const revierRef = useRef<Revier>(revier)
@@ -1327,6 +1342,38 @@ export function ChartScreen({
     return { target, dNm, brg, xte, etaWp }
   }, [navActive, ownPos, waypoints, navIndex, fix?.speedKn, plannedKn])
 
+  useEffect(() => {
+    if (!dropWaypointRequest) return
+    setPanel(null)
+    setSearchOpen(false)
+    setDropWaypointMode(true)
+  }, [dropWaypointRequest])
+
+  useEffect(() => {
+    if (!layerPresetRequest) return
+    setPanel(null)
+    setSearchOpen(false)
+    if (layerPresetRequest.layer === 'wind') {
+      setLayers((prev) => ({ ...prev, wind: true }))
+    } else if (layerPresetRequest.layer === 'radar') {
+      setLayers((prev) => ({ ...prev, radar: true }))
+    }
+  }, [layerPresetRequest])
+
+  useEffect(() => {
+    if (!openToolRequest) return
+    setSearchOpen(false)
+    setPanel(openToolRequest.panel)
+  }, [openToolRequest])
+
+  const clearOfflineTileCache = () => {
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage('CLEAR_TILES')
+    }
+    setTileCacheNote(lang === 'de' ? 'Karten-Cache geleert.' : 'Tile cache cleared.')
+    window.setTimeout(() => setTileCacheNote(null), 2600)
+  }
+
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
     setSearchErr(null)
@@ -1336,6 +1383,8 @@ export function ChartScreen({
     if (coords) {
       setSearchResults([{ name: `Koordinate ${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}`, lat: coords.lat, lon: coords.lon }])
       mapRef.current?.flyTo({ center: [coords.lon, coords.lat], zoom: 12.5 })
+      setSearchOpen(false)
+      setSearchResults([])
       return
     }
     try {
@@ -1369,8 +1418,83 @@ export function ChartScreen({
     return sampleGridAt(wxGrid, center.lat, center.lon, wxHour)
   }, [wxGrid, center.lat, center.lon, wxHour])
 
+  const panelTitle =
+    panel === 'layers'
+      ? lang === 'de' ? 'Karten-Ebenen & Tools' : 'Chart Layers & Tools'
+      : panel === 'nav'
+        ? lang === 'de' ? 'Position & Track' : 'Position & Track'
+        : panel === 'measure'
+          ? t.measure
+          : panel === 'route'
+            ? `${t.route} (${waypoints.length} WP)`
+            : panel === 'tides'
+              ? t.tides
+              : panel === 'anchor'
+                ? t.anchorWatch
+                : ''
+
+  // Single compact bottom-left status pill (never overlapping pills!)
+  const statusPill = (() => {
+    if (anchor.watching) {
+      const warn = anchor.status === 'warn' || anchor.status === 'breach'
+      return {
+        label: `Anker · ${Math.round(anchor.distanceM)}/${anchor.radiusM} m`,
+        icon: <Anchor className={`size-3.5 ${warn ? 'text-bad' : 'text-good'}`} />,
+        onClick: () => setPanel('anchor'),
+      }
+    }
+    if (trip.recording) {
+      return {
+        label: `Track · ${formatDistance(trip.summary.distanceM, revier)}`,
+        icon: <span className="size-2 rounded-full bg-bad" />,
+        onClick: () => setPanel('nav'),
+      }
+    }
+    if (revier === 'sea' && aisOn) {
+      const zeroOpen = aisStatus !== 'wide' && aisStatus !== 'connecting' && vessels.length === 0
+      return {
+        label:
+          aisStatus === 'wide'
+            ? 'AIS: reinzoomen'
+            : aisStatus === 'connecting' && vessels.length === 0
+              ? 'AIS: laden…'
+              : zeroOpen
+                ? 'AIS: 0 · VesselFinder'
+                : `AIS: ${vessels.length}`,
+        icon: zeroOpen ? <Globe className="size-3.5 text-teal" /> : <Ship className="size-3.5 text-accent" />,
+        onClick: () => {
+          if (zeroOpen) {
+            vfDismissedRef.current = false
+            setVfOpen(true)
+          } else {
+            setPanel('layers')
+          }
+        },
+      }
+    }
+    if (layers.wind && centerWind) {
+      return {
+        label: `Wind ${Math.round(centerWind.speedKn)} kn · +${wxHour}h`,
+        icon: <Wind className="size-3.5 text-teal" />,
+        onClick: () => setPanel('layers'),
+      }
+    }
+    if (layers.radar && radarFrames.length > 0) {
+      return {
+        label: `Radar ${new Date(radarFrames[radarIdx].time * 1000).toTimeString().slice(0, 5)}`,
+        icon: <Waves className="size-3.5 text-accent" />,
+        onClick: () => setPanel('layers'),
+      }
+    }
+    return {
+      label: formatLatLon(ownPos?.lat ?? center.lat, ownPos?.lon ?? center.lon, coordFmt),
+      icon: <Navigation className="size-3.5 text-accent" />,
+      onClick: () => setPanel('nav'),
+    }
+  })()
+
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    <div className="relative h-full w-full overflow-hidden bg-app">
       <div ref={mapContainerRef} className="h-full w-full" />
       <canvas ref={precipCanvasRef} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
       <canvas ref={windCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
@@ -1378,7 +1502,7 @@ export function ChartScreen({
       {/* Center crosshair when Drop-Waypoint mode or Route panel is open */}
       {(dropWaypointMode || panel === 'route') && (
         <div className="pointer-events-none absolute inset-0 z-[6] grid place-items-center">
-          <div className="size-7 rounded-full border-2 border-[var(--accent)] shadow-[0_0_0_2px_rgba(0,0,0,0.45)]" />
+          <div className="size-8 rounded-full border-2 border-[var(--accent)] shadow-[0_0_0_2px_rgba(0,0,0,0.45)]" />
         </div>
       )}
 
@@ -1409,99 +1533,157 @@ export function ChartScreen({
         </div>
       )}
 
-      {/* Top-Left HUD: Coordinates, AIS Pill, Wind Pill */}
-      <div className="pointer-events-none absolute top-2 left-2 right-14 z-10 flex flex-col items-start gap-1.5">
-        <div className="pointer-events-auto rounded-xl border border-line bg-surface/95 px-3 py-1.5 shadow-md backdrop-blur-md font-mono-num text-xs">
-          <div className="font-semibold">
-            {formatLatLon(ownPos?.lat ?? center.lat, ownPos?.lon ?? center.lon, coordFmt)}
-          </div>
-          <div className="text-[11px] font-medium text-muted">
-            <UtcClock />
-            {fix ? ` · ±${fix.accuracy}m` : manualFix ? ` · ${t.manualPos}` : ''}
-          </div>
-        </div>
-
-        <div className="pointer-events-auto flex flex-wrap gap-1.5">
-          {revier === 'sea' && (
+      {/* Top Floating Bar: Single Clean Row (← Home + Sleek Search Pill) */}
+      <div className="pointer-events-none absolute top-[max(0.75rem,env(safe-area-inset-top,0px))] left-3 right-3 z-20 flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          {onGoHome && (
             <button
               type="button"
-              onClick={onToggleAis}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-num text-xs font-semibold shadow-md backdrop-blur-md ${
-                aisOn ? 'border-[var(--accent)] bg-surface/95 text-ink' : 'border-line bg-surface/92 text-muted'
-              }`}
+              onClick={onGoHome}
+              aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
+              className="pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface/94 text-ink shadow-md backdrop-blur-xl transition-transform active:scale-95"
             >
-              <Ship className="size-3.5 text-accent" />
-              AIS: {aisOn ? (aisStatus === 'wide' ? 'Weiter reinzoomen' : `${vessels.length} (${aisStatus})`) : 'Aus'}
+              <ArrowLeft className="size-5" />
             </button>
           )}
-          {revier === 'sea' && (
-            <button
-              type="button"
-              onClick={() => {
-                vfDismissedRef.current = false
-                setVfOpen(true)
+
+          {/* Floating Search Pill */}
+          <form
+            onSubmit={handleSearch}
+            className="pointer-events-auto flex min-h-11 flex-1 items-center gap-2 rounded-full border border-line bg-surface/94 px-3.5 shadow-md backdrop-blur-xl"
+          >
+            <Search className="size-4 shrink-0 text-muted" />
+            <input
+              type="text"
+              value={searchQuery}
+              onFocus={() => setSearchOpen(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                if (!searchOpen) setSearchOpen(true)
               }}
-              aria-label="Weltweit-AIS (VesselFinder) öffnen"
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-num text-xs font-semibold shadow-md backdrop-blur-md ${
-                aisOn && aisStatus !== 'wide' && vessels.length === 0
-                  ? 'border-[var(--accent)] bg-accent'
-                  : 'border-line bg-surface/95 text-ink'
-              }`}
-            >
-              <Globe className="size-3.5" />
-              {aisOn && aisStatus !== 'wide' && vessels.length === 0
-                ? 'Open Waters: 0 · VesselFinder öffnen'
-                : 'Weltweit-AIS (VesselFinder)'}
-            </button>
-          )}
-          {layers.wind && centerWind && (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/95 px-2.5 py-1 font-mono-num text-xs shadow-md backdrop-blur-md">
-              <Wind className="size-3.5 text-teal" />
-              <span>{Math.round(centerWind.speedKn)} kn</span>
-            </div>
-          )}
+              placeholder={lang === 'de' ? 'Ort oder Koordinaten…' : 'Place or coordinates…'}
+              aria-label={t.searchPlace}
+              className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none"
+            />
+            {(searchQuery || searchOpen) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('')
+                  setSearchResults([])
+                  setSearchErr(null)
+                  setSearchOpen(false)
+                }}
+                aria-label={t.close}
+                className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </form>
         </div>
 
-        {fix && (
-          <div className="pointer-events-auto inline-flex items-center gap-3 rounded-xl border border-line bg-surface/95 px-3 py-1.5 shadow-md backdrop-blur-md font-mono-num text-xs">
-            <span>
-              SOG <strong>{fix.speedKn != null ? formatSpeed(fix.speedKn, revier) : '0.0'}</strong>
-            </span>
-            {fix.heading != null && (
-              <span>
-                COG <strong>{Math.round(fix.heading)}°</strong>
-              </span>
-            )}
+        {/* Search Dropdown Overlay (closes immediately on result selection!) */}
+        {searchOpen && (searchResults.length > 0 || searchErr) && (
+          <div className="pointer-events-auto max-h-64 overflow-y-auto rounded-2xl border border-line bg-surface/98 p-2 shadow-xl backdrop-blur-xl">
+            {searchErr && <div className="px-2.5 py-2 text-xs text-bad">{searchErr}</div>}
+            <div className="space-y-1">
+              {searchResults.map((r) => (
+                <div
+                  key={r.name + r.lat}
+                  className="flex items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-surface-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      mapRef.current?.flyTo({ center: [r.lon, r.lat], zoom: 12.5 })
+                      setSearchOpen(false)
+                      setSearchResults([])
+                      setSearchQuery(r.name.split(',')[0].trim())
+                    }}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="truncate text-sm font-medium text-ink">{r.name}</div>
+                    <div className="font-mono-num text-[11px] text-muted">
+                      {r.lat.toFixed(4)}, {r.lon.toFixed(4)}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addWaypointAt(r.name, r.lat, r.lon)
+                      mapRef.current?.flyTo({ center: [r.lon, r.lat], zoom: 12 })
+                      setSearchOpen(false)
+                      setSearchResults([])
+                    }}
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl bg-accent px-2.5 text-xs font-semibold"
+                  >
+                    <Plus className="size-3.5" /> WP
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
+        {/* Waypoint-Pick Mode Floating Banner */}
+        {dropWaypointMode && (
+          <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent)] bg-surface/96 px-3.5 py-2 shadow-lg backdrop-blur-xl">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-accent">
+                {lang === 'de' ? 'Wegpunkte auf Karte tippen' : 'Tap chart to add waypoints'}
+              </div>
+              <div className="font-mono-num text-[11px] text-muted">
+                {waypoints.length} {lang === 'de' ? 'Wegpunkte in Route' : 'waypoints in route'}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => addWaypointAt(`WP ${waypoints.length + 1}`, center.lat, center.lon)}
+                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-line bg-surface-2 px-2.5 text-xs font-semibold text-ink"
+              >
+                <Plus className="size-3.5" /> Mitte
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDropWaypointMode(false)
+                  if (onOpenRouteTab) onOpenRouteTab()
+                }}
+                className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-accent px-3 text-xs font-bold"
+              >
+                <Check className="size-3.5" /> Fertig
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Active Route Navigation Strip */}
         {navMetrics && (
-          <div className="pointer-events-auto rounded-xl border border-[var(--accent)] bg-surface/95 px-3 py-2 font-mono-num text-xs shadow-lg">
-            <div className="font-bold text-accent">
-              → {navMetrics.target.name} ({navIndex + 1}/{waypoints.length})
+          <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent)] bg-surface/96 px-3.5 py-2 font-mono-num text-xs shadow-lg backdrop-blur-xl">
+            <div className="min-w-0">
+              <div className="truncate font-bold text-accent">
+                → {navMetrics.target.name} ({navIndex + 1}/{waypoints.length})
+              </div>
+              <div>
+                {navMetrics.dNm.toFixed(2)} sm · {Math.round(navMetrics.brg)}° · ETA {navMetrics.etaWp.toTimeString().slice(0, 5)}
+              </div>
             </div>
-            <div>
-              {navMetrics.dNm.toFixed(2)} sm · {Math.round(navMetrics.brg)}° · ETA {navMetrics.etaWp.toTimeString().slice(0, 5)}
-            </div>
-            <div className="text-muted">
-              XTE: {Math.abs(navMetrics.xte).toFixed(2)} sm{' '}
-              {Math.abs(navMetrics.xte) > 0.02
-                ? navMetrics.xte > 0
-                  ? `(${t.port} steuern)`
-                  : `(${t.starboard} steuern)`
-                : '(auf Kurs)'}
+            <div className="shrink-0 text-right text-[11px] text-muted">
+              XTE {Math.abs(navMetrics.xte).toFixed(2)} sm
             </div>
           </div>
         )}
       </div>
 
-      {/* Top-Right Quick Controls */}
-      <div className="absolute top-2 right-2 z-10 flex flex-col gap-1.5">
+      {/* Desktop-Only Subtle Zoom Controls (hidden on mobile where pinch-to-zoom is native) */}
+      <div className="pointer-events-auto absolute top-20 right-3 z-10 hidden flex-col gap-1.5 lg:flex">
         <button
           type="button"
           onClick={() => mapRef.current?.zoomIn()}
           aria-label="Hineinzoomen"
-          className="grid size-10 place-items-center rounded-xl border border-line bg-surface/95 font-bold shadow-md"
+          className="grid size-10 place-items-center rounded-xl border border-line bg-surface/94 font-bold text-ink shadow-md backdrop-blur-md"
         >
           +
         </button>
@@ -1509,29 +1691,15 @@ export function ChartScreen({
           type="button"
           onClick={() => mapRef.current?.zoomOut()}
           aria-label="Herauszoomen"
-          className="grid size-10 place-items-center rounded-xl border border-line bg-surface/95 font-bold shadow-md"
+          className="grid size-10 place-items-center rounded-xl border border-line bg-surface/94 font-bold text-ink shadow-md backdrop-blur-md"
         >
           −
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (!gpsEnabled) onToggleGps()
-            setFollow((f) => !f)
-            if (fix) mapRef.current?.flyTo({ center: [fix.lon, fix.lat], zoom: 13 })
-          }}
-          aria-label={t.follow}
-          className={`grid size-10 place-items-center rounded-xl border shadow ${
-            follow ? 'border-[var(--accent)] bg-accent' : 'border-line bg-surface/95'
-          }`}
-        >
-          <Crosshair className="size-4" />
         </button>
       </div>
 
       {/* Compact On-Map 72h Wind/Weather Timeline OR RainViewer Radar Timeline */}
       {!panel && (layers.wind || layers.clouds) && wxGrid && (
-        <div className="absolute bottom-36 left-2 right-2 z-10 mx-auto max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-md lg:bottom-20">
+        <div className="absolute bottom-18 left-3 right-18 z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-xl">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1558,7 +1726,7 @@ export function ChartScreen({
           </div>
           {layers.wind && (
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-mono-num text-muted">
-              <span>Wind (kn):</span>
+              <span>kn:</span>
               <div className="flex flex-1 items-center gap-1">
                 {[
                   ['<5', '#38bdf8'],
@@ -1568,8 +1736,8 @@ export function ChartScreen({
                   ['30', '#f97316'],
                   ['30+', '#ef4444'],
                 ].map(([lbl, col]) => (
-                  <span key={lbl} className="flex flex-1 items-center gap-1">
-                    <span className="h-2 flex-1 rounded-full" style={{ background: col }} />
+                  <span key={lbl} className="flex flex-1 items-center gap-0.5">
+                    <span className="h-1.5 flex-1 rounded-full" style={{ background: col }} />
                     <span>{lbl}</span>
                   </span>
                 ))}
@@ -1580,7 +1748,7 @@ export function ChartScreen({
       )}
 
       {!panel && layers.radar && radarFrames.length > 0 && !layers.wind && !layers.clouds && (
-        <div className="absolute bottom-36 left-2 right-2 z-10 mx-auto max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-md lg:bottom-20">
+        <div className="absolute bottom-18 left-3 right-18 z-10 max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-xl">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1602,476 +1770,538 @@ export function ChartScreen({
               className="flex-1 accent-[var(--accent)]"
             />
             <span className="shrink-0 font-mono-num text-[11px] font-semibold">
-              Radar {new Date(radarFrames[radarIdx].time * 1000).toTimeString().slice(0, 5)}
+              {new Date(radarFrames[radarIdx].time * 1000).toTimeString().slice(0, 5)}
             </span>
           </div>
         </div>
       )}
 
-      {/* Floating Chart Tool Bar */}
-      <div className="absolute bottom-20 left-2 right-2 z-10 flex justify-center lg:bottom-4">
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-surface/96 p-1.5 shadow-lg backdrop-blur-md">
-          {(
-            [
-              ['layers', t.layers, Layers],
-              ['nav', t.gps, Navigation],
-              ['measure', t.measure, Ruler],
-              ['route', t.route, RouteIcon],
-              ...(revier === 'sea' ? ([['tides', 'Gezeiten', Waves]] as const) : []),
-              ['anchor', t.anchorWatch, Anchor],
-              ['search', 'Ort', Search],
-            ] as const
-          ).map(([id, label, Icon]) => {
-            const active = panel === id || (id === 'anchor' && anchor.watching) || (id === 'route' && dropWaypointMode)
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setPanel((p) => (p === id ? null : id))}
-                className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold ${
-                  active ? 'bg-accent' : 'hover:bg-surface-2'
-                }`}
-              >
-                <Icon className="size-4" />
-                <span>{label}</span>
-              </button>
-            )
-          })}
-        </div>
+      {/* Bottom-Left: Single Compact Status Pill */}
+      <button
+        type="button"
+        onClick={statusPill.onClick}
+        className="absolute bottom-4 left-3 z-20 inline-flex min-h-10 max-w-[calc(100%-5.5rem)] items-center gap-2 rounded-full border border-line bg-surface/94 px-3.5 font-mono-num text-xs font-semibold text-ink shadow-md backdrop-blur-xl transition-transform active:scale-95"
+      >
+        {statusPill.icon}
+        <span className="truncate">{statusPill.label}</span>
+      </button>
+
+      {/* Bottom-Right Thumb Cluster: Exactly 2 Clean 48px Glass Buttons (GPS + Layers) */}
+      <div className="absolute right-3 bottom-4 z-20 flex flex-col gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            if (fix && !follow) {
+              setFollow(true)
+              mapRef.current?.flyTo({ center: [fix.lon, fix.lat], zoom: 13 })
+            } else {
+              setPanel((p) => (p === 'nav' ? null : 'nav'))
+            }
+          }}
+          aria-label={lang === 'de' ? 'GPS & Position' : 'GPS & Position'}
+          className={`relative grid size-12 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-transform active:scale-95 ${
+            follow || panel === 'nav'
+              ? 'border-[var(--accent)] bg-accent'
+              : 'border-line bg-surface/94 text-ink'
+          }`}
+        >
+          <Crosshair className="size-5" />
+          {(gpsEnabled || manualFix) && (
+            <span className="absolute top-2 right-2 size-2 rounded-full bg-good ring-2 ring-[var(--surface)]" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPanel((p) => (p === 'layers' ? null : 'layers'))}
+          aria-label={t.layers}
+          className={`grid size-12 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-transform active:scale-95 ${
+            panel === 'layers'
+              ? 'border-[var(--accent)] bg-accent'
+              : 'border-line bg-surface/94 text-ink'
+          }`}
+        >
+          <Layers className="size-5" />
+        </button>
       </div>
 
-      {/* Tool Sheet Drawer */}
-      {panel && (
-        <div className="absolute bottom-36 left-2 right-2 z-20 mx-auto max-h-[54vh] max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-2xl lg:bottom-20 lg:left-4 lg:right-auto lg:w-[400px]">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold">
-              {panel === 'layers' && t.layers}
-              {panel === 'nav' && `${t.gps} & Track`}
-              {panel === 'measure' && t.measure}
-              {panel === 'route' && `${t.route} (${waypoints.length} WP)`}
-              {panel === 'tides' && t.tides}
-              {panel === 'anchor' && t.anchorWatch}
-              {panel === 'search' && t.searchPlace}
-            </h3>
-            <button type="button" onClick={() => setPanel(null)} aria-label={t.close} className="p-1 text-muted">
-              <X className="size-4" />
-            </button>
-          </div>
-
-          {panel === 'layers' && (
-            <div className="space-y-2 text-sm">
+      {/* Native Mobile BottomSheet for Layers & Chart Tools */}
+      <BottomSheet open={panel !== null} onClose={() => setPanel(null)} title={panelTitle}>
+        {panel === 'layers' && (
+          <div className="space-y-4 text-sm">
+            {/* 1-Tap Layer Toggle Chips */}
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  ['depths', 'Tiefen & Konturen'],
-                  ['seamarks', 'Seezeichen'],
-                  ['wind', 'Wind-Layer (animiert, 72 h)'],
-                  ['radar', 'Regenradar (RainViewer)'],
-                  ['clouds', 'Wolken & Niederschlag'],
+                  ['wind', 'Windfeld (72h)', Wind],
+                  ['radar', 'Regenradar', Waves],
+                  ['clouds', 'Wolken & Regen', Waves],
+                  ['depths', 'Tiefen & Konturen', Compass],
+                  ['seamarks', 'Seezeichen', Navigation],
                   ...(revier === 'lago'
                     ? [
-                        ['pois', 'Lago-POIs'],
-                        ['zones', 'See-Regeln & Zonen'],
+                        ['pois', 'Lago-POIs', MapPin],
+                        ['zones', '150m & Bolle', Anchor],
                       ]
                     : []),
-                ] as [keyof typeof layers, string][]
-              ).map(([key, label]) => (
-                <label key={key} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5">
-                  <span>{label}</span>
-                  <input
-                    type="checkbox"
-                    checked={layers[key]}
-                    onChange={(e) => setLayers((prev) => ({ ...prev, [key]: e.target.checked }))}
-                    className="size-4 accent-[var(--accent)]"
-                  />
-                </label>
-              ))}
-
-              {revier === 'sea' && (
-                <label className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Radio className="size-4 text-accent" /> AIS-Schiffe ({vessels.length})
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={aisOn}
-                    onChange={onToggleAis}
-                    className="size-4 accent-[var(--accent)]"
-                  />
-                </label>
-              )}
-
-              {revier === 'lago' && layers.pois && (
-                <div className="pt-1">
-                  <div className="mb-1.5 text-xs font-semibold text-muted">POI-Kategorie</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setPoiFilter('all')}
-                      className={`rounded-lg px-2 py-1 text-xs ${poiFilter === 'all' ? 'bg-accent font-semibold' : 'bg-surface-2'}`}
-                    >
-                      Alle ({CURATED_POIS.length})
-                    </button>
-                    {CATEGORIES.map((c) => (
-                      <button
-                        key={c.key}
-                        type="button"
-                        onClick={() => setPoiFilter(c.key)}
-                        className={`rounded-lg px-2 py-1 text-xs ${poiFilter === c.key ? 'bg-accent font-semibold' : 'bg-surface-2'}`}
-                      >
-                        {c.emoji} {c.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {revier === 'lago' && layers.zones && (
-                <div className="rounded-xl border border-line bg-surface-2 p-2.5 text-xs text-muted space-y-1">
-                  {LAKE_RULES.map((r) => (
-                    <div key={r}>• {r}</div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {panel === 'tides' && <TideChart tides={tides} loading={tidesLoading} onRefresh={loadChartTides} compact />}
-
-          {panel === 'nav' && (
-            <div className="space-y-3 text-sm">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={onToggleGps}
-                  className={`min-h-10 rounded-xl px-3.5 font-semibold ${gpsEnabled ? 'bg-accent' : 'border border-line bg-surface-2'}`}
-                >
-                  {gpsEnabled ? 'GPS aktiv' : 'GPS starten'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setManualFix(center)}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3"
-                >
-                  <MapPin className="size-4" /> {t.setHere}
-                </button>
-                {manualFix && (
+                ] as [keyof typeof layers, string, typeof Wind][]
+              ).map(([key, label, Icon]) => {
+                const on = layers[key]
+                return (
                   <button
+                    key={key}
                     type="button"
-                    onClick={() => setManualFix(null)}
-                    className="min-h-10 rounded-xl border border-line px-3 text-xs text-muted"
-                  >
-                    Manuell löschen
-                  </button>
-                )}
-              </div>
-              <div className="text-xs text-muted">GPS-Status: {geoStatus}</div>
-
-              <div className="rounded-xl border border-line bg-surface-2 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold">Track-Aufzeichnung</span>
-                  <span className="font-mono-num text-xs text-muted">{trip.points.length} Punkte</span>
-                </div>
-                <div className="grid grid-cols-3 gap-2 font-mono-num text-xs">
-                  <div>
-                    <div className="text-muted">Strecke</div>
-                    <div className="font-bold">{formatDistance(trip.summary.distanceM, revier)}</div>
-                  </div>
-                  <div>
-                    <div className="text-muted">Dauer</div>
-                    <div className="font-bold">{trip.summary.durationMin} min</div>
-                  </div>
-                  <div>
-                    <div className="text-muted">Ø / Max</div>
-                    <div className="font-bold">
-                      {trip.summary.avgSpeedKn.toFixed(1)}/{trip.summary.maxSpeedKn.toFixed(1)} kn
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={trip.recording ? trip.stop : trip.start}
-                    className={`min-h-9 rounded-xl px-3 text-xs font-semibold ${
-                      trip.recording ? 'bg-red-600 text-white' : 'bg-accent'
+                    onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
+                    className={`flex min-h-12 items-center gap-2.5 rounded-2xl border px-3.5 text-left text-xs font-semibold transition-colors ${
+                      on
+                        ? 'border-[var(--accent)] bg-accent shadow-xs'
+                        : 'border-line bg-surface-2 text-ink'
                     }`}
                   >
-                    {trip.recording ? t.stopTrack : t.recordTrack}
+                    <Icon className="size-4 shrink-0" />
+                    <span className="truncate">{label}</span>
                   </button>
-                  {trip.points.length > 0 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => triggerDownload('marine-track.gpx', exportTrackGpx(trip.points), 'application/gpx+xml')}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-line bg-surface px-2.5 text-xs"
-                      >
-                        <Download className="size-3.5" /> GPX
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCopyTrackToLogbook}
-                        className="min-h-9 rounded-xl border border-[var(--teal)] px-2.5 text-xs font-semibold text-teal"
-                      >
-                        {t.saveToLogbook}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={trip.clear}
-                        className="min-h-9 rounded-xl border border-line px-2.5 text-xs text-muted"
-                      >
-                        {t.clear}
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+                )
+              })}
 
-          {panel === 'measure' && (
-            <div className="space-y-3 text-sm">
-              <p className="text-xs text-muted">Tippe zwei oder mehr Punkte auf die Karte.</p>
-              <div className="flex flex-wrap gap-2">
-                {ownPos && (
+              {revier === 'sea' && (
+                <button
+                  type="button"
+                  onClick={onToggleAis}
+                  className={`flex min-h-12 items-center gap-2.5 rounded-2xl border px-3.5 text-left text-xs font-semibold transition-colors ${
+                    aisOn
+                      ? 'border-[var(--accent)] bg-accent shadow-xs'
+                      : 'border-line bg-surface-2 text-ink'
+                  }`}
+                >
+                  <Radio className="size-4 shrink-0" />
+                  <span className="truncate">AIS-Schiffe ({vessels.length})</span>
+                </button>
+              )}
+            </div>
+
+            {/* VesselFinder Worldwide Shortcut (Sea) */}
+            {revier === 'sea' && (
+              <button
+                type="button"
+                onClick={() => {
+                  vfDismissedRef.current = false
+                  setPanel(null)
+                  setVfOpen(true)
+                }}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--teal)] bg-surface-2 px-4 text-xs font-bold text-teal"
+              >
+                <Globe className="size-4" />
+                {lang === 'de' ? 'Weltweit-AIS (VesselFinder) öffnen' : 'Open Worldwide AIS (VesselFinder)'}
+              </button>
+            )}
+
+            {/* Lago POI Filter & Rules */}
+            {revier === 'lago' && layers.pois && (
+              <div>
+                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">POI-Filter</div>
+                <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setMeasurePts([ownPos])}
-                    className="min-h-9 rounded-xl border border-line bg-surface-2 px-3 text-xs font-medium"
+                    onClick={() => setPoiFilter('all')}
+                    className={`min-h-9 rounded-xl px-3 text-xs font-semibold ${poiFilter === 'all' ? 'bg-accent' : 'bg-surface-2 text-ink'}`}
                   >
-                    {t.measureFromOwn}
+                    Alle ({CURATED_POIS.length})
                   </button>
-                )}
-                {revier === 'lago' && (
-                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 text-xs">
-                    <input
-                      type="checkbox"
-                      checked={useWaterRoute}
-                      onChange={(e) => setUseWaterRoute(e.target.checked)}
-                      className="accent-[var(--accent)]"
-                    />
-                    {t.waterRouting}
-                  </label>
-                )}
-              </div>
-              {measureSummary && (
-                <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-2 p-3 font-mono-num text-xs">
-                  <div>
-                    <div className="text-muted">Distanz</div>
-                    <div className="font-bold">{formatDistance(measureSummary.totalM, revier)}</div>
-                  </div>
-                  <div>
-                    <div className="text-muted">Kurs rw</div>
-                    <div className="font-bold">{Math.round(measureSummary.courseDeg)}°</div>
-                  </div>
-                  <div>
-                    <div className="text-muted">Gegenkurs</div>
-                    <div className="font-bold">{Math.round(measureSummary.revDeg)}°</div>
-                  </div>
+                  {CATEGORIES.map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setPoiFilter(c.key)}
+                      className={`min-h-9 rounded-xl px-3 text-xs font-semibold ${poiFilter === c.key ? 'bg-accent' : 'bg-surface-2 text-ink'}`}
+                    >
+                      {c.emoji} {c.label}
+                    </button>
+                  ))}
                 </div>
-              )}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMeasurePts((p) => p.slice(0, -1))}
-                  disabled={!measurePts.length}
-                  className="min-h-9 rounded-xl border border-line px-3 text-xs disabled:opacity-40"
-                >
-                  {t.undo}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMeasurePts([])}
-                  disabled={!measurePts.length}
-                  className="min-h-9 rounded-xl border border-line px-3 text-xs disabled:opacity-40"
-                >
-                  {t.clear}
-                </button>
               </div>
-            </div>
-          )}
+            )}
 
-          {panel === 'route' && (
-            <div className="space-y-3 text-sm">
-              <p className="text-xs text-muted">
-                Verschiebe die Karte frei, ohne versehentlich Punkte zu setzen. Nutze das Fadenkreuz oder aktiviere «Punkte setzen».
-              </p>
+            {revier === 'lago' && layers.zones && (
+              <div className="space-y-1 rounded-2xl border border-line bg-surface-2 p-3 text-xs text-muted">
+                {LAKE_RULES.map((r) => (
+                  <div key={r}>• {r}</div>
+                ))}
+              </div>
+            )}
+
+            {/* Quick Chart Tools Row */}
+            <div>
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">
+                {lang === 'de' ? 'Karten-Werkzeuge' : 'Chart Tools'}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => addWaypointAt(`WP ${waypoints.length + 1}`, center.lat, center.lon)}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-semibold"
+                  onClick={() => setPanel('nav')}
+                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
                 >
-                  <Plus className="size-4" /> Mitte als Wegpunkt
+                  <Navigation className="size-4 text-accent" />
+                  GPS &amp; GPX-Track
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDropWaypointMode((d) => !d)}
-                  className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${
-                    dropWaypointMode ? 'border-[var(--accent)] bg-accent' : 'border-line bg-surface-2'
-                  }`}
+                  onClick={() => setPanel('anchor')}
+                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
                 >
-                  {dropWaypointMode ? 'Punkte setzen: AN' : 'Punkte setzen: AUS'}
+                  <Anchor className="size-4 text-accent" />
+                  {t.anchorWatch}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPanel('measure')}
+                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
+                >
+                  <Ruler className="size-4 text-accent" />
+                  {t.measure}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPanel('route')}
+                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
+                >
+                  <RouteIcon className="size-4 text-accent" />
+                  Route ({waypoints.length})
+                </button>
+                {revier === 'sea' && (
+                  <button
+                    type="button"
+                    onClick={() => setPanel('tides')}
+                    className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
+                  >
+                    <Waves className="size-4 text-accent" />
+                    {t.tides}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={clearOfflineTileCache}
+                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
+                >
+                  <Trash2 className="size-4 text-muted" />
+                  Offline-Cache
                 </button>
               </div>
+              {tileCacheNote && <div className="mt-2 text-xs font-semibold text-good">{tileCacheNote}</div>}
+            </div>
+          </div>
+        )}
 
-              <div className="flex flex-wrap gap-2">
+        {panel === 'tides' && <TideChart tides={tides} loading={tidesLoading} onRefresh={loadChartTides} compact />}
+
+        {panel === 'nav' && (
+          <div className="space-y-4 text-sm">
+            <div className="rounded-2xl bg-surface-2 p-3 font-mono-num text-xs">
+              <div className="font-semibold text-ink">
+                {formatLatLon(ownPos?.lat ?? center.lat, ownPos?.lon ?? center.lon, coordFmt)}
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted">
+                <UtcClock /> · GPS: {geoStatus}
+                {fix ? ` · ±${fix.accuracy}m · SOG ${fix.speedKn != null ? formatSpeed(fix.speedKn, revier) : '0.0'}` : manualFix ? ` · ${t.manualPos}` : ''}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onToggleGps}
+                className={`min-h-11 flex-1 rounded-2xl px-4 font-semibold ${gpsEnabled ? 'bg-accent' : 'border border-line bg-surface-2 text-ink'}`}
+              >
+                {gpsEnabled ? 'GPS aktiv' : 'GPS starten'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setManualFix(center)
+                  setPanel(null)
+                }}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-line bg-surface-2 px-4 font-semibold text-ink"
+              >
+                <MapPin className="size-4 text-accent" /> {t.setHere}
+              </button>
+              {manualFix && (
                 <button
                   type="button"
-                  disabled={!waypoints.length}
-                  onClick={() => {
-                    onToggleNav()
-                    setNavIndex(0)
-                  }}
-                  className={`min-h-10 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-40 ${
-                    navActive ? 'bg-red-600 text-white' : 'border border-line bg-surface-2'
+                  onClick={() => setManualFix(null)}
+                  className="min-h-11 rounded-2xl border border-line px-3.5 text-xs text-muted"
+                >
+                  Manuell löschen
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2.5 rounded-2xl border border-line bg-surface-2 p-3.5">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">GPX-Track-Aufzeichnung</span>
+                <span className="font-mono-num text-xs text-muted">{trip.points.length} Punkte</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 font-mono-num text-xs">
+                <div>
+                  <div className="text-muted">Strecke</div>
+                  <div className="font-bold">{formatDistance(trip.summary.distanceM, revier)}</div>
+                </div>
+                <div>
+                  <div className="text-muted">Dauer</div>
+                  <div className="font-bold">{trip.summary.durationMin} min</div>
+                </div>
+                <div>
+                  <div className="text-muted">Ø / Max</div>
+                  <div className="font-bold">
+                    {trip.summary.avgSpeedKn.toFixed(1)}/{trip.summary.maxSpeedKn.toFixed(1)} kn
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={trip.recording ? trip.stop : trip.start}
+                  className={`min-h-10 rounded-xl px-4 text-xs font-semibold ${
+                    trip.recording ? 'bg-red-600 text-white' : 'bg-accent'
                   }`}
                 >
-                  {navActive ? t.routeNavStop : t.routeNavStart}
+                  {trip.recording ? t.stopTrack : t.recordTrack}
                 </button>
-                {navActive && waypoints.length > 1 && (
+                {trip.points.length > 0 && (
                   <>
                     <button
                       type="button"
-                      onClick={() => setNavIndex((i) => Math.max(0, i - 1))}
-                      className="min-h-10 rounded-xl border border-line px-3 text-xs"
+                      onClick={() => triggerDownload('marine-track.gpx', exportTrackGpx(trip.points), 'application/gpx+xml')}
+                      className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-line bg-surface px-3 text-xs font-semibold"
                     >
-                      ◀ WP
+                      <Download className="size-3.5" /> GPX
                     </button>
                     <button
                       type="button"
-                      onClick={() => setNavIndex((i) => Math.min(waypoints.length - 1, i + 1))}
-                      className="min-h-10 rounded-xl border border-line px-3 text-xs"
+                      onClick={handleCopyTrackToLogbook}
+                      className="min-h-10 rounded-xl border border-[var(--teal)] px-3 text-xs font-semibold text-teal"
                     >
-                      WP ▶
+                      {t.saveToLogbook}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={trip.clear}
+                      className="min-h-10 rounded-xl border border-line px-3 text-xs text-muted"
+                    >
+                      {t.clear}
                     </button>
                   </>
                 )}
-                {onOpenRouteTab && (
-                  <button
-                    type="button"
-                    onClick={onOpenRouteTab}
-                    className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-line bg-surface-2 px-3 text-xs font-semibold"
-                  >
-                    <Compass className="size-3.5" /> Vollansicht &amp; Suche
-                  </button>
-                )}
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {panel === 'anchor' && (
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between rounded-xl bg-surface-2 p-3 font-mono-num text-xs">
-                <div>
-                  <div className="text-muted">Status</div>
-                  <div className="text-sm font-bold uppercase">{anchor.status}</div>
-                </div>
-                <div>
-                  <div className="text-muted">Abstand / Max</div>
-                  <div className="text-sm font-bold">
-                    {Math.round(anchor.distanceM)} m / {Math.round(anchor.maxDistM)} m
-                  </div>
-                </div>
-                <div>
-                  <div className="text-muted">Radius</div>
-                  <div className="text-sm font-bold">{anchor.radiusM} m</div>
-                </div>
-              </div>
-
-              <label className="block text-xs font-semibold text-muted">
-                Radius ({MIN_RADIUS_M}–{MAX_RADIUS_M} m)
-                <input
-                  type="range"
-                  min={MIN_RADIUS_M}
-                  max={MAX_RADIUS_M}
-                  step={5}
-                  value={anchor.radiusM}
-                  onChange={(e) => anchor.setRadius(Number(e.target.value))}
-                  className="mt-1 w-full accent-[var(--accent)]"
-                />
-              </label>
-
-              <div className="flex gap-2">
-                {!anchor.watching ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const pos = ownPos ?? center
-                      if (!gpsEnabled) onToggleGps()
-                      anchor.drop(pos.lat, pos.lon)
-                      mapRef.current?.flyTo({ center: [pos.lon, pos.lat], zoom: 17 })
-                    }}
-                    className="min-h-10 flex-1 rounded-xl bg-accent font-semibold"
-                  >
-                    {t.dropAnchor}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={anchor.lift}
-                    className="min-h-10 flex-1 rounded-xl bg-red-600 font-semibold text-white"
-                  >
-                    {t.liftAnchor}
-                  </button>
-                )}
-              </div>
-              <p className="text-[11px] text-muted">
-                Alarm ab 3 Fixes ausserhalb des Radius (Vorwarnung ab 80%). Bildschirm bleibt wach (Wake Lock). Ohne Gewähr.
-              </p>
-            </div>
-          )}
-
-          {panel === 'search' && (
-            <form onSubmit={handleSearch} className="space-y-3 text-sm">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Laboe, Split, Ascona oder 54.37, 10.15"
-                  className="min-h-11 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-sm"
-                />
-                <button type="submit" className="min-h-11 rounded-xl bg-accent px-4 font-semibold">
-                  {t.searchBtn}
+        {panel === 'measure' && (
+          <div className="space-y-3 text-sm">
+            <p className="text-xs text-muted">Tippe zwei oder mehr Punkte auf die Karte.</p>
+            <div className="flex flex-wrap gap-2">
+              {ownPos && (
+                <button
+                  type="button"
+                  onClick={() => setMeasurePts([ownPos])}
+                  className="min-h-10 rounded-xl border border-line bg-surface-2 px-3.5 text-xs font-semibold"
+                >
+                  {t.measureFromOwn}
                 </button>
+              )}
+              {revier === 'lago' && (
+                <label className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-surface-2 px-3.5 text-xs font-medium">
+                  <input
+                    type="checkbox"
+                    checked={useWaterRoute}
+                    onChange={(e) => setUseWaterRoute(e.target.checked)}
+                    className="accent-[var(--accent)]"
+                  />
+                  {t.waterRouting}
+                </label>
+              )}
+            </div>
+            {measureSummary && (
+              <div className="grid grid-cols-3 gap-2 rounded-2xl bg-surface-2 p-3.5 font-mono-num text-xs">
+                <div>
+                  <div className="text-muted">Distanz</div>
+                  <div className="font-bold">{formatDistance(measureSummary.totalM, revier)}</div>
+                </div>
+                <div>
+                  <div className="text-muted">Kurs rw</div>
+                  <div className="font-bold">{Math.round(measureSummary.courseDeg)}°</div>
+                </div>
+                <div>
+                  <div className="text-muted">Gegenkurs</div>
+                  <div className="font-bold">{Math.round(measureSummary.revDeg)}°</div>
+                </div>
               </div>
-              {searchErr && <div className="text-xs text-bad">{searchErr}</div>}
-              <div className="space-y-1.5">
-                {searchResults.map((r) => (
-                  <div
-                    key={r.name + r.lat}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-xs"
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setMeasurePts((p) => p.slice(0, -1))}
+                disabled={!measurePts.length}
+                className="min-h-10 rounded-xl border border-line px-4 text-xs font-semibold disabled:opacity-40"
+              >
+                {t.undo}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMeasurePts([])}
+                disabled={!measurePts.length}
+                className="min-h-10 rounded-xl border border-line px-4 text-xs font-semibold disabled:opacity-40"
+              >
+                {t.clear}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {panel === 'route' && (
+          <div className="space-y-3 text-sm">
+            <p className="text-xs text-muted">
+              Setze Wegpunkte per Fadenkreuz oder aktiviere «Auf Karte tippen».
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => addWaypointAt(`WP ${waypoints.length + 1}`, center.lat, center.lon)}
+                className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-accent px-3 text-xs font-semibold"
+              >
+                <Plus className="size-4" /> Mitte als WP
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDropWaypointMode((d) => !d)
+                  setPanel(null)
+                }}
+                className={`min-h-12 rounded-2xl border px-3 text-xs font-semibold ${
+                  dropWaypointMode ? 'border-[var(--accent)] bg-accent' : 'border-line bg-surface-2 text-ink'
+                }`}
+              >
+                {dropWaypointMode ? 'Tippen: AN' : 'Auf Karte tippen'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={!waypoints.length}
+                onClick={() => {
+                  onToggleNav()
+                  setNavIndex(0)
+                }}
+                className={`min-h-11 rounded-2xl px-4 text-xs font-semibold disabled:opacity-40 ${
+                  navActive ? 'bg-red-600 text-white' : 'border border-line bg-surface-2 text-ink'
+                }`}
+              >
+                {navActive ? t.routeNavStop : t.routeNavStart}
+              </button>
+              {navActive && waypoints.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setNavIndex((i) => Math.max(0, i - 1))}
+                    className="min-h-11 rounded-2xl border border-line px-3.5 text-xs font-semibold"
                   >
-                    <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => addWaypointAt(r.name, r.lat, r.lon)}
-                      className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 font-semibold"
-                    >
-                      <Plus className="size-3.5" /> WP
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        mapRef.current?.flyTo({ center: [r.lon, r.lat], zoom: 12.5 })
-                        setPanel(null)
-                      }}
-                      className="min-h-8 shrink-0 rounded-lg border border-line bg-surface px-2.5"
-                    >
-                      Karte
-                    </button>
-                  </div>
-                ))}
+                    ◀ WP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNavIndex((i) => Math.min(waypoints.length - 1, i + 1))}
+                    className="min-h-11 rounded-2xl border border-line px-3.5 text-xs font-semibold"
+                  >
+                    WP ▶
+                  </button>
+                </>
+              )}
+              {onOpenRouteTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPanel(null)
+                    onOpenRouteTab()
+                  }}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-line bg-surface-2 px-4 text-xs font-semibold"
+                >
+                  <Compass className="size-4" /> Törn öffnen
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {panel === 'anchor' && (
+          <div className="space-y-3.5 text-sm">
+            <div className="flex items-center justify-between rounded-2xl bg-surface-2 p-3.5 font-mono-num text-xs">
+              <div>
+                <div className="text-muted">Status</div>
+                <div className="text-sm font-bold uppercase">{anchor.status}</div>
               </div>
-            </form>
-          )}
-        </div>
-      )}
+              <div>
+                <div className="text-muted">Abstand / Max</div>
+                <div className="text-sm font-bold">
+                  {Math.round(anchor.distanceM)} m / {Math.round(anchor.maxDistM)} m
+                </div>
+              </div>
+              <div>
+                <div className="text-muted">Radius</div>
+                <div className="text-sm font-bold">{anchor.radiusM} m</div>
+              </div>
+            </div>
+
+            <label className="block text-xs font-semibold text-muted">
+              Radius ({MIN_RADIUS_M}–{MAX_RADIUS_M} m)
+              <input
+                type="range"
+                min={MIN_RADIUS_M}
+                max={MAX_RADIUS_M}
+                step={5}
+                value={anchor.radiusM}
+                onChange={(e) => anchor.setRadius(Number(e.target.value))}
+                className="mt-1.5 w-full accent-[var(--accent)]"
+              />
+            </label>
+
+            <div className="flex gap-2">
+              {!anchor.watching ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pos = ownPos ?? center
+                    if (!gpsEnabled) onToggleGps()
+                    anchor.drop(pos.lat, pos.lon)
+                    mapRef.current?.flyTo({ center: [pos.lon, pos.lat], zoom: 17 })
+                    setPanel(null)
+                  }}
+                  className="min-h-12 flex-1 rounded-2xl bg-accent font-bold"
+                >
+                  {t.dropAnchor}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={anchor.lift}
+                  className="min-h-12 flex-1 rounded-2xl bg-red-600 font-bold text-white"
+                >
+                  {t.liftAnchor}
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] text-muted">
+              Alarm ab 3 Fixes ausserhalb des Radius (Vorwarnung ab 80%). Bildschirm bleibt wach (Wake Lock). Ohne Gewähr.
+            </p>
+          </div>
+        )}
+      </BottomSheet>
 
       {/* Detail Popups for POI / AIS Vessel / Seamark */}
       {(selectedPoi || selectedVessel || selectedSeamark) && (
-        <div className="absolute top-24 right-2 z-20 w-72 rounded-2xl border border-line bg-surface p-3.5 text-xs shadow-2xl">
+        <div className="absolute top-20 right-3 left-3 z-20 mx-auto max-w-sm rounded-2xl border border-line bg-surface/98 p-4 text-xs shadow-2xl backdrop-blur-xl">
           <div className="flex items-start justify-between gap-2">
-            <div className="font-display text-base font-bold">
+            <div className="font-display text-base font-bold text-ink">
               {selectedPoi?.name || selectedVessel?.name || selectedSeamark?.name || 'Seezeichen'}
             </div>
             <button
@@ -2081,14 +2311,15 @@ export function ChartScreen({
                 setSelectedVessel(null)
                 setSelectedSeamark(null)
               }}
-              className="text-muted"
+              aria-label={t.close}
+              className="grid size-8 place-items-center rounded-full bg-surface-2 text-muted"
             >
               <X className="size-4" />
             </button>
           </div>
 
           {selectedPoi && (
-            <div className="mt-2 space-y-1.5">
+            <div className="mt-2 space-y-2">
               {selectedPoi.detail && <p className="text-muted">{selectedPoi.detail}</p>}
               <div className="flex flex-wrap gap-2 pt-1">
                 {selectedPoi.website && (
@@ -2096,13 +2327,13 @@ export function ChartScreen({
                     href={selectedPoi.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-lg bg-accent px-2.5 py-1 font-semibold"
+                    className="min-h-9 inline-flex items-center rounded-xl bg-accent px-3 font-semibold"
                   >
                     Website
                   </a>
                 )}
                 {selectedPoi.phone && (
-                  <a href={`tel:${selectedPoi.phone}`} className="rounded-lg border border-line px-2.5 py-1">
+                  <a href={`tel:${selectedPoi.phone}`} className="min-h-9 inline-flex items-center rounded-xl border border-line px-3">
                     {selectedPoi.phone}
                   </a>
                 )}
@@ -2111,22 +2342,28 @@ export function ChartScreen({
           )}
 
           {selectedVessel && (
-            <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 font-mono-num">
+            <dl className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1.5 font-mono-num">
               <dt className="text-muted">MMSI</dt><dd>{selectedVessel.mmsi}</dd>
               <dt className="text-muted">SOG / COG</dt>
               <dd>{selectedVessel.sog?.toFixed(1) ?? '–'} kn / {selectedVessel.cog != null ? `${Math.round(selectedVessel.cog)}°` : '–'}</dd>
               <dt className="text-muted">Kurs (HDG)</dt>
               <dd>{selectedVessel.heading != null ? `${Math.round(selectedVessel.heading)}°` : '–'}</dd>
-              <dt className="text-muted">Typ / Flagge</dt><dd>{selectedVessel.shipType} {selectedVessel.flag}</dd>
-              <dt className="text-muted">Länge / Tiefg.</dt>
-              <dd>{selectedVessel.length ? `${selectedVessel.length}m` : '–'} / {selectedVessel.draught ? `${selectedVessel.draught}m` : '–'}</dd>
-              <dt className="text-muted">Ziel</dt><dd className="truncate">{selectedVessel.dest || '–'}</dd>
-              <dt className="text-muted">Status</dt><dd className="truncate">{selectedVessel.status || '–'}</dd>
+              <dt className="text-muted">Typ / Flagge</dt><dd>{selectedVessel.shipType} {selectedVessel.flag ?? ''}</dd>
+              {selectedVessel.dest && (
+                <>
+                  <dt className="text-muted">Ziel</dt><dd className="truncate">{selectedVessel.dest}</dd>
+                </>
+              )}
+              {selectedVessel.length != null && (
+                <>
+                  <dt className="text-muted">Länge</dt><dd>{selectedVessel.length} m</dd>
+                </>
+              )}
             </dl>
           )}
 
           {selectedSeamark && (
-            <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 font-mono-num">
+            <dl className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1 font-mono-num">
               {Object.entries(selectedSeamark).slice(0, 10).map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="truncate text-muted">{k.replace(/^seamark:/, '')}</dt>
@@ -2137,11 +2374,12 @@ export function ChartScreen({
           )}
         </div>
       )}
+
       {/* Weltweit-AIS: offizielle VesselFinder-Einbettung über der Seekarte */}
       {vfOpen && revier === 'sea' && (
-        <div className="absolute inset-0 z-40 flex flex-col bg-app/80 p-2 pb-20 backdrop-blur-sm lg:p-4 lg:pb-4">
+        <div className="absolute inset-0 z-40 flex flex-col bg-app/90 p-3 backdrop-blur-sm">
           <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2">
-            <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 shadow-md">
+            <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-3.5 py-2 shadow-md">
               <span className="text-xs font-bold text-ink">Weltweit-AIS (VesselFinder)</span>
               <button
                 type="button"
