@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import {
   Anchor,
+  Compass,
   Crosshair,
   Download,
   Layers,
@@ -9,15 +10,17 @@ import {
   Navigation,
   Pause,
   Play,
+  Plus,
   Radio,
   Route as RouteIcon,
   Ruler,
   Search,
   Ship,
-  Upload,
+  Waves,
   Wind,
   X,
 } from 'lucide-react'
+import { TideChart } from '../components/TideChart'
 import { useAnchorWatch } from '../hooks/useAnchorWatch'
 import type { GeoFix, GeoStatus } from '../hooks/useGeoPosition'
 import { useTripRecorder } from '../hooks/useTripRecorder'
@@ -27,6 +30,7 @@ import {
   isStaleVessel,
   parseAisRecord,
   pruneVessels,
+  VESSEL_COLORS,
   type AisStatus,
   type AisVessel,
 } from '../lib/ais'
@@ -34,7 +38,6 @@ import { MAX_RADIUS_M, MIN_RADIUS_M } from '../lib/anchor'
 import { getEnv } from '../lib/env'
 import {
   bearingDeg,
-  cardinal16,
   crossTrackErrorNm,
   distNm,
   formatDistance,
@@ -43,39 +46,37 @@ import {
   haversineM,
   parseCoords,
   reciprocalDeg,
-  relativeWind,
   type CoordFmt,
   type LatLon,
   type Revier,
 } from '../lib/geo'
-import {
-  exportRouteGpx,
-  exportRouteJson,
-  exportTrackGpx,
-  parseRouteImport,
-  triggerDownload,
-  type Waypoint,
-} from '../lib/gpx'
+import { exportTrackGpx, triggerDownload, type Waypoint } from '../lib/gpx'
 import { I18N, type Lang } from '../lib/i18n'
 import {
-  fetchLakeConditions,
   fetchRainViewerFrames,
-  fetchRouteWeather,
+  fetchTides,
   geocodeSearch,
   type GeocodeResult,
   type RadarFrame,
-  type RouteWindPoint,
   type SeaWeatherModel,
+  type TideData,
 } from '../lib/liveData'
 import { CATEGORIES, CURATED_POIS, type CategoryKey, type Poi } from '../lib/mapData'
 import { routeOnWater, shoreZoneRing } from '../lib/route'
+import {
+  fetchViewportWeatherGrid,
+  sampleGridAt,
+  windSpeedColor,
+  type ViewportWeatherGrid,
+} from '../lib/windField'
 import { LAKE_RULES, ZONES } from '../lib/zones'
 import type { LogbookPrefill } from './LogbuchScreen'
 
 const SEAMAP_STYLE = 'https://tiles.openwaters.io/seamap/style.json'
-const ROUTE_STORAGE_KEY = 'marine:route-v1'
+const KIEL_START: LatLon = { lat: 54.3667, lon: 10.15 }
+const LAGO_START: LatLon = { lat: 46.08, lon: 8.71 }
 
-type ToolPanel = null | 'layers' | 'nav' | 'measure' | 'route' | 'ais' | 'anchor' | 'search'
+type ToolPanel = null | 'layers' | 'nav' | 'measure' | 'route' | 'tides' | 'anchor' | 'search'
 
 interface ChartScreenProps {
   revier: Revier
@@ -89,6 +90,22 @@ interface ChartScreenProps {
   onKeepAliveChange: (keep: boolean) => void
   onChartCenterChange: (center: LatLon) => void
   onCopyToLogbook: (prefill: LogbookPrefill) => void
+  // Shared Route state
+  waypoints: Waypoint[]
+  onChangeWaypoints: (next: Waypoint[]) => void
+  plannedKn: number
+  navActive: boolean
+  onToggleNav: () => void
+  onOpenRouteTab?: () => void
+  // Shared AIS state
+  aisOn: boolean
+  onToggleAis: () => void
+  aisStatus: AisStatus
+  onAisStatusChange: (s: AisStatus) => void
+  vessels: AisVessel[]
+  onVesselsChange: (v: AisVessel[]) => void
+  // External fly-to request (e.g. from ShipsScreen or RouteScreen)
+  flyTarget: { lat: number; lon: number; zoom?: number; vesselMmsi?: string; nonce: number } | null
 }
 
 function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): [number, number][] {
@@ -102,13 +119,24 @@ function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): [
   return coords
 }
 
-function loadSavedWaypoints(): Waypoint[] {
-  try {
-    const raw = localStorage.getItem(ROUTE_STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as Waypoint[]) : []
-  } catch {
-    return []
-  }
+/** Erzeugt ein scharfes SDF-Dreieck (Schiffspfeil nach Norden) für MapLibre */
+function createArrowImage(): { width: number; height: number; data: Uint8Array } {
+  const size = 32
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, size, size)
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.moveTo(16, 2)
+  ctx.lineTo(27, 28)
+  ctx.lineTo(16, 22)
+  ctx.lineTo(5, 28)
+  ctx.closePath()
+  ctx.fill()
+  const img = ctx.getImageData(0, 0, size, size)
+  return { width: size, height: size, data: new Uint8Array(img.data.buffer) }
 }
 
 export function ChartScreen({
@@ -123,24 +151,43 @@ export function ChartScreen({
   onKeepAliveChange,
   onChartCenterChange,
   onCopyToLogbook,
+  waypoints,
+  onChangeWaypoints,
+  plannedKn,
+  navActive,
+  onToggleNav,
+  onOpenRouteTab,
+  aisOn,
+  onToggleAis,
+  aisStatus,
+  onAisStatusChange,
+  vessels,
+  onVesselsChange,
+  flyTarget,
 }: ChartScreenProps) {
   const t = I18N[lang]
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
+  const windCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const precipCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
+
   const [mapReady, setMapReady] = useState(false)
-  const [center, setCenter] = useState<LatLon>(
-    revier === 'lago' ? { lat: 46.08, lon: 8.71 } : { lat: 43.3867, lon: 16.2083 }
-  )
+  const [center, setCenter] = useState<LatLon>(revier === 'lago' ? LAGO_START : KIEL_START)
   const [follow, setFollow] = useState(false)
   const [manualFix, setManualFix] = useState<LatLon | null>(null)
   const [panel, setPanel] = useState<ToolPanel>(null)
   const [utcNow, setUtcNow] = useState(() => new Date())
+  const [viewportTick, setViewportTick] = useState(0)
 
-  // Layers
+  // Explicit tap-to-drop mode (so normal panning NEVER accidentally adds waypoints!)
+  const [dropWaypointMode, setDropWaypointMode] = useState(false)
+  const [navIndex, setNavIndex] = useState(0)
+
+  // Layers (Wind animated ON by default in Fahrwasser!)
   const [layers, setLayers] = useState({
     depths: true,
     seamarks: true,
-    wind: false,
+    wind: revier === 'sea',
     radar: false,
     clouds: false,
     pois: true,
@@ -148,24 +195,10 @@ export function ChartScreen({
   })
   const [poiFilter, setPoiFilter] = useState<CategoryKey | 'all'>('all')
 
-  // Selection popups
-  const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null)
-  const [selectedVessel, setSelectedVessel] = useState<AisVessel | null>(null)
-  const [selectedSeamark, setSelectedSeamark] = useState<Record<string, string> | null>(null)
-
-  // Measure tool
-  const [measurePts, setMeasurePts] = useState<LatLon[]>([])
-  const [useWaterRoute, setUseWaterRoute] = useState(true)
-
-  // Route & Navigation
-  const [waypoints, setWaypoints] = useState<Waypoint[]>(loadSavedWaypoints)
-  const [plannedKn, setPlannedKn] = useState(12)
-  const [navActive, setNavActive] = useState(false)
-  const [navIndex, setNavIndex] = useState(0)
-  const [routeWind, setRouteWind] = useState<RouteWindPoint[]>([])
-  const [routeWindLoading, setRouteWindLoading] = useState(false)
-  const [importError, setImportError] = useState<string | null>(null)
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  // 72h Weather Grid for Wind Particles & Precip/Clouds
+  const [wxGrid, setWxGrid] = useState<ViewportWeatherGrid | null>(null)
+  const [wxHour, setWxHour] = useState(0)
+  const [wxPlaying, setWxPlaying] = useState(false)
 
   // RainViewer Radar
   const [radarHost, setRadarHost] = useState('')
@@ -173,19 +206,29 @@ export function ChartScreen({
   const [radarIdx, setRadarIdx] = useState(0)
   const [radarPlaying, setRadarPlaying] = useState(false)
 
-  // Live-AIS
-  const [aisOn, setAisOn] = useState(false)
-  const [aisStatus, setAisStatus] = useState<AisStatus>('off')
-  const [vessels, setVessels] = useState<AisVessel[]>([])
-  const vesselsMapRef = useRef<Map<string, AisVessel>>(new Map())
-  const wsRef = useRef<WebSocket | null>(null)
+  // Quick Tides sheet on Chart
+  const [tides, setTides] = useState<TideData | null>(null)
+  const [tidesLoading, setTidesLoading] = useState(false)
 
-  // Place search
+  // Popups
+  const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null)
+  const [selectedVessel, setSelectedVessel] = useState<AisVessel | null>(null)
+  const [selectedSeamark, setSelectedSeamark] = useState<Record<string, string> | null>(null)
+
+  // Measure
+  const [measurePts, setMeasurePts] = useState<LatLon[]>([])
+  const [useWaterRoute, setUseWaterRoute] = useState(true)
+
+  // Search
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<GeocodeResult[]>([])
   const [searchErr, setSearchErr] = useState<string | null>(null)
 
-  // Anchor watch & Trip recorder
+  // AIS map ref
+  const vesselsMapRef = useRef<Map<string, AisVessel>>(new Map())
+  const wsRef = useRef<WebSocket | null>(null)
+
+  // Anchor & Track
   const anchor = useAnchorWatch(fix)
   const trip = useTripRecorder(fix)
   useWakeLock(anchor.watching || trip.recording)
@@ -199,47 +242,54 @@ export function ChartScreen({
     return () => window.clearInterval(id)
   }, [])
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(ROUTE_STORAGE_KEY, JSON.stringify(waypoints))
-    } catch {}
-  }, [waypoints])
-
   const ownPos: LatLon | null = fix ? { lat: fix.lat, lon: fix.lon } : manualFix
 
-  // Fly to revier when switched
+  // External fly-to request (e.g. tap vessel in ShipsScreen or "Auf Karte" in RouteScreen)
+  useEffect(() => {
+    if (!flyTarget || !mapRef.current) return
+    mapRef.current.flyTo({ center: [flyTarget.lon, flyTarget.lat], zoom: flyTarget.zoom ?? 12.5, duration: 800 })
+    if (flyTarget.vesselMmsi) {
+      const found = vesselsMapRef.current.get(flyTarget.vesselMmsi) ?? vessels.find((v) => v.mmsi === flyTarget.vesselMmsi)
+      if (found) setSelectedVessel(found)
+    }
+  }, [flyTarget])
+
+  // Switch map center when Revier changes
   const prevRevierRef = useRef<Revier>(revier)
   useEffect(() => {
     if (prevRevierRef.current === revier) return
     prevRevierRef.current = revier
-    const map = mapRef.current
-    if (!map) return
+    if (!mapRef.current) return
     if (revier === 'lago') {
-      map.flyTo({ center: [8.71, 46.06], zoom: 10.6, duration: 900 })
+      mapRef.current.flyTo({ center: [LAGO_START.lon, LAGO_START.lat], zoom: 10.6, duration: 800 })
     } else {
-      map.flyTo({ center: [16.2083, 43.3867], zoom: 10.5, duration: 900 })
+      mapRef.current.flyTo({ center: [KIEL_START.lon, KIEL_START.lat], zoom: 10.2, duration: 800 })
     }
   }, [revier])
 
   // Initialize MapLibre
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return
+    const start = revier === 'lago' ? LAGO_START : KIEL_START
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: SEAMAP_STYLE,
-      center: revier === 'lago' ? [8.71, 46.06] : [16.2083, 43.3867],
-      zoom: 10.8,
+      center: [start.lon, start.lat],
+      zoom: revier === 'lago' ? 10.6 : 10.2,
       attributionControl: false,
     })
     map.addControl(new maplibregl.ScaleControl({ unit: revier === 'lago' ? 'metric' : 'nautical' }), 'bottom-left')
 
     map.on('load', () => {
+      if (!map.hasImage('ais-arrow')) {
+        map.addImage('ais-arrow', createArrowImage(), { sdf: true })
+      }
+
       const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-      for (const src of ['own', 'track', 'measure', 'route', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais', 'wind-vec']) {
+      for (const src of ['own', 'track', 'measure', 'route', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']) {
         map.addSource(src, { type: 'geojson', data: emptyFc })
       }
 
-      // Zones (Bolle di Magadino + 150m shore zone)
       map.addLayer({
         id: 'zones-fill',
         type: 'fill',
@@ -258,7 +308,6 @@ export function ChartScreen({
         },
       })
 
-      // Track
       map.addLayer({
         id: 'track-line',
         type: 'line',
@@ -266,7 +315,6 @@ export function ChartScreen({
         paint: { 'line-color': '#ec4899', 'line-width': 3 },
       })
 
-      // Measure
       map.addLayer({
         id: 'measure-line',
         type: 'line',
@@ -281,7 +329,6 @@ export function ChartScreen({
         paint: { 'circle-radius': 5, 'circle-color': '#f59e0b', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' },
       })
 
-      // Route
       map.addLayer({
         id: 'route-line',
         type: 'line',
@@ -294,14 +341,13 @@ export function ChartScreen({
         source: 'route',
         filter: ['==', ['geometry-type'], 'Point'],
         paint: {
-          'circle-radius': 6,
+          'circle-radius': 7,
           'circle-color': ['case', ['==', ['get', 'active'], true], '#f2b705', '#0284c7'],
           'circle-stroke-width': 2,
           'circle-stroke-color': '#fff',
         },
       })
 
-      // Anchor watch
       map.addLayer({
         id: 'anchor-fill',
         type: 'fill',
@@ -327,20 +373,6 @@ export function ChartScreen({
         paint: { 'line-color': '#fb7185', 'line-width': 2, 'line-dasharray': [2, 2] },
       })
 
-      // Wind vectors
-      map.addLayer({
-        id: 'wind-labels',
-        type: 'symbol',
-        source: 'wind-vec',
-        layout: {
-          'text-field': ['get', 'label'],
-          'text-size': 12,
-          'text-allow-overlap': true,
-        },
-        paint: { 'text-color': '#0ea5e9', 'text-halo-color': '#081521', 'text-halo-width': 1.5 },
-      })
-
-      // POIs
       map.addLayer({
         id: 'pois-circle',
         type: 'circle',
@@ -353,20 +385,31 @@ export function ChartScreen({
         },
       })
 
-      // AIS vessels
+      // Directional rotated AIS ship triangles + ship names at zoom >= 12
       map.addLayer({
-        id: 'ais-pts',
-        type: 'circle',
+        id: 'ais-symbols',
+        type: 'symbol',
         source: 'ais',
+        layout: {
+          'icon-image': 'ais-arrow',
+          'icon-size': 0.58,
+          'icon-rotate': ['get', 'rot'],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'text-field': ['step', ['zoom'], '', 11.8, ['get', 'name']],
+          'text-size': 11,
+          'text-offset': [0, 1.3],
+          'text-optional': true,
+        },
         paint: {
-          'circle-radius': 6,
-          'circle-color': ['case', ['==', ['get', 'stale'], true], '#94a3b8', '#f2b705'],
-          'circle-stroke-width': 1.5,
-          'circle-stroke-color': '#0b1f30',
+          'icon-color': ['get', 'color'],
+          'icon-opacity': ['case', ['==', ['get', 'stale'], true], 0.45, 0.95],
+          'text-color': '#f8fafc',
+          'text-halo-color': '#081521',
+          'text-halo-width': 1.4,
         },
       })
 
-      // Own position
       map.addLayer({
         id: 'own-pt',
         type: 'circle',
@@ -380,6 +423,7 @@ export function ChartScreen({
       })
 
       setMapReady(true)
+      setViewportTick((x) => x + 1)
     })
 
     map.on('moveend', () => {
@@ -387,6 +431,7 @@ export function ChartScreen({
       const next = { lat: c.lat, lon: c.lng }
       setCenter(next)
       onChartCenterChange(next)
+      setViewportTick((x) => x + 1)
     })
 
     map.on('dragstart', () => setFollow(false))
@@ -399,9 +444,154 @@ export function ChartScreen({
     }
   }, [])
 
-  // Click handler for Measure, Route, POIs, AIS, Seamarks
+  // Fetch 72h viewport weather grid when Wind or Clouds layer is enabled
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || (!layers.wind && !layers.clouds)) return
+    const b = mapRef.current.getBounds()
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      fetchViewportWeatherGrid(
+        { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
+        seaModel
+      )
+        .then((g) => {
+          if (!cancelled) setWxGrid(g)
+        })
+        .catch(() => {})
+    }, 350)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [mapReady, layers.wind, layers.clouds, viewportTick, seaModel])
+
+  // 72h Weather Simulation Play/Pause
+  useEffect(() => {
+    if (!wxPlaying || !wxGrid?.times.length) return
+    const id = window.setInterval(() => setWxHour((h) => (h + 1) % wxGrid.times.length), 650)
+    return () => window.clearInterval(id)
+  }, [wxPlaying, wxGrid?.times.length])
+
+  // Animated Wind Particle Streamline Canvas synced to MapLibre
+  useEffect(() => {
+    const canvas = windCanvasRef.current
+    const map = mapRef.current
+    if (!canvas || !map || !mapReady || !layers.wind || !wxGrid) {
+      if (canvas) {
+        const ctx = canvas.getContext('2d')
+        ctx?.clearRect(0, 0, canvas.width, canvas.height)
+      }
+      return
+    }
+
+    const resize = () => {
+      const rect = map.getContainer().getBoundingClientRect()
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr))
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr))
+      const ctx = canvas.getContext('2d')
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
+    resize()
+    map.on('resize', resize)
+
+    const count = 260
+    const rect = map.getContainer().getBoundingClientRect()
+    const particles = Array.from({ length: count }, () => ({
+      x: Math.random() * rect.width,
+      y: Math.random() * rect.height,
+      age: Math.floor(Math.random() * 60),
+    }))
+
+    let raf = 0
+    const ctx = canvas.getContext('2d')!
+    const clearOnMove = () => ctx.clearRect(0, 0, rect.width, rect.height)
+    map.on('movestart', clearOnMove)
+
+    const frame = () => {
+      const w = map.getContainer().clientWidth
+      const h = map.getContainer().clientHeight
+      // Fade previous trails smoothly
+      ctx.globalCompositeOperation = 'destination-in'
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.88)'
+      ctx.fillRect(0, 0, w, h)
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.lineWidth = 1.6
+
+      for (const p of particles) {
+        const ll = map.unproject([p.x, p.y])
+        const s = sampleGridAt(wxGrid, ll.lat, ll.lng, wxHour)
+        const scale = 0.14
+        const nx = p.x + s.u * scale
+        const ny = p.y - s.v * scale
+        ctx.strokeStyle = windSpeedColor(s.speedKn)
+        ctx.beginPath()
+        ctx.moveTo(p.x, p.y)
+        ctx.lineTo(nx, ny)
+        ctx.stroke()
+
+        p.x = nx
+        p.y = ny
+        p.age += 1
+        if (p.age > 65 || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
+          p.x = Math.random() * w
+          p.y = Math.random() * h
+          p.age = 0
+        }
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      map.off('resize', resize)
+      map.off('movestart', clearOnMove)
+    }
+  }, [mapReady, layers.wind, wxGrid, wxHour])
+
+  // Precipitation & Clouds Canvas Overlay
+  useEffect(() => {
+    const canvas = precipCanvasRef.current
+    const map = mapRef.current
+    if (!canvas || !map || !mapReady || !layers.clouds || !wxGrid) {
+      if (canvas) {
+        const ctx = canvas.getContext('2d')
+        ctx?.clearRect(0, 0, canvas.width, canvas.height)
+      }
+      return
+    }
+    const w = map.getContainer().clientWidth
+    const h = map.getContainer().clientHeight
+    canvas.width = Math.max(1, w)
+    canvas.height = Math.max(1, h)
+    const ctx = canvas.getContext('2d')!
+    ctx.clearRect(0, 0, w, h)
+    const step = 28
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        const ll = map.unproject([x + step / 2, y + step / 2])
+        const s = sampleGridAt(wxGrid, ll.lat, ll.lng, wxHour)
+        if (s.precipMm > 0.1) {
+          const alpha = Math.min(0.55, 0.15 + s.precipMm * 0.1)
+          ctx.fillStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`
+          ctx.fillRect(x, y, step, step)
+        } else if (s.cloudPct > 25) {
+          const alpha = Math.min(0.32, (s.cloudPct / 100) * 0.32)
+          ctx.fillStyle = `rgba(203, 213, 225, ${alpha.toFixed(2)})`
+          ctx.fillRect(x, y, step, step)
+        }
+      }
+    }
+  }, [mapReady, layers.clouds, wxGrid, wxHour, viewportTick])
+
+  // Click handler (Measure / Explicit Drop-Waypoint / AIS / POI / Seamarks)
   const panelRef = useRef<ToolPanel>(panel)
   panelRef.current = panel
+  const dropModeRef = useRef(dropWaypointMode)
+  dropModeRef.current = dropWaypointMode
+  const waypointsRef = useRef(waypoints)
+  waypointsRef.current = waypoints
 
   useEffect(() => {
     const map = mapRef.current
@@ -413,16 +603,17 @@ export function ChartScreen({
         setMeasurePts((prev) => [...prev, pt])
         return
       }
-      if (panelRef.current === 'route') {
-        setWaypoints((prev) => [
-          ...prev,
-          { id: `wp-${Date.now()}-${prev.length}`, name: `WP ${prev.length + 1}`, lat: pt.lat, lon: pt.lon },
+      if (dropModeRef.current) {
+        const cur = waypointsRef.current
+        onChangeWaypoints([
+          ...cur,
+          { id: `wp-${Date.now()}-${cur.length}`, name: `WP ${cur.length + 1}`, lat: pt.lat, lon: pt.lon },
         ])
         return
       }
 
-      // Check AIS vessels
-      const aisHit = map.queryRenderedFeatures(e.point, { layers: ['ais-pts'] })
+      // AIS vessel tap
+      const aisHit = map.queryRenderedFeatures(e.point, { layers: ['ais-symbols'] })
       if (aisHit.length) {
         const mmsi = String(aisHit[0].properties?.mmsi ?? '')
         const v = vesselsMapRef.current.get(mmsi)
@@ -434,7 +625,7 @@ export function ChartScreen({
         }
       }
 
-      // Check curated POIs
+      // Lago POI tap
       const poiHit = map.queryRenderedFeatures(e.point, { layers: ['pois-circle'] })
       if (poiHit.length) {
         const id = String(poiHit[0].properties?.id ?? '')
@@ -447,13 +638,11 @@ export function ChartScreen({
         }
       }
 
-      // Inspect vector seamark features
+      // Seamark tap
       const feats = map.queryRenderedFeatures(e.point)
       const mark = feats.find((f) => {
         const props = f.properties ?? {}
-        return Object.keys(props).some((k) =>
-          /seamark|light|buoy|beacon|depth|sounding|harbour|name/i.test(k)
-        )
+        return Object.keys(props).some((k) => /seamark|light|buoy|beacon|depth|sounding|harbour|name/i.test(k))
       })
       if (mark?.properties) {
         const clean: Record<string, string> = {}
@@ -474,7 +663,7 @@ export function ChartScreen({
     return () => {
       map.off('click', onClick)
     }
-  }, [mapReady])
+  }, [mapReady, onChangeWaypoints])
 
   // Follow GPS
   useEffect(() => {
@@ -487,8 +676,7 @@ export function ChartScreen({
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
     const src = mapRef.current.getSource('own') as maplibregl.GeoJSONSource | undefined
-    if (!src) return
-    src.setData({
+    src?.setData({
       type: 'FeatureCollection',
       features: ownPos
         ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [ownPos.lon, ownPos.lat] }, properties: {} }]
@@ -500,23 +688,16 @@ export function ChartScreen({
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
     const src = mapRef.current.getSource('track') as maplibregl.GeoJSONSource | undefined
-    if (!src) return
-    src.setData({
+    src?.setData({
       type: 'FeatureCollection',
       features:
         trip.points.length >= 2
-          ? [
-              {
-                type: 'Feature',
-                geometry: { type: 'LineString', coordinates: trip.points.map((p) => [p.lon, p.lat]) },
-                properties: {},
-              },
-            ]
+          ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: trip.points.map((p) => [p.lon, p.lat]) }, properties: {} }]
           : [],
     })
   }, [mapReady, trip.points])
 
-  // Sync Measure (with Lago water-following routing when 2 points in Lago)
+  // Sync Measure
   const measureSummary = useMemo(() => {
     if (measurePts.length < 2) return null
     let coords: [number, number][] = []
@@ -547,11 +728,7 @@ export function ChartScreen({
       properties: {},
     }))
     if (measureSummary && measureSummary.coords.length >= 2) {
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates: measureSummary.coords },
-        properties: {},
-      })
+      features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: measureSummary.coords }, properties: {} })
     }
     src.setData({ type: 'FeatureCollection', features })
   }, [mapReady, measurePts, measureSummary])
@@ -581,32 +758,25 @@ export function ChartScreen({
     if (!mapReady || !mapRef.current) return
     const ringSrc = mapRef.current.getSource('anchor-ring') as maplibregl.GeoJSONSource | undefined
     const trailSrc = mapRef.current.getSource('anchor-trail') as maplibregl.GeoJSONSource | undefined
-    if (ringSrc) {
-      ringSrc.setData({
-        type: 'FeatureCollection',
-        features: anchor.anchor
-          ? [
-              {
-                type: 'Feature',
-                geometry: {
-                  type: 'Polygon',
-                  coordinates: [circlePolygon(anchor.anchor.lat, anchor.anchor.lon, anchor.radiusM)],
-                },
-                properties: { status: anchor.status },
-              },
-            ]
+    ringSrc?.setData({
+      type: 'FeatureCollection',
+      features: anchor.anchor
+        ? [
+            {
+              type: 'Feature',
+              geometry: { type: 'Polygon', coordinates: [circlePolygon(anchor.anchor.lat, anchor.anchor.lon, anchor.radiusM)] },
+              properties: { status: anchor.status },
+            },
+          ]
+        : [],
+    })
+    trailSrc?.setData({
+      type: 'FeatureCollection',
+      features:
+        anchor.driftTrail.length >= 2
+          ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: anchor.driftTrail }, properties: {} }]
           : [],
-      })
-    }
-    if (trailSrc) {
-      trailSrc.setData({
-        type: 'FeatureCollection',
-        features:
-          anchor.driftTrail.length >= 2
-            ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: anchor.driftTrail }, properties: {} }]
-            : [],
-      })
-    }
+    })
   }, [mapReady, anchor.anchor, anchor.radiusM, anchor.status, anchor.driftTrail])
 
   // Sync Lago POIs & Zones
@@ -616,9 +786,7 @@ export function ChartScreen({
     if (poiSrc) {
       const show = revier === 'lago' && layers.pois
       const catColor = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.color]))
-      const list = show
-        ? CURATED_POIS.filter((p) => (poiFilter === 'all' ? true : p.category === poiFilter))
-        : []
+      const list = show ? CURATED_POIS.filter((p) => (poiFilter === 'all' ? true : p.category === poiFilter)) : []
       poiSrc.setData({
         type: 'FeatureCollection',
         features: list.map((p) => ({
@@ -628,7 +796,6 @@ export function ChartScreen({
         })),
       })
     }
-
     const zoneSrc = mapRef.current.getSource('zones') as maplibregl.GeoJSONSource | undefined
     if (zoneSrc) {
       const show = revier === 'lago' && layers.zones
@@ -654,7 +821,7 @@ export function ChartScreen({
     }
   }, [mapReady, revier, layers.pois, layers.zones, poiFilter])
 
-  // Toggle base Seamap layers (depths / seamarks)
+  // Toggle base Seamap layers
   useEffect(() => {
     const map = mapRef.current
     if (!map || !mapReady) return
@@ -673,34 +840,6 @@ export function ChartScreen({
       }
     }
   }, [mapReady, layers.depths, layers.seamarks])
-
-  // Wind vectors overlay (Lago 6 points or map center)
-  useEffect(() => {
-    if (!mapReady || !mapRef.current) return
-    const src = mapRef.current.getSource('wind-vec') as maplibregl.GeoJSONSource | undefined
-    if (!src) return
-    if (!layers.wind) {
-      src.setData({ type: 'FeatureCollection', features: [] })
-      return
-    }
-    let cancelled = false
-    fetchLakeConditions()
-      .then((conds) => {
-        if (cancelled) return
-        src.setData({
-          type: 'FeatureCollection',
-          features: conds.map((c) => ({
-            type: 'Feature',
-            geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
-            properties: { label: `➤ ${c.windKn}kn ${cardinal16(c.dirDeg, lang)}` },
-          })),
-        })
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [mapReady, layers.wind, lang])
 
   // RainViewer Radar Layer
   useEffect(() => {
@@ -721,7 +860,7 @@ export function ChartScreen({
 
   useEffect(() => {
     if (!radarPlaying || !radarFrames.length) return
-    const id = window.setInterval(() => setRadarIdx((i) => (i + 1) % radarFrames.length), 700)
+    const id = window.setInterval(() => setRadarIdx((i) => (i + 1) % radarFrames.length), 650)
     return () => window.clearInterval(id)
   }, [radarPlaying, radarFrames.length])
 
@@ -736,30 +875,42 @@ export function ChartScreen({
       if (map.getLayer('rainviewer-layer')) map.setLayoutProperty('rainviewer-layer', 'visibility', 'visible')
     } else {
       map.addSource('rainviewer', { type: 'raster', tiles: [tileUrl], tileSize: 256, maxzoom: 7 })
-      map.addLayer({
-        id: 'rainviewer-layer',
-        type: 'raster',
-        source: 'rainviewer',
-        paint: { 'raster-opacity': 0.58, 'raster-fade-duration': 0 },
-      })
+      map.addLayer(
+        {
+          id: 'rainviewer-layer',
+          type: 'raster',
+          source: 'rainviewer',
+          paint: { 'raster-opacity': 0.6, 'raster-fade-duration': 0 },
+        },
+        'ais-symbols'
+      )
     }
   }, [mapReady, layers.radar, radarHost, radarFrames, radarIdx])
 
-  // Live-AIS WebSocket + REST fallback
+  // Live-AIS WebSocket (south,west,north,east!) + REST polling fallback
   const syncAisSource = useCallback(() => {
     const list = pruneVessels(vesselsMapRef.current)
-    setVessels(list)
+    onVesselsChange(list)
     const src = mapRef.current?.getSource('ais') as maplibregl.GeoJSONSource | undefined
     if (!src) return
     src.setData({
       type: 'FeatureCollection',
-      features: list.map((v) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
-        properties: { mmsi: v.mmsi, name: v.name, stale: isStaleVessel(v) },
-      })),
+      features: list.map((v) => {
+        const stale = isStaleVessel(v)
+        return {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
+          properties: {
+            mmsi: v.mmsi,
+            name: v.name,
+            rot: v.heading ?? v.cog ?? 0,
+            color: stale ? '#94a3b8' : VESSEL_COLORS[v.category],
+            stale,
+          },
+        }
+      }),
     })
-  }, [])
+  }, [onVesselsChange])
 
   useEffect(() => {
     const closeWs = () => {
@@ -770,35 +921,34 @@ export function ChartScreen({
     }
     if (!aisOn || !mapReady || !mapRef.current) {
       closeWs()
-      setAisStatus('off')
+      onAisStatusChange('off')
       vesselsMapRef.current.clear()
       syncAisSource()
       return
     }
 
-    const map = mapRef.current
-    const b = map.getBounds()
+    const b = mapRef.current.getBounds()
     const south = b.getSouth()
     const west = b.getWest()
     const north = b.getNorth()
     const east = b.getEast()
     if (north - south > 10 || east - west > 10) {
       closeWs()
-      setAisStatus('wide')
+      onAisStatusChange('wide')
       return
     }
 
     const relay = getEnv().aisRelayUrl
-    setAisStatus('connecting')
+    onAisStatusChange('connecting')
 
     const pollOnce = async () => {
       try {
         const list = await fetchAisSnapshot({ south, west, north, east }, relay)
         for (const v of list) vesselsMapRef.current.set(v.mmsi, v)
         syncAisSource()
-        setAisStatus((s) => (s === 'live' ? 'live' : 'poll'))
+        onAisStatusChange(wsRef.current?.readyState === WebSocket.OPEN ? 'live' : 'poll')
       } catch {
-        setAisStatus((s) => (s === 'live' ? 'live' : 'error'))
+        if (wsRef.current?.readyState !== WebSocket.OPEN) onAisStatusChange('error')
       }
     }
 
@@ -810,8 +960,9 @@ export function ChartScreen({
         const ws = new WebSocket('wss://ais.openwaters.io/v1/stream')
         wsRef.current = ws
         ws.onopen = () => {
-          ws.send(JSON.stringify({ type: 'subscribe', bbox: [[west, south, east, north]] }))
-          setAisStatus('live')
+          // Open Waters WebSocket expects [[south, west, north, east]]
+          ws.send(JSON.stringify({ type: 'subscribe', bbox: [[south, west, north, east]] }))
+          onAisStatusChange('live')
         }
         ws.onmessage = (ev) => {
           try {
@@ -823,9 +974,9 @@ export function ChartScreen({
             }
           } catch {}
         }
-        ws.onerror = () => setAisStatus('poll')
+        ws.onerror = () => onAisStatusChange('poll')
       } catch {
-        setAisStatus('poll')
+        onAisStatusChange('poll')
       }
     }
 
@@ -833,19 +984,24 @@ export function ChartScreen({
       window.clearInterval(pollTimer)
       closeWs()
     }
-  }, [aisOn, mapReady, center, syncAisSource])
+  }, [aisOn, mapReady, viewportTick, syncAisSource, onAisStatusChange])
 
-  // Route totals & active navigation metrics
-  const routeStats = useMemo(() => {
-    let totalNm = 0
-    for (let i = 1; i < waypoints.length; i++) {
-      totalNm += distNm(waypoints[i - 1], waypoints[i])
+  // Load Tides when quick Tides sheet opens
+  const loadChartTides = useCallback(async () => {
+    setTidesLoading(true)
+    try {
+      const td = await fetchTides(center.lat, center.lon)
+      setTides(td)
+    } finally {
+      setTidesLoading(false)
     }
-    const hours = plannedKn > 0 ? totalNm / plannedKn : 0
-    const eta = new Date(Date.now() + hours * 3600 * 1000)
-    return { totalNm, hours, eta }
-  }, [waypoints, plannedKn])
+  }, [center.lat, center.lon])
 
+  useEffect(() => {
+    if (panel === 'tides') loadChartTides()
+  }, [panel, loadChartTides])
+
+  // Active navigation metrics
   const navMetrics = useMemo(() => {
     if (!navActive || !ownPos || !waypoints[navIndex]) return null
     const target = waypoints[navIndex]
@@ -858,33 +1014,6 @@ export function ChartScreen({
     return { target, dNm, brg, xte, etaWp }
   }, [navActive, ownPos, waypoints, navIndex, fix?.speedKn, plannedKn])
 
-  const handleLoadRouteWind = async () => {
-    if (waypoints.length < 2) return
-    setRouteWindLoading(true)
-    try {
-      let cumNm = 0
-      const now = Date.now()
-      const pts = waypoints.map((w, i) => {
-        if (i > 0) cumNm += distNm(waypoints[i - 1], w)
-        const courseDeg =
-          i > 0
-            ? bearingDeg(waypoints[i - 1].lat, waypoints[i - 1].lon, w.lat, w.lon)
-            : bearingDeg(w.lat, w.lon, waypoints[1].lat, waypoints[1].lon)
-        return {
-          name: w.name,
-          lat: w.lat,
-          lon: w.lon,
-          courseDeg,
-          eta: new Date(now + (cumNm / Math.max(1, plannedKn)) * 3600 * 1000),
-        }
-      })
-      const wx = await fetchRouteWeather(pts, seaModel)
-      setRouteWind(wx)
-    } finally {
-      setRouteWindLoading(false)
-    }
-  }
-
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
     setSearchErr(null)
@@ -892,8 +1021,8 @@ export function ChartScreen({
     if (!q) return
     const coords = parseCoords(q)
     if (coords) {
-      mapRef.current?.flyTo({ center: [coords.lon, coords.lat], zoom: 13 })
-      setSearchResults([])
+      setSearchResults([{ name: `Koordinate ${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}`, lat: coords.lat, lon: coords.lon }])
+      mapRef.current?.flyTo({ center: [coords.lon, coords.lat], zoom: 12.5 })
       return
     }
     try {
@@ -905,19 +1034,11 @@ export function ChartScreen({
     }
   }
 
-  const handleImportFile = async (file: File | undefined) => {
-    if (!file) return
-    setImportError(null)
-    try {
-      const text = await file.text()
-      const imported = parseRouteImport(text)
-      setWaypoints(imported)
-      if (imported[0]) {
-        mapRef.current?.flyTo({ center: [imported[0].lon, imported[0].lat], zoom: 11 })
-      }
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Import fehlgeschlagen')
-    }
+  const addWaypointAt = (name: string, lat: number, lon: number) => {
+    onChangeWaypoints([
+      ...waypoints,
+      { id: `wp-${Date.now()}-${waypoints.length}`, name: name.split(',')[0].trim() || `WP ${waypoints.length + 1}`, lat, lon },
+    ])
   }
 
   const handleCopyTrackToLogbook = () => {
@@ -930,9 +1051,23 @@ export function ChartScreen({
     })
   }
 
+  const centerWind = useMemo(() => {
+    if (!wxGrid) return null
+    return sampleGridAt(wxGrid, center.lat, center.lon, wxHour)
+  }, [wxGrid, center.lat, center.lon, wxHour])
+
   return (
     <div className="relative h-full w-full overflow-hidden">
       <div ref={mapContainerRef} className="h-full w-full" />
+      <canvas ref={precipCanvasRef} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
+      <canvas ref={windCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
+
+      {/* Center crosshair when Drop-Waypoint mode or Route panel is open */}
+      {(dropWaypointMode || panel === 'route') && (
+        <div className="pointer-events-none absolute inset-0 z-[6] grid place-items-center">
+          <div className="size-7 rounded-full border-2 border-[var(--accent)] shadow-[0_0_0_2px_rgba(0,0,0,0.45)]" />
+        </div>
+      )}
 
       {/* Anchor Alarm Full-Screen Overlay */}
       {anchor.alarmActive && (
@@ -961,7 +1096,7 @@ export function ChartScreen({
         </div>
       )}
 
-      {/* Top-Left HUD: Coordinates, UTC, SOG/COG */}
+      {/* Top-Left HUD: Coordinates, AIS Pill, Wind Pill */}
       <div className="pointer-events-none absolute top-2 left-2 z-10 flex flex-col gap-1.5">
         <div className="pointer-events-auto rounded-xl border border-line bg-surface/92 px-3 py-1.5 backdrop-blur font-mono-num text-xs">
           <div className="font-semibold">
@@ -972,6 +1107,28 @@ export function ChartScreen({
             {fix ? ` · ±${fix.accuracy}m` : manualFix ? ` · ${t.manualPos}` : ''}
           </div>
         </div>
+
+        <div className="pointer-events-auto flex flex-wrap gap-1.5">
+          {revier === 'sea' && (
+            <button
+              type="button"
+              onClick={onToggleAis}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-num text-xs font-semibold backdrop-blur ${
+                aisOn ? 'border-[var(--accent)] bg-surface/95 text-ink' : 'border-line bg-surface/85 text-muted'
+              }`}
+            >
+              <Ship className="size-3.5 text-accent" />
+              AIS: {aisOn ? (aisStatus === 'wide' ? 'Zoomen' : `${vessels.length} (${aisStatus})`) : 'Aus'}
+            </button>
+          )}
+          {layers.wind && centerWind && (
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/92 px-2.5 py-1 font-mono-num text-xs backdrop-blur">
+              <Wind className="size-3.5 text-teal" />
+              <span>{Math.round(centerWind.speedKn)} kn</span>
+            </div>
+          )}
+        </div>
+
         {fix && (
           <div className="pointer-events-auto inline-flex items-center gap-3 rounded-xl border border-line bg-surface/92 px-3 py-1.5 backdrop-blur font-mono-num text-xs">
             <span>
@@ -984,6 +1141,7 @@ export function ChartScreen({
             )}
           </div>
         )}
+
         {navMetrics && (
           <div className="pointer-events-auto rounded-xl border border-[var(--accent)] bg-surface/95 px-3 py-2 font-mono-num text-xs shadow-lg">
             <div className="font-bold text-accent">
@@ -1004,7 +1162,7 @@ export function ChartScreen({
         )}
       </div>
 
-      {/* Top-Right Quick Actions */}
+      {/* Top-Right Quick Controls */}
       <div className="absolute top-2 right-2 z-10 flex flex-col gap-1.5">
         <button
           type="button"
@@ -1038,7 +1196,86 @@ export function ChartScreen({
         </button>
       </div>
 
-      {/* Chart Tool Bar (floating bottom above mobile nav) */}
+      {/* Compact On-Map 72h Wind/Weather Timeline OR RainViewer Radar Timeline */}
+      {!panel && (layers.wind || layers.clouds) && wxGrid && (
+        <div className="absolute bottom-36 left-2 right-2 z-10 mx-auto max-w-md rounded-2xl border border-line bg-surface/92 px-3 py-2 shadow-lg backdrop-blur lg:bottom-20">
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setWxPlaying((p) => !p)}
+              className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent"
+              aria-label="Wetter-Simulation"
+            >
+              {wxPlaying ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0, wxGrid.times.length - 1)}
+              value={wxHour}
+              onChange={(e) => {
+                setWxPlaying(false)
+                setWxHour(Number(e.target.value))
+              }}
+              className="flex-1 accent-[var(--accent)]"
+            />
+            <span className="shrink-0 font-mono-num text-[11px] font-semibold">
+              +{wxHour}h ({wxGrid.times[wxHour]?.slice(11, 16) ?? ''})
+            </span>
+          </div>
+          {layers.wind && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-mono-num text-muted">
+              <span>Wind (kn):</span>
+              <div className="flex flex-1 items-center gap-1">
+                {[
+                  ['<5', '#38bdf8'],
+                  ['10', '#2dd4bf'],
+                  ['16', '#22c55e'],
+                  ['22', '#facc15'],
+                  ['30', '#f97316'],
+                  ['30+', '#ef4444'],
+                ].map(([lbl, col]) => (
+                  <span key={lbl} className="flex flex-1 items-center gap-1">
+                    <span className="h-2 flex-1 rounded-full" style={{ background: col }} />
+                    <span>{lbl}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!panel && layers.radar && radarFrames.length > 0 && !layers.wind && !layers.clouds && (
+        <div className="absolute bottom-36 left-2 right-2 z-10 mx-auto max-w-md rounded-2xl border border-line bg-surface/92 px-3 py-2 shadow-lg backdrop-blur lg:bottom-20">
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setRadarPlaying((p) => !p)}
+              className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent"
+              aria-label="Radar Play"
+            >
+              {radarPlaying ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={radarFrames.length - 1}
+              value={radarIdx}
+              onChange={(e) => {
+                setRadarPlaying(false)
+                setRadarIdx(Number(e.target.value))
+              }}
+              className="flex-1 accent-[var(--accent)]"
+            />
+            <span className="shrink-0 font-mono-num text-[11px] font-semibold">
+              Radar {new Date(radarFrames[radarIdx].time * 1000).toTimeString().slice(0, 5)}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Chart Tool Bar */}
       <div className="absolute bottom-20 left-2 right-2 z-10 flex justify-center lg:bottom-4">
         <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-surface/95 p-1.5 shadow-lg backdrop-blur">
           {(
@@ -1047,12 +1284,12 @@ export function ChartScreen({
               ['nav', t.gps, Navigation],
               ['measure', t.measure, Ruler],
               ['route', t.route, RouteIcon],
-              ['ais', 'AIS', Ship],
+              ...(revier === 'sea' ? ([['tides', 'Gezeiten', Waves]] as const) : []),
               ['anchor', t.anchorWatch, Anchor],
               ['search', 'Ort', Search],
             ] as const
           ).map(([id, label, Icon]) => {
-            const active = panel === id || (id === 'ais' && aisOn) || (id === 'anchor' && anchor.watching)
+            const active = panel === id || (id === 'anchor' && anchor.watching) || (id === 'route' && dropWaypointMode)
             return (
               <button
                 key={id}
@@ -1070,16 +1307,16 @@ export function ChartScreen({
         </div>
       </div>
 
-      {/* Active Tool Sheet */}
+      {/* Tool Sheet Drawer */}
       {panel && (
-        <div className="absolute bottom-36 left-2 right-2 z-20 mx-auto max-h-[52vh] max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-2xl lg:bottom-20 lg:left-4 lg:right-auto lg:w-[390px]">
+        <div className="absolute bottom-36 left-2 right-2 z-20 mx-auto max-h-[54vh] max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-2xl lg:bottom-20 lg:left-4 lg:right-auto lg:w-[400px]">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="font-display text-lg font-bold">
               {panel === 'layers' && t.layers}
               {panel === 'nav' && `${t.gps} & Track`}
               {panel === 'measure' && t.measure}
-              {panel === 'route' && t.route}
-              {panel === 'ais' && t.ais}
+              {panel === 'route' && `${t.route} (${waypoints.length} WP)`}
+              {panel === 'tides' && t.tides}
               {panel === 'anchor' && t.anchorWatch}
               {panel === 'search' && t.searchPlace}
             </h3>
@@ -1092,20 +1329,20 @@ export function ChartScreen({
             <div className="space-y-2 text-sm">
               {(
                 [
-                  ['depths', t.depths],
-                  ['seamarks', t.seamarks],
-                  ['wind', t.windLayer],
-                  ['radar', t.radarLayer],
-                  ['clouds', t.cloudsLayer],
+                  ['depths', 'Tiefen & Konturen'],
+                  ['seamarks', 'Seezeichen'],
+                  ['wind', 'Wind-Layer (animiert, 72 h)'],
+                  ['radar', 'Regenradar (RainViewer)'],
+                  ['clouds', 'Wolken & Niederschlag'],
                   ...(revier === 'lago'
                     ? [
-                        ['pois', t.poisLayer],
-                        ['zones', t.zonesLayer],
+                        ['pois', 'Lago-POIs'],
+                        ['zones', 'See-Regeln & Zonen'],
                       ]
                     : []),
                 ] as [keyof typeof layers, string][]
               ).map(([key, label]) => (
-                <label key={key} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2">
+                <label key={key} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5">
                   <span>{label}</span>
                   <input
                     type="checkbox"
@@ -1116,31 +1353,18 @@ export function ChartScreen({
                 </label>
               ))}
 
-              {layers.radar && radarFrames.length > 0 && (
-                <div className="rounded-xl border border-line bg-surface-2 p-2.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setRadarPlaying((p) => !p)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 font-semibold"
-                    >
-                      {radarPlaying ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-                      Radar
-                    </button>
-                    <span className="font-mono-num text-muted">
-                      {new Date(radarFrames[radarIdx].time * 1000).toTimeString().slice(0, 5)}
-                      {radarFrames[radarIdx].isNowcast ? ' (Nowcast)' : ''}
-                    </span>
-                  </div>
+              {revier === 'sea' && (
+                <label className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Radio className="size-4 text-accent" /> AIS-Schiffe ({vessels.length})
+                  </span>
                   <input
-                    type="range"
-                    min={0}
-                    max={radarFrames.length - 1}
-                    value={radarIdx}
-                    onChange={(e) => setRadarIdx(Number(e.target.value))}
-                    className="mt-2 w-full accent-[var(--accent)]"
+                    type="checkbox"
+                    checked={aisOn}
+                    onChange={onToggleAis}
+                    className="size-4 accent-[var(--accent)]"
                   />
-                </div>
+                </label>
               )}
 
               {revier === 'lago' && layers.pois && (
@@ -1177,6 +1401,8 @@ export function ChartScreen({
               )}
             </div>
           )}
+
+          {panel === 'tides' && <TideChart tides={tides} loading={tidesLoading} onRefresh={loadChartTides} compact />}
 
           {panel === 'nav' && (
             <div className="space-y-3 text-sm">
@@ -1332,37 +1558,38 @@ export function ChartScreen({
 
           {panel === 'route' && (
             <div className="space-y-3 text-sm">
-              <p className="text-xs text-muted">Tippe auf die Karte, um Wegpunkte zu setzen.</p>
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 p-2.5 font-mono-num text-xs">
-                <div>
-                  <div>Gesamt: <strong>{routeStats.totalNm.toFixed(2)} sm</strong></div>
-                  <div className="text-muted">
-                    Dauer {routeStats.hours.toFixed(1)} h · ETA {routeStats.eta.toTimeString().slice(0, 5)}
-                  </div>
-                </div>
-                <label className="flex items-center gap-1.5">
-                  <span className="text-muted">kn</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={plannedKn}
-                    onChange={(e) => setPlannedKn(Math.max(1, Number(e.target.value)))}
-                    className="w-14 rounded-lg border border-line bg-surface px-2 py-1 text-right"
-                  />
-                </label>
+              <p className="text-xs text-muted">
+                Verschiebe die Karte frei, ohne versehentlich Punkte zu setzen. Nutze das Fadenkreuz oder aktiviere «Punkte setzen».
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => addWaypointAt(`WP ${waypoints.length + 1}`, center.lat, center.lon)}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-semibold"
+                >
+                  <Plus className="size-4" /> Mitte als Wegpunkt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDropWaypointMode((d) => !d)}
+                  className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${
+                    dropWaypointMode ? 'border-[var(--accent)] bg-accent' : 'border-line bg-surface-2'
+                  }`}
+                >
+                  {dropWaypointMode ? 'Punkte setzen: AN' : 'Punkte setzen: AUS'}
+                </button>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={!waypoints.length}
                   onClick={() => {
-                    setNavActive((a) => !a)
+                    onToggleNav()
                     setNavIndex(0)
                   }}
-                  className={`min-h-9 rounded-xl px-3 text-xs font-semibold disabled:opacity-40 ${
-                    navActive ? 'bg-red-600 text-white' : 'bg-accent'
+                  className={`min-h-10 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-40 ${
+                    navActive ? 'bg-red-600 text-white' : 'border border-line bg-surface-2'
                   }`}
                 >
                   {navActive ? t.routeNavStop : t.routeNavStart}
@@ -1372,173 +1599,27 @@ export function ChartScreen({
                     <button
                       type="button"
                       onClick={() => setNavIndex((i) => Math.max(0, i - 1))}
-                      className="min-h-9 rounded-xl border border-line px-2.5 text-xs"
+                      className="min-h-10 rounded-xl border border-line px-3 text-xs"
                     >
                       ◀ WP
                     </button>
                     <button
                       type="button"
                       onClick={() => setNavIndex((i) => Math.min(waypoints.length - 1, i + 1))}
-                      className="min-h-9 rounded-xl border border-line px-2.5 text-xs"
+                      className="min-h-10 rounded-xl border border-line px-3 text-xs"
                     >
                       WP ▶
                     </button>
                   </>
                 )}
-                <button
-                  type="button"
-                  disabled={waypoints.length < 2}
-                  onClick={handleLoadRouteWind}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-line bg-surface-2 px-2.5 text-xs disabled:opacity-40"
-                >
-                  <Wind className="size-3.5" /> {routeWindLoading ? '…' : t.routeWind}
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                <button
-                  type="button"
-                  disabled={!waypoints.length}
-                  onClick={() => setWaypoints((w) => w.slice(0, -1))}
-                  className="rounded-lg border border-line px-2.5 py-1.5 disabled:opacity-40"
-                >
-                  {t.undo}
-                </button>
-                <button
-                  type="button"
-                  disabled={waypoints.length < 2}
-                  onClick={() => setWaypoints((w) => [...w].reverse())}
-                  className="rounded-lg border border-line px-2.5 py-1.5 disabled:opacity-40"
-                >
-                  {t.reverseRoute}
-                </button>
-                <button
-                  type="button"
-                  disabled={!waypoints.length}
-                  onClick={() => {
-                    setWaypoints([])
-                    setNavActive(false)
-                    setRouteWind([])
-                  }}
-                  className="rounded-lg border border-line px-2.5 py-1.5 disabled:opacity-40"
-                >
-                  {t.clear}
-                </button>
-                <button
-                  type="button"
-                  disabled={!waypoints.length}
-                  onClick={() => triggerDownload('marine-route.gpx', exportRouteGpx(waypoints), 'application/gpx+xml')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 disabled:opacity-40"
-                >
-                  <Download className="size-3" /> GPX
-                </button>
-                <button
-                  type="button"
-                  disabled={!waypoints.length}
-                  onClick={() => triggerDownload('marine-route.json', exportRouteJson(waypoints), 'application/json')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 disabled:opacity-40"
-                >
-                  <Download className="size-3" /> JSON
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5"
-                >
-                  <Upload className="size-3" /> Import
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".gpx,.json,application/gpx+xml,application/json,text/xml"
-                  className="hidden"
-                  onChange={(e) => {
-                    handleImportFile(e.target.files?.[0])
-                    e.target.value = ''
-                  }}
-                />
-              </div>
-
-              {importError && <div className="text-xs text-bad">{importError}</div>}
-
-              {waypoints.length > 0 && (
-                <div className="max-h-36 overflow-y-auto space-y-1">
-                  {waypoints.map((w, i) => (
-                    <div key={w.id} className="flex items-center justify-between rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs">
-                      <span className="font-mono-num">
-                        {i + 1}. {w.name} ({w.lat.toFixed(3)}, {w.lon.toFixed(3)})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setWaypoints((prev) => prev.filter((x) => x.id !== w.id))}
-                        className="text-muted hover:text-bad"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {routeWind.length > 0 && (
-                <div className="rounded-xl border border-line bg-surface-2 p-2.5 space-y-1 text-xs font-mono-num">
-                  <div className="font-semibold text-muted">{t.routeWind}</div>
-                  {routeWind.map((rw) => {
-                    const rel = relativeWind(rw.courseDeg, rw.windDir)
-                    return (
-                      <div key={rw.name + rw.eta.toISOString()} className="flex justify-between">
-                        <span>{rw.name} ({rw.eta.toTimeString().slice(0, 5)})</span>
-                        <span>
-                          {rw.windKn}/{rw.gustKn}kn {cardinal16(rw.windDir, lang)} · {t[rel.pointKey]}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {panel === 'ais' && (
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between">
-                <label className="inline-flex items-center gap-2 font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={aisOn}
-                    onChange={(e) => setAisOn(e.target.checked)}
-                    className="size-4 accent-[var(--accent)]"
-                  />
-                  {t.aisOn}
-                </label>
-                <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs text-muted">
-                  <Radio className="size-3" /> {aisStatus} ({vessels.length})
-                </span>
-              </div>
-              {aisStatus === 'wide' && <p className="text-xs text-warn">{t.aisWide}</p>}
-              <div className="max-h-48 overflow-y-auto space-y-1.5">
-                {vessels.slice(0, 30).map((v) => (
+                {onOpenRouteTab && (
                   <button
-                    key={v.mmsi}
                     type="button"
-                    onClick={() => {
-                      setSelectedVessel(v)
-                      mapRef.current?.flyTo({ center: [v.lon, v.lat], zoom: 13 })
-                    }}
-                    className="flex w-full items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-left text-xs"
+                    onClick={onOpenRouteTab}
+                    className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-line bg-surface-2 px-3 text-xs font-semibold"
                   >
-                    <div>
-                      <div className="font-semibold">{v.name}</div>
-                      <div className="text-muted">MMSI {v.mmsi} {v.dest ? `→ ${v.dest}` : ''}</div>
-                    </div>
-                    <div className="font-mono-num text-right">
-                      <div>{v.sog != null ? `${v.sog.toFixed(1)} kn` : '–'}</div>
-                      <div className="text-muted">{v.cog != null ? `${Math.round(v.cog)}°` : ''}</div>
-                    </div>
+                    <Compass className="size-3.5" /> Vollansicht &amp; Suche
                   </button>
-                ))}
-                {aisOn && vessels.length === 0 && aisStatus !== 'wide' && (
-                  <p className="text-xs text-muted">Keine Schiffe im aktuellen Ausschnitt gemeldet.</p>
                 )}
               </div>
             </div>
@@ -1613,27 +1694,39 @@ export function ChartScreen({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Ascona, Split oder 46.152, 8.768"
-                  className="min-h-10 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-sm"
+                  placeholder="Laboe, Split, Ascona oder 54.37, 10.15"
+                  className="min-h-11 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-sm"
                 />
-                <button type="submit" className="min-h-10 rounded-xl bg-accent px-4 font-semibold">
+                <button type="submit" className="min-h-11 rounded-xl bg-accent px-4 font-semibold">
                   {t.searchBtn}
                 </button>
               </div>
               {searchErr && <div className="text-xs text-bad">{searchErr}</div>}
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {searchResults.map((r) => (
-                  <button
+                  <div
                     key={r.name + r.lat}
-                    type="button"
-                    onClick={() => {
-                      mapRef.current?.flyTo({ center: [r.lon, r.lat], zoom: 13 })
-                      setPanel(null)
-                    }}
-                    className="block w-full truncate rounded-xl bg-surface-2 px-3 py-2 text-left text-xs hover:border hover:border-[var(--accent)]"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-xs"
                   >
-                    {r.name}
-                  </button>
+                    <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => addWaypointAt(r.name, r.lat, r.lon)}
+                      className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 font-semibold"
+                    >
+                      <Plus className="size-3.5" /> WP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        mapRef.current?.flyTo({ center: [r.lon, r.lat], zoom: 12.5 })
+                        setPanel(null)
+                      }}
+                      className="min-h-8 shrink-0 rounded-lg border border-line bg-surface px-2.5"
+                    >
+                      Karte
+                    </button>
+                  </div>
                 ))}
               </div>
             </form>
@@ -1689,7 +1782,9 @@ export function ChartScreen({
               <dt className="text-muted">MMSI</dt><dd>{selectedVessel.mmsi}</dd>
               <dt className="text-muted">SOG / COG</dt>
               <dd>{selectedVessel.sog?.toFixed(1) ?? '–'} kn / {selectedVessel.cog != null ? `${Math.round(selectedVessel.cog)}°` : '–'}</dd>
-              <dt className="text-muted">Typ / Flagge</dt><dd>{selectedVessel.shipType || '–'} {selectedVessel.flag}</dd>
+              <dt className="text-muted">Kurs (HDG)</dt>
+              <dd>{selectedVessel.heading != null ? `${Math.round(selectedVessel.heading)}°` : '–'}</dd>
+              <dt className="text-muted">Typ / Flagge</dt><dd>{selectedVessel.shipType} {selectedVessel.flag}</dd>
               <dt className="text-muted">Länge / Tiefg.</dt>
               <dd>{selectedVessel.length ? `${selectedVessel.length}m` : '–'} / {selectedVessel.draught ? `${selectedVessel.draught}m` : '–'}</dd>
               <dt className="text-muted">Ziel</dt><dd className="truncate">{selectedVessel.dest || '–'}</dd>

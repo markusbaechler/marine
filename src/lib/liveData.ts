@@ -384,8 +384,8 @@ export async function fetchTides(lat: number, lon: number): Promise<TideData | n
   const start = new Date()
   const end = new Date(start.getTime() + 24 * 3600 * 1000)
   const q = new URLSearchParams({
-    lat: lat.toFixed(4),
-    lon: lon.toFixed(4),
+    latitude: lat.toFixed(4),
+    longitude: lon.toFixed(4),
     start: start.toISOString(),
     end: end.toISOString(),
   })
@@ -413,7 +413,7 @@ export async function fetchTides(lat: number, lon: number): Promise<TideData | n
         return {
           source: 'openwaters',
           stationName: tJson.station?.name ?? 'Pegelstation',
-          distanceKm: typeof tJson.distance === 'number' ? tJson.distance / 1000 : null,
+          distanceKm: typeof tJson.distance === 'number' ? tJson.distance : null,
           datum: tJson.datum ?? 'MSL',
           extremes,
           timeline,

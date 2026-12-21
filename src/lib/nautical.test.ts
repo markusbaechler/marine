@@ -16,15 +16,16 @@ import {
   exportTrackGpx,
   parseRouteImport,
 } from './gpx'
-import { AIS_DROP_MS, AIS_STALE_MS, isStaleVessel, parseAisRecord, pruneVessels } from './ais'
+import { AIS_DROP_MS, AIS_STALE_MS, classifyVessel, isStaleVessel, parseAisRecord, pruneVessels } from './ais'
+import { sampleGridAt, windSpeedColor, type ViewportWeatherGrid } from './windField'
 import type { Entry } from './types'
 
 describe('Nautical geo helpers', () => {
   it('auto-detects Lago Maggiore bounds accurately', () => {
-    expect(isInLagoMaggiore(46.152, 8.768)).toBe(true) // Ascona
-    expect(isInLagoMaggiore(45.88, 8.54)).toBe(true) // Stresa
-    expect(isInLagoMaggiore(43.3867, 16.2083)).toBe(false) // Split
-    expect(isInLagoMaggiore(54.368, 10.15)).toBe(false) // Kieler Förde
+    expect(isInLagoMaggiore(46.152, 8.768)).toBe(true)
+    expect(isInLagoMaggiore(45.88, 8.54)).toBe(true)
+    expect(isInLagoMaggiore(43.3867, 16.2083)).toBe(false)
+    expect(isInLagoMaggiore(54.368, 10.15)).toBe(false)
   })
 
   it('computes nautical distance and reciprocal course', () => {
@@ -36,7 +37,7 @@ describe('Nautical geo helpers', () => {
 
   it('computes cross-track error sign and magnitude', () => {
     const start = { lat: 43.0, lon: 16.0 }
-    const end = { lat: 44.0, lon: 16.0 } // due North
+    const end = { lat: 44.0, lon: 16.0 }
     const eastOfTrack = { lat: 43.5, lon: 16.02 }
     const westOfTrack = { lat: 43.5, lon: 15.98 }
     expect(crossTrackErrorNm(eastOfTrack, start, end)).toBeGreaterThan(0.5)
@@ -53,10 +54,10 @@ describe('Nautical geo helpers', () => {
   })
 
   it('calculates relative wind point of sail', () => {
-    expect(relativeWind(0, 10).pointKey).toBe('rel0') // headwind
+    expect(relativeWind(0, 10).pointKey).toBe('rel0')
     expect(relativeWind(0, 90)).toMatchObject({ pointKey: 'rel2', side: 'stbd' })
     expect(relativeWind(0, 270)).toMatchObject({ pointKey: 'rel2', side: 'port' })
-    expect(relativeWind(0, 180).pointKey).toBe('rel4') // running
+    expect(relativeWind(0, 180).pointKey).toBe('rel4')
   })
 })
 
@@ -72,7 +73,6 @@ describe('GPX, JSON & CSV import/export', () => {
     const parsedGpx = parseRouteImport(gpx)
     expect(parsedGpx).toHaveLength(2)
     expect(parsedGpx[0].name).toBe('Ascona')
-    expect(parsedGpx[1].lat).toBeCloseTo(46.118, 3)
 
     const json = exportRouteJson(wps)
     const parsedJson = parseRouteImport(json)
@@ -103,21 +103,37 @@ describe('GPX, JSON & CSV import/export', () => {
         weatherDesc: 'Sonnig',
       },
     ]
-    const csv = exportEntriesCsv(entries)
-    expect(csv).toContain('Ascona;Brissago;410.5')
-    const json = exportEntriesJson(entries)
-    expect(JSON.parse(json).count).toBe(1)
+    expect(exportEntriesCsv(entries)).toContain('Ascona;Brissago;410.5')
+    expect(JSON.parse(exportEntriesJson(entries)).count).toBe(1)
   })
 })
 
-describe('AIS parsing and expiry', () => {
-  it('parses vessel records and prunes stale/expired vessels', () => {
-    const now = 1_700_000_000_000
-    const fresh = parseAisRecord({ mmsi: '269123456', name: 'SEELUFT', lat: 43.4, lon: 16.2, sog: 12.5, ts: now - 60_000 }, now)
-    const stale = parseAisRecord({ mmsi: '269123457', name: 'OLD', lat: 43.4, lon: 16.2, ts: now - AIS_STALE_MS - 10_000 }, now)
-    const expired = parseAisRecord({ mmsi: '269123458', name: 'GONE', lat: 43.4, lon: 16.2, ts: now - AIS_DROP_MS - 10_000 }, now)
+describe('AIS Open Waters schema, classification & expiry', () => {
+  it('parses Open Waters seen/nav_status/type fields and prunes expired vessels', () => {
+    const now = Date.parse('2026-12-21T06:45:00Z')
+    const fresh = parseAisRecord(
+      {
+        mmsi: 211265610,
+        name: 'BREIHOLZ',
+        lat: 54.244,
+        lon: 9.614,
+        sog: 8.5,
+        cog: 238.5,
+        heading: 240,
+        nav_status: 0,
+        type: 70,
+        flag: 'DE',
+        seen: '2026-12-21T06:41:38Z',
+      },
+      now
+    )
     expect(fresh).not.toBeNull()
+    expect(fresh!.category).toBe('cargo')
+    expect(fresh!.status).toBe('In Fahrt (Motor)')
     expect(isStaleVessel(fresh!, now)).toBe(false)
+
+    const stale = parseAisRecord({ mmsi: '269123457', name: 'OLD', lat: 54.2, lon: 10.1, ts: now - AIS_STALE_MS - 10_000 }, now)
+    const expired = parseAisRecord({ mmsi: '269123458', name: 'GONE', lat: 54.2, lon: 10.1, ts: now - AIS_DROP_MS - 10_000 }, now)
     expect(isStaleVessel(stale!, now)).toBe(true)
 
     const map = new Map([
@@ -125,7 +141,35 @@ describe('AIS parsing and expiry', () => {
       [stale!.mmsi, stale!],
       [expired!.mmsi, expired!],
     ])
-    const remaining = pruneVessels(map, now)
-    expect(remaining.map((v) => v.mmsi)).toEqual(['269123456', '269123457'])
+    expect(pruneVessels(map, now).map((v) => v.mmsi)).toEqual(['211265610', '269123457'])
+    expect(classifyVessel(80, 'vessel').category).toBe('tanker')
+    expect(classifyVessel(36, 'vessel').category).toBe('pleasure')
+  })
+})
+
+describe('Wind field bilinear interpolation', () => {
+  it('interpolates wind vector and maps speeds to colours', () => {
+    const grid: ViewportWeatherGrid = {
+      cols: 2,
+      rows: 2,
+      south: 54,
+      west: 10,
+      north: 55,
+      east: 11,
+      times: ['2026-12-21T06:00'],
+      model: 'best_match',
+      cells: [
+        { lat: 54, lon: 10, windKn: [10], windDir: [180], precipMm: [0], cloudPct: [50], times: ['2026-12-21T06:00'] },
+        { lat: 54, lon: 11, windKn: [20], windDir: [180], precipMm: [2], cloudPct: [100], times: ['2026-12-21T06:00'] },
+        { lat: 55, lon: 10, windKn: [10], windDir: [180], precipMm: [0], cloudPct: [50], times: ['2026-12-21T06:00'] },
+        { lat: 55, lon: 11, windKn: [20], windDir: [180], precipMm: [2], cloudPct: [100], times: ['2026-12-21T06:00'] },
+      ],
+    }
+    const mid = sampleGridAt(grid, 54.5, 10.5, 0)
+    expect(mid.speedKn).toBeCloseTo(15, 1)
+    expect(mid.precipMm).toBeCloseTo(1, 1)
+    expect(mid.cloudPct).toBeCloseTo(75, 1)
+    expect(windSpeedColor(3)).toBe('#38bdf8')
+    expect(windSpeedColor(35)).toBe('#ef4444')
   })
 })

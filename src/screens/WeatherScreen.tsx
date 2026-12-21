@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CloudRain, Compass, Pause, Play, RefreshCw, Thermometer, Waves, Wind } from 'lucide-react'
+import { CloudRain, Pause, Play, RefreshCw, Thermometer, Waves, Wind } from 'lucide-react'
+import { TideChart } from '../components/TideChart'
 import {
   HW_LEVEL_MASL,
   LOCARNO,
@@ -431,35 +432,8 @@ export function WeatherScreen({ revier, lang, seaSpot, seaModel, onSeaModelChang
         </div>
       )}
 
-      {/* Gezeiten (Open Waters Tides + Open-Meteo Marine Fallback) */}
-      <div className="rounded-2xl border border-line bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
-            <Compass className="size-4 text-teal" /> {t.tides} (24 h)
-          </div>
-          {tides && (
-            <span className="text-xs text-muted">
-              {tides.stationName}
-              {tides.distanceKm != null ? ` (${tides.distanceKm.toFixed(1)} km)` : ''} · {tides.datum}
-            </span>
-          )}
-        </div>
-        {!tides ? (
-          <p className="mt-2 text-sm text-muted">Für diese Position sind aktuell keine Gezeitendaten verfügbar.</p>
-        ) : (
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {tides.extremes.slice(0, 4).map((ex) => (
-              <div key={ex.time + ex.type} className="rounded-xl border border-line bg-surface-2 p-3 font-mono-num">
-                <div className="text-xs font-semibold uppercase text-teal">
-                  {ex.type === 'high' ? t.highTide : t.lowTide}
-                </div>
-                <div className="mt-1 text-lg font-bold">{ex.level.toFixed(2)} m</div>
-                <div className="text-xs text-muted">{ex.time.slice(11, 16)}</div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Gezeiten (24h SVG-Kurve + HW/NW + Open-Meteo Marine Fallback) */}
+      <TideChart tides={tides} loading={seaLoading} onRefresh={loadSea} />
     </div>
   )
 }
