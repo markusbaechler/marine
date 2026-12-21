@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+:root,
+[data-mode="day"] {
+  --bg: #e7eef4;
+  --surface: #ffffff;
+  --surface-2: #f1f6fa;
+  --ink: #0a2033;
+  --muted: #4b6780;
+  --line: #cddae5;
+  --accent: #145b8f;
+  --accent-fg: #ffffff;
+  --teal: #0b7b82;
+  --good: #1f8a4c;
+  --warn: #c77b06;
+  --bad: #c92a2a;
+  --map-filter: none;
+}
+
+[data-mode="dusk"] {
+  --bg: #081521;
+  --surface: #0f2233;
+  --surface-2: #152e44;
+  --ink: #e4eef5;
+  --muted: #8aa5ba;
+  --line: #213e56;
+  --accent: #f2b705;
+  --accent-fg: #1a1400;
+  --teal: #2bc4c4;
+  --good: #3fb56e;
+  --warn: #f2b705;
+  --bad: #e5484d;
+  --map-filter: brightness(0.78) contrast(1.06);
+}
+
+/* Echter Nachtsicht-Modus: ausschliesslich Rot auf Schwarz */
+[data-mode="night"] {
+  --bg: #000000;
+  --surface: #0c0000;
+  --surface-2: #180000;
+  --ink: #d92626;
+  --muted: #8c1919;
+  --line: #3d0808;
+  --accent: #b81414;
+  --accent-fg: #000000;
+  --teal: #a81818;
+  --good: #9c1a1a;
+  --warn: #cc2222;
+  --bad: #ff2b2b;
+  --map-filter: grayscale(1) brightness(0.45) sepia(1) hue-rotate(-52deg) saturate(5) contrast(1.15);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-display {
+  font-family: "Barlow Condensed", "IBM Plex Sans", sans-serif;
+}
+
+.font-mono-num {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.maplibregl-canvas {
+  filter: var(--map-filter);
+}
+
+.bg-app { background: var(--bg); }
+.bg-surface { background: var(--surface); }
+.bg-surface-2 { background: var(--surface-2); }
+.text-ink { color: var(--ink); }
+.text-muted { color: var(--muted); }
+.border-line { border-color: var(--line); }
+.bg-accent { background: var(--accent); color: var(--accent-fg); }
+.text-accent { color: var(--accent); }
+.text-teal { color: var(--teal); }
+.text-good { color: var(--good); }
+.text-warn { color: var(--warn); }
+.text-bad { color: var(--bad); }
+
+@keyframes anchorPulse {
+  0%, 100% { background: rgba(201, 42, 42, 0.92); }
+  50% { background: rgba(90, 0, 0, 0.96); }
+}
+
+.anchor-alarm-overlay {
+  animation: anchorPulse 0.9s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anchor-alarm-overlay {
+    animation: none;
+    background: rgba(180, 20, 20, 0.95);
+  }
+}
