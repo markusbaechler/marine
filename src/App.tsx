@@ -151,7 +151,7 @@ export default function App() {
             <div className="font-display text-xl font-bold leading-none">
               {space === 'fahrwasser' ? 'Fahrwasser' : 'Bordbuch'}
             </div>
-            <div className="truncate text-[11px] text-muted">
+            <div className="truncate text-[11px] font-medium text-muted">
               {space === 'fahrwasser' ? 'Seekarte · AIS · Gezeiten' : 'MY «Seeluft» · Lago Maggiore'}
             </div>
           </div>
@@ -192,7 +192,7 @@ export default function App() {
               ))}
         </nav>
 
-        <div className="border-t border-line p-3 text-xs text-muted">
+        <div className="border-t border-line p-3 text-xs font-medium text-muted">
           <div>marine.mb73.ch</div>
           <div>{space === 'fahrwasser' ? 'Revier: Meer (kn / sm)' : 'Revier: Lago Maggiore (km/h + kn)'}</div>
         </div>
@@ -201,7 +201,7 @@ export default function App() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Clean Two-Mode Top Header: Fahrwasser | Bordbuch */}
-        <header className="z-20 flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
+        <header className="z-20 flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2 shadow-xs">
           <div
             role="tablist"
             aria-label="App-Bereich"
@@ -213,7 +213,7 @@ export default function App() {
               aria-selected={space === 'fahrwasser'}
               onClick={() => setSpace('fahrwasser')}
               className={`min-h-9 rounded-lg px-3.5 transition-colors ${
-                space === 'fahrwasser' ? 'bg-accent' : 'text-muted hover:text-ink'
+                space === 'fahrwasser' ? 'bg-accent shadow-xs' : 'text-ink/80 hover:text-ink'
               }`}
             >
               🌊 Fahrwasser
@@ -224,7 +224,7 @@ export default function App() {
               aria-selected={space === 'bordbuch'}
               onClick={() => setSpace('bordbuch')}
               className={`min-h-9 rounded-lg px-3.5 transition-colors ${
-                space === 'bordbuch' ? 'bg-accent' : 'text-muted hover:text-ink'
+                space === 'bordbuch' ? 'bg-accent shadow-xs' : 'text-ink/80 hover:text-ink'
               }`}
             >
               🚤 Bordbuch
@@ -264,6 +264,7 @@ export default function App() {
           <div className={isChartVisible ? 'h-full w-full' : 'hidden'}>
             <ChartScreen
               revier={space === 'bordbuch' ? 'lago' : 'sea'}
+              visible={isChartVisible}
               lang={lang}
               coordFmt={coordFmt}
               seaModel={seaModel}
@@ -282,7 +283,7 @@ export default function App() {
               navActive={navActive}
               onToggleNav={() => setNavActive((a) => !a)}
               onOpenRouteTab={space === 'fahrwasser' ? () => setFwTab('route') : undefined}
-              aisOn={space === 'fahrwasser' ? aisOn : false}
+              aisOn={aisOn}
               onToggleAis={() => setAisOn((a) => !a)}
               aisStatus={aisStatus}
               onAisStatusChange={setAisStatus}
@@ -393,7 +394,7 @@ export default function App() {
         {/* Mobile Bottom Nav (< 1024px) — tailored per space */}
         <nav
           aria-label="Mobile Navigation"
-          className="fixed bottom-0 left-0 right-0 z-30 flex border-t border-line bg-surface/95 px-1 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur lg:hidden"
+          className="fixed bottom-0 left-0 right-0 z-30 flex border-t border-line bg-surface/96 px-1 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-4px_16px_rgba(15,23,42,0.12)] backdrop-blur-md lg:hidden"
         >
           {space === 'fahrwasser'
             ? fwNavItems.map(({ id, label, Icon }) => (

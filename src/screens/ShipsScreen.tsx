@@ -66,7 +66,7 @@ export function ShipsScreen({
 
       {aisStatus === 'wide' && (
         <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-xs">
-          Kartenausschnitt ist zu gross für AIS. Zoome auf der Karte näher heran (höchstens ~10° × 10°).
+          Weiter reinzoomen für AIS: Kartenausschnitt ist zu gross (unter Zoom 8 oder über 10°). Zoome auf der Karte näher heran.
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import {
   Anchor,
@@ -26,13 +26,18 @@ import type { GeoFix, GeoStatus } from '../hooks/useGeoPosition'
 import { useTripRecorder } from '../hooks/useTripRecorder'
 import { useWakeLock } from '../hooks/useWakeLock'
 import {
+  AIS_MIN_ZOOM,
   fetchAisSnapshot,
   isStaleVessel,
+  isStaticAisEvent,
+  mergeAisVessel,
   parseAisRecord,
   pruneVessels,
   VESSEL_COLORS,
+  type AisBbox,
   type AisStatus,
   type AisVessel,
+  type VesselCategory,
 } from '../lib/ais'
 import { MAX_RADIUS_M, MIN_RADIUS_M } from '../lib/anchor'
 import { getEnv } from '../lib/env'
@@ -80,6 +85,7 @@ type ToolPanel = null | 'layers' | 'nav' | 'measure' | 'route' | 'tides' | 'anch
 
 interface ChartScreenProps {
   revier: Revier
+  visible: boolean
   lang: Lang
   coordFmt: CoordFmt
   seaModel: SeaWeatherModel
@@ -119,28 +125,74 @@ function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): [
   return coords
 }
 
-/** Erzeugt ein scharfes SDF-Dreieck (Schiffspfeil nach Norden) für MapLibre */
-function createArrowImage(): { width: number; height: number; data: Uint8Array } {
-  const size = 32
+const VESSEL_CATEGORIES: VesselCategory[] = [
+  'cargo',
+  'tanker',
+  'passenger',
+  'pleasure',
+  'fishing',
+  'sar',
+  'aton',
+  'other',
+]
+
+/** Erzeugt scharfe, vor-eingefärbte Non-SDF Schiffspfeile mit Kontrast-Umrandung für Tag & Nacht */
+function createShipIcon(
+  fillColor: string,
+  shape: 'vessel' | 'aton' = 'vessel'
+): { width: number; height: number; data: Uint8Array } {
+  const size = 40
   const canvas = document.createElement('canvas')
   canvas.width = size
   canvas.height = size
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, size, size)
-  ctx.fillStyle = '#ffffff'
+  ctx.lineJoin = 'round'
+
   ctx.beginPath()
-  ctx.moveTo(16, 2)
-  ctx.lineTo(27, 28)
-  ctx.lineTo(16, 22)
-  ctx.lineTo(5, 28)
+  if (shape === 'aton') {
+    ctx.moveTo(20, 4)
+    ctx.lineTo(34, 20)
+    ctx.lineTo(20, 36)
+    ctx.lineTo(6, 20)
+  } else {
+    ctx.moveTo(20, 3)
+    ctx.lineTo(33, 34)
+    ctx.lineTo(20, 27)
+    ctx.lineTo(7, 34)
+  }
   ctx.closePath()
+
+  // Dark outer outline for daylight readability
+  ctx.strokeStyle = '#0f172a'
+  ctx.lineWidth = 4.5
+  ctx.stroke()
+
+  // Crisp white inner halo for night/dusk contrast
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  ctx.fillStyle = fillColor
   ctx.fill()
+
   const img = ctx.getImageData(0, 0, size, size)
   return { width: size, height: size, data: new Uint8Array(img.data.buffer) }
 }
 
+/** Isolierte UTC-Uhr, damit ChartScreen nicht jede Sekunde komplett neu rendert */
+const UtcClock = memo(function UtcClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  return <>UTC {now.toISOString().slice(11, 19)}</>
+})
+
 export function ChartScreen({
   revier,
+  visible,
   lang,
   coordFmt,
   seaModel,
@@ -176,8 +228,14 @@ export function ChartScreen({
   const [follow, setFollow] = useState(false)
   const [manualFix, setManualFix] = useState<LatLon | null>(null)
   const [panel, setPanel] = useState<ToolPanel>(null)
-  const [utcNow, setUtcNow] = useState(() => new Date())
   const [viewportTick, setViewportTick] = useState(0)
+  const scaleCtrlRef = useRef<maplibregl.ScaleControl | null>(null)
+  const revierRef = useRef<Revier>(revier)
+  revierRef.current = revier
+  const revierViewsRef = useRef<Record<Revier, { center: [number, number]; zoom: number }>>({
+    sea: { center: [KIEL_START.lon, KIEL_START.lat], zoom: 10.2 },
+    lago: { center: [LAGO_START.lon, LAGO_START.lat], zoom: 10.6 },
+  })
 
   // Explicit tap-to-drop mode (so normal panning NEVER accidentally adds waypoints!)
   const [dropWaypointMode, setDropWaypointMode] = useState(false)
@@ -237,10 +295,7 @@ export function ChartScreen({
     onKeepAliveChange(anchor.watching || trip.recording)
   }, [anchor.watching, trip.recording, onKeepAliveChange])
 
-  useEffect(() => {
-    const id = window.setInterval(() => setUtcNow(new Date()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
+
 
   const ownPos: LatLon | null = fix ? { lat: fix.lat, lon: fix.lon } : manualFix
 
@@ -254,17 +309,22 @@ export function ChartScreen({
     }
   }, [flyTarget])
 
-  // Switch map center when Revier changes
+  // Switch map viewport cleanly per Revier (remembering last center/zoom) & update ScaleControl unit
   const prevRevierRef = useRef<Revier>(revier)
   useEffect(() => {
     if (prevRevierRef.current === revier) return
+    const prevRevier = prevRevierRef.current
     prevRevierRef.current = revier
-    if (!mapRef.current) return
-    if (revier === 'lago') {
-      mapRef.current.flyTo({ center: [LAGO_START.lon, LAGO_START.lat], zoom: 10.6, duration: 800 })
-    } else {
-      mapRef.current.flyTo({ center: [KIEL_START.lon, KIEL_START.lat], zoom: 10.2, duration: 800 })
+    const map = mapRef.current
+    if (!map) return
+    const curCenter = map.getCenter()
+    revierViewsRef.current[prevRevier] = {
+      center: [curCenter.lng, curCenter.lat],
+      zoom: map.getZoom(),
     }
+    scaleCtrlRef.current?.setUnit(revier === 'lago' ? 'metric' : 'nautical')
+    const saved = revierViewsRef.current[revier]
+    map.jumpTo({ center: saved.center, zoom: saved.zoom })
   }, [revier])
 
   // Initialize MapLibre
@@ -278,11 +338,19 @@ export function ChartScreen({
       zoom: revier === 'lago' ? 10.6 : 10.2,
       attributionControl: false,
     })
-    map.addControl(new maplibregl.ScaleControl({ unit: revier === 'lago' ? 'metric' : 'nautical' }), 'bottom-left')
+    const scaleCtrl = new maplibregl.ScaleControl({ unit: revier === 'lago' ? 'metric' : 'nautical' })
+    scaleCtrlRef.current = scaleCtrl
+    map.addControl(scaleCtrl, 'bottom-left')
 
     map.on('load', () => {
-      if (!map.hasImage('ais-arrow')) {
-        map.addImage('ais-arrow', createArrowImage(), { sdf: true })
+      for (const cat of VESSEL_CATEGORIES) {
+        const id = `ais-${cat}`
+        if (!map.hasImage(id)) {
+          map.addImage(id, createShipIcon(VESSEL_COLORS[cat], cat === 'aton' ? 'aton' : 'vessel'), { pixelRatio: 2 })
+        }
+      }
+      if (!map.hasImage('ais-stale')) {
+        map.addImage('ais-stale', createShipIcon('#94a3b8', 'vessel'), { pixelRatio: 2 })
       }
 
       const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -385,28 +453,28 @@ export function ChartScreen({
         },
       })
 
-      // Directional rotated AIS ship triangles + ship names at zoom >= 12
+      // Directional rotated non-SDF AIS ship icons + ship names at zoom >= 11.8
       map.addLayer({
         id: 'ais-symbols',
         type: 'symbol',
         source: 'ais',
         layout: {
-          'icon-image': 'ais-arrow',
-          'icon-size': 0.58,
+          'icon-image': ['get', 'icon'],
+          'icon-size': 0.9,
           'icon-rotate': ['get', 'rot'],
           'icon-rotation-alignment': 'map',
           'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
           'text-field': ['step', ['zoom'], '', 11.8, ['get', 'name']],
           'text-size': 11,
-          'text-offset': [0, 1.3],
+          'text-offset': [0, 1.35],
           'text-optional': true,
         },
         paint: {
-          'icon-color': ['get', 'color'],
-          'icon-opacity': ['case', ['==', ['get', 'stale'], true], 0.45, 0.95],
-          'text-color': '#f8fafc',
-          'text-halo-color': '#081521',
-          'text-halo-width': 1.4,
+          'icon-opacity': ['case', ['==', ['get', 'stale'], true], 0.55, 1],
+          'text-color': '#ffffff',
+          'text-halo-color': '#0f172a',
+          'text-halo-width': 1.6,
         },
       })
 
@@ -429,6 +497,7 @@ export function ChartScreen({
     map.on('moveend', () => {
       const c = map.getCenter()
       const next = { lat: c.lat, lon: c.lng }
+      revierViewsRef.current[revierRef.current] = { center: [c.lng, c.lat], zoom: map.getZoom() }
       setCenter(next)
       onChartCenterChange(next)
       setViewportTick((x) => x + 1)
@@ -436,13 +505,31 @@ export function ChartScreen({
 
     map.on('dragstart', () => setFollow(false))
 
+    const ro = new ResizeObserver(() => {
+      const el = mapContainerRef.current
+      if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+        map.resize()
+      }
+    })
+    ro.observe(mapContainerRef.current)
+
     mapRef.current = map
     return () => {
+      ro.disconnect()
+      scaleCtrlRef.current = null
       map.remove()
       mapRef.current = null
       setMapReady(false)
     }
   }, [])
+
+  // Resize MapLibre cleanly whenever chart tab becomes visible (fixes display:none mount)
+  useEffect(() => {
+    if (!visible || !mapReady || !mapRef.current) return
+    mapRef.current.resize()
+    const raf = requestAnimationFrame(() => mapRef.current?.resize())
+    return () => cancelAnimationFrame(raf)
+  }, [visible, mapReady])
 
   // Fetch 72h viewport weather grid when Wind or Clouds layer is enabled
   useEffect(() => {
@@ -472,11 +559,17 @@ export function ChartScreen({
     return () => window.clearInterval(id)
   }, [wxPlaying, wxGrid?.times.length])
 
-  // Animated Wind Particle Streamline Canvas synced to MapLibre
+  const wxGridRef = useRef<ViewportWeatherGrid | null>(wxGrid)
+  wxGridRef.current = wxGrid
+  const wxHourRef = useRef(wxHour)
+  wxHourRef.current = wxHour
+  const hasWxGrid = wxGrid != null
+
+  // Animated Wind Particle Streamline Canvas synced to MapLibre (pauses when hidden, smooth across wxHour)
   useEffect(() => {
     const canvas = windCanvasRef.current
     const map = mapRef.current
-    if (!canvas || !map || !mapReady || !layers.wind || !wxGrid) {
+    if (!canvas || !map || !mapReady || !visible || !layers.wind || !hasWxGrid) {
       if (canvas) {
         const ctx = canvas.getContext('2d')
         ctx?.clearRect(0, 0, canvas.width, canvas.height)
@@ -495,48 +588,56 @@ export function ChartScreen({
     resize()
     map.on('resize', resize)
 
-    const count = 260
-    const rect = map.getContainer().getBoundingClientRect()
+    const count = 240
+    const initRect = map.getContainer().getBoundingClientRect()
     const particles = Array.from({ length: count }, () => ({
-      x: Math.random() * rect.width,
-      y: Math.random() * rect.height,
+      x: Math.random() * Math.max(1, initRect.width),
+      y: Math.random() * Math.max(1, initRect.height),
       age: Math.floor(Math.random() * 60),
     }))
 
     let raf = 0
     const ctx = canvas.getContext('2d')!
-    const clearOnMove = () => ctx.clearRect(0, 0, rect.width, rect.height)
+    const clearOnMove = () => {
+      const w = map.getContainer().clientWidth
+      const h = map.getContainer().clientHeight
+      ctx.clearRect(0, 0, w, h)
+    }
     map.on('movestart', clearOnMove)
 
     const frame = () => {
+      const grid = wxGridRef.current
+      const hour = wxHourRef.current
       const w = map.getContainer().clientWidth
       const h = map.getContainer().clientHeight
-      // Fade previous trails smoothly
-      ctx.globalCompositeOperation = 'destination-in'
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.88)'
-      ctx.fillRect(0, 0, w, h)
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.lineWidth = 1.6
+      if (grid && w > 0 && h > 0) {
+        // Fade previous trails smoothly
+        ctx.globalCompositeOperation = 'destination-in'
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.88)'
+        ctx.fillRect(0, 0, w, h)
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.lineWidth = 1.6
 
-      for (const p of particles) {
-        const ll = map.unproject([p.x, p.y])
-        const s = sampleGridAt(wxGrid, ll.lat, ll.lng, wxHour)
-        const scale = 0.14
-        const nx = p.x + s.u * scale
-        const ny = p.y - s.v * scale
-        ctx.strokeStyle = windSpeedColor(s.speedKn)
-        ctx.beginPath()
-        ctx.moveTo(p.x, p.y)
-        ctx.lineTo(nx, ny)
-        ctx.stroke()
+        for (const p of particles) {
+          const ll = map.unproject([p.x, p.y])
+          const s = sampleGridAt(grid, ll.lat, ll.lng, hour)
+          const scale = 0.14
+          const nx = p.x + s.u * scale
+          const ny = p.y - s.v * scale
+          ctx.strokeStyle = windSpeedColor(s.speedKn)
+          ctx.beginPath()
+          ctx.moveTo(p.x, p.y)
+          ctx.lineTo(nx, ny)
+          ctx.stroke()
 
-        p.x = nx
-        p.y = ny
-        p.age += 1
-        if (p.age > 65 || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
-          p.x = Math.random() * w
-          p.y = Math.random() * h
-          p.age = 0
+          p.x = nx
+          p.y = ny
+          p.age += 1
+          if (p.age > 65 || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
+            p.x = Math.random() * w
+            p.y = Math.random() * h
+            p.age = 0
+          }
         }
       }
       raf = requestAnimationFrame(frame)
@@ -548,42 +649,66 @@ export function ChartScreen({
       map.off('resize', resize)
       map.off('movestart', clearOnMove)
     }
-  }, [mapReady, layers.wind, wxGrid, wxHour])
+  }, [mapReady, visible, layers.wind, hasWxGrid])
 
-  // Precipitation & Clouds Canvas Overlay
+  // Precipitation & Clouds Canvas Overlay (updates smoothly on move & moveend)
   useEffect(() => {
     const canvas = precipCanvasRef.current
     const map = mapRef.current
-    if (!canvas || !map || !mapReady || !layers.clouds || !wxGrid) {
+    if (!canvas || !map || !mapReady || !visible || !layers.clouds || !wxGrid) {
       if (canvas) {
         const ctx = canvas.getContext('2d')
         ctx?.clearRect(0, 0, canvas.width, canvas.height)
       }
       return
     }
-    const w = map.getContainer().clientWidth
-    const h = map.getContainer().clientHeight
-    canvas.width = Math.max(1, w)
-    canvas.height = Math.max(1, h)
-    const ctx = canvas.getContext('2d')!
-    ctx.clearRect(0, 0, w, h)
-    const step = 28
-    for (let y = 0; y < h; y += step) {
-      for (let x = 0; x < w; x += step) {
-        const ll = map.unproject([x + step / 2, y + step / 2])
-        const s = sampleGridAt(wxGrid, ll.lat, ll.lng, wxHour)
-        if (s.precipMm > 0.1) {
-          const alpha = Math.min(0.55, 0.15 + s.precipMm * 0.1)
-          ctx.fillStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`
-          ctx.fillRect(x, y, step, step)
-        } else if (s.cloudPct > 25) {
-          const alpha = Math.min(0.32, (s.cloudPct / 100) * 0.32)
-          ctx.fillStyle = `rgba(203, 213, 225, ${alpha.toFixed(2)})`
-          ctx.fillRect(x, y, step, step)
+
+    let drawRaf = 0
+    const draw = () => {
+      drawRaf = 0
+      const w = map.getContainer().clientWidth
+      const h = map.getContainer().clientHeight
+      if (w <= 0 || h <= 0) return
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+      }
+      const ctx = canvas.getContext('2d')!
+      ctx.clearRect(0, 0, w, h)
+      const step = 28
+      for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+          const ll = map.unproject([x + step / 2, y + step / 2])
+          const s = sampleGridAt(wxGrid, ll.lat, ll.lng, wxHour)
+          if (s.precipMm > 0.1) {
+            const alpha = Math.min(0.55, 0.15 + s.precipMm * 0.1)
+            ctx.fillStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`
+            ctx.fillRect(x, y, step, step)
+          } else if (s.cloudPct > 25) {
+            const alpha = Math.min(0.32, (s.cloudPct / 100) * 0.32)
+            ctx.fillStyle = `rgba(203, 213, 225, ${alpha.toFixed(2)})`
+            ctx.fillRect(x, y, step, step)
+          }
         }
       }
     }
-  }, [mapReady, layers.clouds, wxGrid, wxHour, viewportTick])
+
+    const scheduleDraw = () => {
+      if (!drawRaf) drawRaf = requestAnimationFrame(draw)
+    }
+
+    draw()
+    map.on('move', scheduleDraw)
+    map.on('moveend', scheduleDraw)
+    map.on('resize', scheduleDraw)
+
+    return () => {
+      if (drawRaf) cancelAnimationFrame(drawRaf)
+      map.off('move', scheduleDraw)
+      map.off('moveend', scheduleDraw)
+      map.off('resize', scheduleDraw)
+    }
+  }, [mapReady, visible, layers.clouds, wxGrid, wxHour])
 
   // Click handler (Measure / Explicit Drop-Waypoint / AIS / POI / Seamarks)
   const panelRef = useRef<ToolPanel>(panel)
@@ -638,16 +763,24 @@ export function ChartScreen({
         }
       }
 
-      // Seamark tap
+      // Seamark tap (nur echte Seezeichen / Navigationshilfen, niemals Ortsnamen oder Tiefenzahlen)
       const feats = map.queryRenderedFeatures(e.point)
       const mark = feats.find((f) => {
+        const lid = f.layer?.id ?? ''
+        if (/lightrail|rail|transit|road|bridge|tunnel|place|city|town/i.test(lid)) return false
         const props = f.properties ?? {}
-        return Object.keys(props).some((k) => /seamark|light|buoy|beacon|depth|sounding|harbour|name/i.test(k))
+        const hasSeamarkProp = Object.keys(props).some((k) => /^seamark:/i.test(k))
+        const isSeamarkLayer = /seamark|buoy|beacon|light|racon|harbour/i.test(lid)
+        return hasSeamarkProp || isSeamarkLayer
       })
       if (mark?.properties) {
         const clean: Record<string, string> = {}
         for (const [k, v] of Object.entries(mark.properties)) {
-          if (v != null && String(v).trim() !== '' && /seamark|light|colour|color|shape|topmark|range|height|sector|char|name|depth/i.test(k)) {
+          if (
+            v != null &&
+            String(v).trim() !== '' &&
+            (/^seamark:/i.test(k) || /^(name|colour|color|shape|topmark|range|height|sector|character|light|buoy|beacon)/i.test(k))
+          ) {
             clean[k] = String(v)
           }
         }
@@ -833,7 +966,7 @@ export function ChartScreen({
           map.setLayoutProperty(l.id, 'visibility', layers.depths ? 'visible' : 'none')
         } catch {}
       }
-      if (/seamark|buoy|beacon|light|harbour/i.test(l.id)) {
+      if (!/lightrail|rail|transit|road|bridge|tunnel/i.test(l.id) && /seamark|buoy|beacon|light|racon|harbour/i.test(l.id)) {
         try {
           map.setLayoutProperty(l.id, 'visibility', layers.seamarks ? 'visible' : 'none')
         } catch {}
@@ -887,104 +1020,245 @@ export function ChartScreen({
     }
   }, [mapReady, layers.radar, radarHost, radarFrames, radarIdx])
 
-  // Live-AIS WebSocket (south,west,north,east!) + REST polling fallback
-  const syncAisSource = useCallback(() => {
-    const list = pruneVessels(vesselsMapRef.current)
-    onVesselsChange(list)
-    const src = mapRef.current?.getSource('ais') as maplibregl.GeoJSONSource | undefined
-    if (!src) return
-    src.setData({
-      type: 'FeatureCollection',
-      features: list.map((v) => {
-        const stale = isStaleVessel(v)
-        return {
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
-          properties: {
-            mmsi: v.mmsi,
-            name: v.name,
-            rot: v.heading ?? v.cog ?? 0,
-            color: stale ? '#94a3b8' : VESSEL_COLORS[v.category],
-            stale,
-          },
-        }
-      }),
-    })
-  }, [onVesselsChange])
+  // Live-AIS: Ein persistenter WebSocket + entprelltes Re-Subscribe + REST-Fallback mit AbortController
+  const aisBboxRef = useRef<AisBbox | null>(null)
+  const syncTimerRef = useRef<number | null>(null)
+
+  const syncAisSource = useCallback(
+    (bounds?: AisBbox | null) => {
+      const list = pruneVessels(vesselsMapRef.current, Date.now(), bounds ?? aisBboxRef.current)
+      onVesselsChange(list)
+      const src = mapRef.current?.getSource('ais') as maplibregl.GeoJSONSource | undefined
+      if (!src) return
+      src.setData({
+        type: 'FeatureCollection',
+        features: list.map((v) => {
+          const stale = isStaleVessel(v)
+          return {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
+            properties: {
+              mmsi: v.mmsi,
+              name: v.name,
+              rot: v.heading ?? v.cog ?? 0,
+              icon: stale ? 'ais-stale' : `ais-${v.category}`,
+              stale,
+            },
+          }
+        }),
+      })
+    },
+    [onVesselsChange]
+  )
+
+  const scheduleAisSync = useCallback(() => {
+    if (syncTimerRef.current != null) return
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null
+      syncAisSource()
+    }, 350)
+  }, [syncAisSource])
 
   useEffect(() => {
-    const closeWs = () => {
+    const map = mapRef.current
+    if (!mapReady || !map) return
+
+    // Nutzer hat AIS explizit abgeschaltet -> Daten leeren
+    if (!aisOn) {
       if (wsRef.current) {
         wsRef.current.close()
         wsRef.current = null
       }
-    }
-    if (!aisOn || !mapReady || !mapRef.current) {
-      closeWs()
-      onAisStatusChange('off')
       vesselsMapRef.current.clear()
-      syncAisSource()
+      aisBboxRef.current = null
+      syncAisSource(null)
+      onAisStatusChange('off')
       return
     }
 
-    const b = mapRef.current.getBounds()
-    const south = b.getSouth()
-    const west = b.getWest()
-    const north = b.getNorth()
-    const east = b.getEast()
-    if (north - south > 10 || east - west > 10) {
-      closeWs()
-      onAisStatusChange('wide')
+    // Im Bordbuch (Lago Maggiore) nur pausieren, NICHT die Schiffsliste leeren!
+    if (revier !== 'sea') {
+      if (wsRef.current) {
+        wsRef.current.close()
+        wsRef.current = null
+      }
       return
     }
 
+    let cancelled = false
+    let reconnectTimer: number | null = null
+    let moveDebounceTimer: number | null = null
+    let pollAbort: AbortController | null = null
+    let backoffMs = 3000
     const relay = getEnv().aisRelayUrl
-    onAisStatusChange('connecting')
+
+    const readValidBbox = (): AisBbox | null => {
+      const m = mapRef.current
+      if (!m) return null
+      if (m.getZoom() < AIS_MIN_ZOOM) return null
+      const b = m.getBounds()
+      const south = b.getSouth()
+      const west = b.getWest()
+      const north = b.getNorth()
+      const east = b.getEast()
+      if (north - south > 10 || east - west > 10 || east <= west) return null
+      return { south, west, north, east }
+    }
+
+    const sendSubscribe = (bbox: AisBbox) => {
+      const ws = wsRef.current
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'subscribe', bbox: [[bbox.south, bbox.west, bbox.north, bbox.east]] }))
+      }
+    }
 
     const pollOnce = async () => {
+      if (cancelled) return
+      const bbox = aisBboxRef.current
+      if (!bbox) return
+      pollAbort?.abort()
+      const ctrl = new AbortController()
+      pollAbort = ctrl
       try {
-        const list = await fetchAisSnapshot({ south, west, north, east }, relay)
-        for (const v of list) vesselsMapRef.current.set(v.mmsi, v)
-        syncAisSource()
+        const list = await fetchAisSnapshot(bbox, relay, ctrl.signal)
+        if (cancelled || ctrl.signal.aborted) return
+        for (const v of list) {
+          const prev = vesselsMapRef.current.get(v.mmsi)
+          vesselsMapRef.current.set(v.mmsi, mergeAisVessel(prev, v))
+        }
+        syncAisSource(bbox)
         onAisStatusChange(wsRef.current?.readyState === WebSocket.OPEN ? 'live' : 'poll')
-      } catch {
+      } catch (err) {
+        if (cancelled || (err instanceof DOMException && err.name === 'AbortError')) return
         if (wsRef.current?.readyState !== WebSocket.OPEN) onAisStatusChange('error')
       }
     }
 
-    pollOnce()
-    const pollTimer = window.setInterval(pollOnce, 20000)
-
-    if (!relay) {
+    const connectWs = () => {
+      if (cancelled || relay) return
+      if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) {
+        return
+      }
       try {
         const ws = new WebSocket('wss://ais.openwaters.io/v1/stream')
         wsRef.current = ws
         ws.onopen = () => {
-          // Open Waters WebSocket expects [[south, west, north, east]]
-          ws.send(JSON.stringify({ type: 'subscribe', bbox: [[south, west, north, east]] }))
-          onAisStatusChange('live')
+          if (cancelled || wsRef.current !== ws) {
+            ws.close()
+            return
+          }
+          backoffMs = 3000
+          if (aisBboxRef.current) {
+            sendSubscribe(aisBboxRef.current)
+            onAisStatusChange('live')
+          }
         }
         ws.onmessage = (ev) => {
+          if (cancelled || wsRef.current !== ws) return
           try {
             const msg = JSON.parse(String(ev.data)) as Record<string, unknown>
+            if (msg.type !== 'event') return
             const parsed = parseAisRecord(msg)
             if (parsed) {
-              vesselsMapRef.current.set(parsed.mmsi, parsed)
-              syncAisSource()
+              const prev = vesselsMapRef.current.get(parsed.mmsi)
+              vesselsMapRef.current.set(
+                parsed.mmsi,
+                mergeAisVessel(prev, parsed, { isStaticReport: isStaticAisEvent(msg) })
+              )
+              scheduleAisSync()
             }
           } catch {}
         }
-        ws.onerror = () => onAisStatusChange('poll')
+        ws.onerror = () => {
+          if (!cancelled && wsRef.current === ws && aisBboxRef.current) {
+            onAisStatusChange('poll')
+          }
+        }
+        ws.onclose = () => {
+          if (wsRef.current === ws) wsRef.current = null
+          if (cancelled) return
+          if (aisBboxRef.current) onAisStatusChange('poll')
+          // Exponential Backoff (3s -> 6s -> 12s -> 24s -> 30s), bleibt deutlich unter 10 connects/min
+          reconnectTimer = window.setTimeout(() => {
+            reconnectTimer = null
+            connectWs()
+          }, backoffMs)
+          backoffMs = Math.min(30000, backoffMs * 2)
+        }
       } catch {
         onAisStatusChange('poll')
       }
     }
 
-    return () => {
-      window.clearInterval(pollTimer)
-      closeWs()
+    const applyViewport = () => {
+      if (cancelled) return
+      const nextBbox = readValidBbox()
+      aisBboxRef.current = nextBbox
+      if (!nextBbox) {
+        pollAbort?.abort()
+        onAisStatusChange('wide')
+        const src = mapRef.current?.getSource('ais') as maplibregl.GeoJSONSource | undefined
+        src?.setData({ type: 'FeatureCollection', features: [] })
+        onVesselsChange([])
+        return
+      }
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        sendSubscribe(nextBbox)
+        onAisStatusChange('live')
+      } else {
+        onAisStatusChange('connecting')
+        connectWs()
+      }
+      syncAisSource(nextBbox)
+      void pollOnce()
     }
-  }, [aisOn, mapReady, viewportTick, syncAisSource, onAisStatusChange])
+
+    const onMoveEnd = () => {
+      if (moveDebounceTimer != null) window.clearTimeout(moveDebounceTimer)
+      moveDebounceTimer = window.setTimeout(() => {
+        moveDebounceTimer = null
+        applyViewport()
+      }, 500)
+    }
+
+    const onRecover = () => {
+      if (document.visibilityState === 'hidden') return
+      if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+        backoffMs = 3000
+        connectWs()
+      }
+      void pollOnce()
+    }
+
+    applyViewport()
+    map.on('moveend', onMoveEnd)
+    document.addEventListener('visibilitychange', onRecover)
+    window.addEventListener('online', onRecover)
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void pollOnce()
+    }, 20000)
+
+    return () => {
+      cancelled = true
+      map.off('moveend', onMoveEnd)
+      document.removeEventListener('visibilitychange', onRecover)
+      window.removeEventListener('online', onRecover)
+      if (moveDebounceTimer != null) window.clearTimeout(moveDebounceTimer)
+      if (reconnectTimer != null) window.clearTimeout(reconnectTimer)
+      if (syncTimerRef.current != null) {
+        window.clearTimeout(syncTimerRef.current)
+        syncTimerRef.current = null
+      }
+      window.clearInterval(pollTimer)
+      pollAbort?.abort()
+      if (wsRef.current) {
+        const ws = wsRef.current
+        wsRef.current = null
+        ws.onclose = null
+        ws.close()
+      }
+    }
+  }, [aisOn, revier, mapReady, syncAisSource, scheduleAisSync, onAisStatusChange, onVesselsChange])
 
   // Load Tides when quick Tides sheet opens
   const loadChartTides = useCallback(async () => {
@@ -1098,12 +1372,12 @@ export function ChartScreen({
 
       {/* Top-Left HUD: Coordinates, AIS Pill, Wind Pill */}
       <div className="pointer-events-none absolute top-2 left-2 z-10 flex flex-col gap-1.5">
-        <div className="pointer-events-auto rounded-xl border border-line bg-surface/92 px-3 py-1.5 backdrop-blur font-mono-num text-xs">
+        <div className="pointer-events-auto rounded-xl border border-line bg-surface/95 px-3 py-1.5 shadow-md backdrop-blur-md font-mono-num text-xs">
           <div className="font-semibold">
             {formatLatLon(ownPos?.lat ?? center.lat, ownPos?.lon ?? center.lon, coordFmt)}
           </div>
-          <div className="text-[11px] text-muted">
-            UTC {utcNow.toISOString().slice(11, 19)}
+          <div className="text-[11px] font-medium text-muted">
+            <UtcClock />
             {fix ? ` · ±${fix.accuracy}m` : manualFix ? ` · ${t.manualPos}` : ''}
           </div>
         </div>
@@ -1113,16 +1387,16 @@ export function ChartScreen({
             <button
               type="button"
               onClick={onToggleAis}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-num text-xs font-semibold backdrop-blur ${
-                aisOn ? 'border-[var(--accent)] bg-surface/95 text-ink' : 'border-line bg-surface/85 text-muted'
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono-num text-xs font-semibold shadow-md backdrop-blur-md ${
+                aisOn ? 'border-[var(--accent)] bg-surface/95 text-ink' : 'border-line bg-surface/92 text-muted'
               }`}
             >
               <Ship className="size-3.5 text-accent" />
-              AIS: {aisOn ? (aisStatus === 'wide' ? 'Zoomen' : `${vessels.length} (${aisStatus})`) : 'Aus'}
+              AIS: {aisOn ? (aisStatus === 'wide' ? 'Weiter reinzoomen' : `${vessels.length} (${aisStatus})`) : 'Aus'}
             </button>
           )}
           {layers.wind && centerWind && (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/92 px-2.5 py-1 font-mono-num text-xs backdrop-blur">
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/95 px-2.5 py-1 font-mono-num text-xs shadow-md backdrop-blur-md">
               <Wind className="size-3.5 text-teal" />
               <span>{Math.round(centerWind.speedKn)} kn</span>
             </div>
@@ -1130,7 +1404,7 @@ export function ChartScreen({
         </div>
 
         {fix && (
-          <div className="pointer-events-auto inline-flex items-center gap-3 rounded-xl border border-line bg-surface/92 px-3 py-1.5 backdrop-blur font-mono-num text-xs">
+          <div className="pointer-events-auto inline-flex items-center gap-3 rounded-xl border border-line bg-surface/95 px-3 py-1.5 shadow-md backdrop-blur-md font-mono-num text-xs">
             <span>
               SOG <strong>{fix.speedKn != null ? formatSpeed(fix.speedKn, revier) : '0.0'}</strong>
             </span>
@@ -1168,7 +1442,7 @@ export function ChartScreen({
           type="button"
           onClick={() => mapRef.current?.zoomIn()}
           aria-label="Hineinzoomen"
-          className="grid size-10 place-items-center rounded-xl border border-line bg-surface/92 font-bold shadow"
+          className="grid size-10 place-items-center rounded-xl border border-line bg-surface/95 font-bold shadow-md"
         >
           +
         </button>
@@ -1176,7 +1450,7 @@ export function ChartScreen({
           type="button"
           onClick={() => mapRef.current?.zoomOut()}
           aria-label="Herauszoomen"
-          className="grid size-10 place-items-center rounded-xl border border-line bg-surface/92 font-bold shadow"
+          className="grid size-10 place-items-center rounded-xl border border-line bg-surface/95 font-bold shadow-md"
         >
           −
         </button>
@@ -1189,7 +1463,7 @@ export function ChartScreen({
           }}
           aria-label={t.follow}
           className={`grid size-10 place-items-center rounded-xl border shadow ${
-            follow ? 'border-[var(--accent)] bg-accent' : 'border-line bg-surface/92'
+            follow ? 'border-[var(--accent)] bg-accent' : 'border-line bg-surface/95'
           }`}
         >
           <Crosshair className="size-4" />
@@ -1198,7 +1472,7 @@ export function ChartScreen({
 
       {/* Compact On-Map 72h Wind/Weather Timeline OR RainViewer Radar Timeline */}
       {!panel && (layers.wind || layers.clouds) && wxGrid && (
-        <div className="absolute bottom-36 left-2 right-2 z-10 mx-auto max-w-md rounded-2xl border border-line bg-surface/92 px-3 py-2 shadow-lg backdrop-blur lg:bottom-20">
+        <div className="absolute bottom-36 left-2 right-2 z-10 mx-auto max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-md lg:bottom-20">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1247,7 +1521,7 @@ export function ChartScreen({
       )}
 
       {!panel && layers.radar && radarFrames.length > 0 && !layers.wind && !layers.clouds && (
-        <div className="absolute bottom-36 left-2 right-2 z-10 mx-auto max-w-md rounded-2xl border border-line bg-surface/92 px-3 py-2 shadow-lg backdrop-blur lg:bottom-20">
+        <div className="absolute bottom-36 left-2 right-2 z-10 mx-auto max-w-md rounded-2xl border border-line bg-surface/95 px-3 py-2 shadow-lg backdrop-blur-md lg:bottom-20">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -1277,7 +1551,7 @@ export function ChartScreen({
 
       {/* Floating Chart Tool Bar */}
       <div className="absolute bottom-20 left-2 right-2 z-10 flex justify-center lg:bottom-4">
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-surface/95 p-1.5 shadow-lg backdrop-blur">
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-surface/96 p-1.5 shadow-lg backdrop-blur-md">
           {(
             [
               ['layers', t.layers, Layers],

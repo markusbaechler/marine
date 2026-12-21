@@ -16,7 +16,7 @@ import {
   exportTrackGpx,
   parseRouteImport,
 } from './gpx'
-import { AIS_DROP_MS, AIS_STALE_MS, classifyVessel, isStaleVessel, parseAisRecord, pruneVessels } from './ais'
+import { AIS_DROP_MS, AIS_STALE_MS, classifyVessel, isStaleVessel, isStaticAisEvent, mergeAisVessel, parseAisRecord, pruneVessels } from './ais'
 import { sampleGridAt, windSpeedColor, type ViewportWeatherGrid } from './windField'
 import type { Entry } from './types'
 
@@ -171,5 +171,115 @@ describe('Wind field bilinear interpolation', () => {
     expect(mid.cloudPct).toBeCloseTo(75, 1)
     expect(windSpeedColor(3)).toBe('#38bdf8')
     expect(windSpeedColor(35)).toBe('#ef4444')
+  })
+})
+
+describe('Open Waters AIS WebSocket event parsing & merging', () => {
+  it('parses nested message.* fields and never treats type="event" as shipType', () => {
+    const now = Date.parse('2026-12-21T07:10:00Z')
+    const baseSnapshot = parseAisRecord(
+      {
+        mmsi: 211197960,
+        lat: 54.368,
+        lon: 10.136,
+        name: 'SEELUFT',
+        type: 37,
+        destination: 'KIEL',
+        flag: 'DE',
+        length: 12,
+        sog: 8.5,
+        cog: 100,
+        heading: 98,
+        seen: '2026-12-21T07:05:00Z',
+      },
+      now
+    )!
+    expect(baseSnapshot.name).toBe('SEELUFT')
+    expect(baseSnapshot.category).toBe('pleasure')
+
+    // Live PositionReport WS event: has type="event" and nested message.*
+    const posEvent = {
+      type: 'event',
+      time: '2026-12-21T07:06:00Z',
+      mmsi: 211197960,
+      msg_type: 'PositionReport',
+      lat: 54.371,
+      lon: 10.142,
+      message: {
+        MessageID: 1,
+        UserID: 211197960,
+        NavigationalStatus: 0,
+        Sog: 9.2,
+        Cog: 105,
+        TrueHeading: 511, // sentinel -> unavailable
+      },
+    }
+    const parsedPos = parseAisRecord(posEvent, now)!
+    expect(parsedPos.shipType).not.toBe('event')
+    expect(parsedPos.sog).toBe(9.2)
+    expect(parsedPos.cog).toBe(105)
+    expect(parsedPos.heading).toBeNull()
+    expect(parsedPos.status).toBe('In Fahrt (Motor)')
+
+    const mergedAfterPos = mergeAisVessel(baseSnapshot, parsedPos, { isStaticReport: isStaticAisEvent(posEvent) })
+    expect(mergedAfterPos.name).toBe('SEELUFT')
+    expect(mergedAfterPos.dest).toBe('KIEL')
+    expect(mergedAfterPos.category).toBe('pleasure')
+    expect(mergedAfterPos.shipTypeCode).toBe(37)
+    expect(mergedAfterPos.lat).toBe(54.371)
+    expect(mergedAfterPos.lon).toBe(10.142)
+    expect(mergedAfterPos.sog).toBe(9.2)
+    expect(mergedAfterPos.cog).toBe(105)
+    expect(mergedAfterPos.heading).toBe(98)
+
+    // Synthesized ShipStaticData WS event: updates static fields, must NOT roll back fresher position
+    const staticEvent = {
+      type: 'event',
+      time: '2026-12-21T07:06:30Z',
+      mmsi: 211197960,
+      msg_type: 'ShipStaticData',
+      lat: 54.35, // older synthesized position
+      lon: 10.11,
+      synthesized: true,
+      message: {
+        MessageID: 5,
+        Name: 'PILOT LABOE@@@',
+        CallSign: 'DBLG@@',
+        Type: 51,
+        Destination: 'LABOE',
+        MaximumStaticDraught: 1.4,
+        Dimension: { A: 13, B: 4, C: 3, D: 3 },
+      },
+    }
+    const parsedStatic = parseAisRecord(staticEvent, now)!
+    expect(parsedStatic.name).toBe('PILOT LABOE')
+    expect(parsedStatic.callsign).toBe('DBLG')
+    expect(parsedStatic.length).toBe(17)
+    expect(parsedStatic.draught).toBe(1.4)
+    expect(parsedStatic.category).toBe('sar')
+
+    const mergedAfterStatic = mergeAisVessel(mergedAfterPos, parsedStatic, {
+      isStaticReport: isStaticAisEvent(staticEvent),
+    })
+    expect(mergedAfterStatic.lat).toBe(54.371) // kept fresher position!
+    expect(mergedAfterStatic.lon).toBe(10.142)
+    expect(mergedAfterStatic.name).toBe('PILOT LABOE')
+    expect(mergedAfterStatic.dest).toBe('LABOE')
+    expect(mergedAfterStatic.category).toBe('sar')
+
+    // Ignores welcome control frame
+    expect(parseAisRecord({ type: 'welcome', sub: 'anon' }, now)).toBeNull()
+  })
+
+  it('prunes vessels outside viewport bounds with padding', () => {
+    const now = Date.now()
+    const inView = parseAisRecord({ mmsi: '1', lat: 54.35, lon: 10.15, seen: now }, now)!
+    const farAway = parseAisRecord({ mmsi: '2', lat: 46.0, lon: 8.7, seen: now }, now)!
+    const map = new Map([
+      ['1', inView],
+      ['2', farAway],
+    ])
+    const kept = pruneVessels(map, now, { south: 54.2, west: 10.0, north: 54.5, east: 10.3 })
+    expect(kept.map((v) => v.mmsi)).toEqual(['1'])
   })
 })

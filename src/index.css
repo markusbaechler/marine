@@ -1,20 +1,35 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
+@theme inline {
+  --color-app: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-teal: var(--teal);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+}
+
 :root,
 [data-mode="day"] {
   --bg: #e7eef4;
   --surface: #ffffff;
-  --surface-2: #f1f6fa;
-  --ink: #0a2033;
-  --muted: #4b6780;
-  --line: #cddae5;
+  --surface-2: #edf3f8;
+  --ink: #0f172a;
+  --muted: #334e68;
+  --line: #cbd5e1;
   --accent: #145b8f;
   --accent-fg: #ffffff;
   --teal: #0b7b82;
-  --good: #1f8a4c;
-  --warn: #c77b06;
-  --bad: #c92a2a;
+  --good: #15803d;
+  --warn: #b45309;
+  --bad: #b91c1c;
   --map-filter: none;
 }
 
@@ -23,8 +38,8 @@
   --surface: #0f2233;
   --surface-2: #152e44;
   --ink: #e4eef5;
-  --muted: #8aa5ba;
-  --line: #213e56;
+  --muted: #9ab3c7;
+  --line: #254661;
   --accent: #f2b705;
   --accent-fg: #1a1400;
   --teal: #2bc4c4;
@@ -39,15 +54,15 @@
   --bg: #000000;
   --surface: #0c0000;
   --surface-2: #180000;
-  --ink: #d92626;
-  --muted: #8c1919;
-  --line: #3d0808;
-  --accent: #b81414;
+  --ink: #e53935;
+  --muted: #a62828;
+  --line: #4a0a0a;
+  --accent: #c62828;
   --accent-fg: #000000;
-  --teal: #a81818;
-  --good: #9c1a1a;
-  --warn: #cc2222;
-  --bad: #ff2b2b;
+  --teal: #b71c1c;
+  --good: #a82424;
+  --warn: #d32f2f;
+  --bad: #ff3b30;
   --map-filter: grayscale(1) brightness(0.45) sepia(1) hue-rotate(-52deg) saturate(5) contrast(1.15);
 }
 
@@ -79,18 +94,10 @@ body,
   filter: var(--map-filter);
 }
 
-.bg-app { background: var(--bg); }
-.bg-surface { background: var(--surface); }
-.bg-surface-2 { background: var(--surface-2); }
-.text-ink { color: var(--ink); }
-.text-muted { color: var(--muted); }
-.border-line { border-color: var(--line); }
-.bg-accent { background: var(--accent); color: var(--accent-fg); }
-.text-accent { color: var(--accent); }
-.text-teal { color: var(--teal); }
-.text-good { color: var(--good); }
-.text-warn { color: var(--warn); }
-.text-bad { color: var(--bad); }
+/* Ensure accent buttons automatically carry readable foreground text */
+.bg-accent {
+  color: var(--accent-fg);
+}
 
 @keyframes anchorPulse {
   0%, 100% { background: rgba(201, 42, 42, 0.92); }

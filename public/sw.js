@@ -1,5 +1,5 @@
-// Service Worker für marine.mb73.ch (Offline App-Shell + Seekarten-Kachel-Cache bis 4000 Kacheln)
-const SHELL = 'marine-shell-v1';
+// Service Worker für marine.mb73.ch (Offline App-Shell v2 + Seekarten-Kachel-Cache bis 4000 Kacheln)
+const SHELL = 'marine-shell-v2';
 const TILES = 'marine-tiles-v1';
 const MAX_TILES = 4000;
 const CACHEABLE_HOSTS = [
@@ -52,6 +52,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   // App-Shell: Network-first, offline Fallback aus Cache
+  // WICHTIG: Niemals index.html als Ersatz für .js/.css/.png/.svg/.json liefern (nur für Navigationen)!
   if (url.origin === self.location.origin) {
     e.respondWith(
       fetch(req)
@@ -62,7 +63,15 @@ self.addEventListener('fetch', (e) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match('/index.html')))
+        .catch(async () => {
+          const cached = await caches.match(req);
+          if (cached) return cached;
+          if (req.mode === 'navigate') {
+            const fallback = await caches.match('/index.html');
+            if (fallback) return fallback;
+          }
+          return Response.error();
+        })
     );
     return;
   }
