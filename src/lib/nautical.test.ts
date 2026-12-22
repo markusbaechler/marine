@@ -182,7 +182,7 @@ describe('Open Waters AIS WebSocket event parsing & merging', () => {
         mmsi: 211197960,
         lat: 54.368,
         lon: 10.136,
-        name: 'SEELUFT',
+        name: 'REGAL 2750',
         type: 37,
         destination: 'KIEL',
         flag: 'DE',
@@ -194,7 +194,7 @@ describe('Open Waters AIS WebSocket event parsing & merging', () => {
       },
       now
     )!
-    expect(baseSnapshot.name).toBe('SEELUFT')
+    expect(baseSnapshot.name).toBe('REGAL 2750')
     expect(baseSnapshot.category).toBe('pleasure')
 
     // Live PositionReport WS event: has type="event" and nested message.*
@@ -222,7 +222,7 @@ describe('Open Waters AIS WebSocket event parsing & merging', () => {
     expect(parsedPos.status).toBe('In Fahrt (Motor)')
 
     const mergedAfterPos = mergeAisVessel(baseSnapshot, parsedPos, { isStaticReport: isStaticAisEvent(posEvent) })
-    expect(mergedAfterPos.name).toBe('SEELUFT')
+    expect(mergedAfterPos.name).toBe('REGAL 2750')
     expect(mergedAfterPos.dest).toBe('KIEL')
     expect(mergedAfterPos.category).toBe('pleasure')
     expect(mergedAfterPos.shipTypeCode).toBe(37)

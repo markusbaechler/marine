@@ -200,7 +200,7 @@ export function WeatherScreen({
               </button>
             )}
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-accent">MY «Seeluft» · Ascona</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Regal 2750 · Ascona</p>
               <h1 className="truncate font-display text-2xl font-bold leading-tight">
                 {lang === 'de' ? 'Abfahrt' : 'Departure'}
               </h1>

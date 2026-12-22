@@ -218,7 +218,7 @@ export function HomeLauncher({
           </div>
         </button>
 
-        {/* Card 2: Lago Maggiore · MY «Seeluft» */}
+        {/* Card 2: Lago Maggiore · Regal 2750 */}
         <button
           type="button"
           onClick={onEnterLago}
@@ -231,7 +231,7 @@ export function HomeLauncher({
               </div>
               <div>
                 <h2 className="font-display text-2xl font-bold leading-tight text-ink">
-                  Lago Maggiore · MY «Seeluft»
+                  Lago Maggiore · Regal 2750
                 </h2>
                 <p className="mt-0.5 text-xs font-medium text-muted">
                   {lang === 'de'

@@ -388,7 +388,7 @@ export function LogbuchScreen({
             </button>
           )}
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent">MY «Seeluft» · Google Sheet</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Regal 2750 · Google Sheet</p>
             <h1 className="truncate font-display text-2xl font-bold leading-tight">
               {t.navLogbuch} ({filtered.length})
             </h1>

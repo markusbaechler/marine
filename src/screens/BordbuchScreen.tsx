@@ -100,7 +100,7 @@ export function BordbuchScreen({
         )}
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
-            MY «Seeluft» · {BOAT_PROFILE.name}
+            {BOAT_PROFILE.name}
           </p>
           <h1 className="truncate font-display text-2xl font-bold leading-tight">
             Boot · {BOAT_PROFILE.engine}
@@ -425,7 +425,7 @@ export function BordbuchScreen({
               <button
                 type="button"
                 disabled={!entries.length}
-                onClick={() => triggerDownload('seeluft-logbuch.csv', exportEntriesCsv(entries), 'text/csv;charset=utf-8')}
+                onClick={() => triggerDownload('regal-2750-logbuch.csv', exportEntriesCsv(entries), 'text/csv;charset=utf-8')}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-line bg-surface-2 px-4 text-xs font-semibold disabled:opacity-40"
               >
                 <Download className="size-4" /> CSV Export
@@ -433,7 +433,7 @@ export function BordbuchScreen({
               <button
                 type="button"
                 disabled={!entries.length}
-                onClick={() => triggerDownload('seeluft-logbuch.json', exportEntriesJson(entries), 'application/json')}
+                onClick={() => triggerDownload('regal-2750-logbuch.json', exportEntriesJson(entries), 'application/json')}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-line bg-surface-2 px-4 text-xs font-semibold disabled:opacity-40"
               >
                 <Download className="size-4" /> JSON Export

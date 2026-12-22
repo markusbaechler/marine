@@ -324,7 +324,7 @@ export default function App() {
           />
         )}
 
-        {/* WELT «LAGO MAGGIORE · MY SEELUFT» SCREENS */}
+        {/* WELT «LAGO MAGGIORE · REGAL 2750» SCREENS */}
         {world === 'lago' && lagoTab === 'abfahrt' && (
           <WeatherScreen
             revier="lago"
