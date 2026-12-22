@@ -41,3 +41,12 @@ export function cogVectorLengthNm(speedKn: number | null | undefined): number {
   const s = speedKn != null && Number.isFinite(speedKn) ? speedKn : 0
   return Math.max(0.3, Math.min(1.5, s * 0.1 || 0.5))
 }
+
+/** Laenge des COG-Vorausvektors in nm so skaliert, dass er auf jeder Zoomstufe klar sichtbar (~85 px) ist */
+export function cogVectorLengthForZoomNm(zoom: number, lat: number, speedKn?: number | null): number {
+  const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180))
+  const mPerPx = (156543.03392 * cosLat) / Math.pow(2, Math.max(2, Math.min(20, zoom)))
+  const targetPx = speedKn != null && Number.isFinite(speedKn) && speedKn > 10 ? 105 : 88
+  const nm = (targetPx * mPerPx) / 1852
+  return Math.max(0.12, Math.min(35, nm))
+}

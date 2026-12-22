@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -33,12 +34,15 @@ import {
 } from '../lib/gpx'
 import { I18N, type Lang } from '../lib/i18n'
 import {
-  fetchRouteWeather,
   geocodeSearch,
   type GeocodeResult,
-  type RouteWindPoint,
   type SeaWeatherModel,
 } from '../lib/liveData'
+import {
+  fetchPassageWeather,
+  type PassageWeatherPoint,
+  type PassageWeatherSummary,
+} from '../lib/routeWeather'
 
 interface RouteScreenProps {
   lang: Lang
@@ -74,9 +78,16 @@ export function RouteScreen({
   const [results, setResults] = useState<GeocodeResult[]>([])
   const [searching, setSearching] = useState(false)
   const [searchErr, setSearchErr] = useState<string | null>(null)
-  const [departTime, setDepartTime] = useState(() => new Date().toISOString().slice(0, 16))
-  const [routeWind, setRouteWind] = useState<RouteWindPoint[]>([])
+  const toLocalInput = (ms: number) => {
+    const d = new Date(ms)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+  const [departTime, setDepartTime] = useState(() => toLocalInput(Date.now()))
+  const [passagePoints, setPassagePoints] = useState<PassageWeatherPoint[]>([])
+  const [passageSummary, setPassageSummary] = useState<PassageWeatherSummary | null>(null)
   const [windLoading, setWindLoading] = useState(false)
+  const [windErr, setWindErr] = useState<string | null>(null)
   const [importErr, setImportErr] = useState<string | null>(null)
   const [gpxOpen, setGpxOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -94,9 +105,9 @@ export function RouteScreen({
     const hours = plannedKn > 0 ? totalNm / plannedKn : 0
     const startMs = Date.parse(departTime) || Date.now()
     const eta = new Date(startMs + hours * 3600 * 1000)
-    const maxWindKn = routeWind.length ? Math.max(...routeWind.map((w) => w.windKn)) : null
+    const maxWindKn = passageSummary?.maxWindKn ?? null
     return { totalNm, hours, eta, legs, startMs, maxWindKn }
-  }, [waypoints, plannedKn, departTime, routeWind])
+  }, [waypoints, plannedKn, departTime, passageSummary])
 
   const addWp = (name: string, lat: number, lon: number) => {
     onChangeWaypoints([
@@ -144,31 +155,39 @@ export function RouteScreen({
     }
   }
 
-  const handleLoadRouteWind = async () => {
-    if (waypoints.length < 2) return
+  const handleLoadRouteWind = useCallback(async () => {
+    if (waypoints.length < 2) {
+      setPassagePoints([])
+      setPassageSummary(null)
+      return
+    }
     setWindLoading(true)
+    setWindErr(null)
     try {
-      let cumNm = 0
-      const pts = waypoints.map((w, i) => {
-        if (i > 0) cumNm += distNm(waypoints[i - 1], w)
-        const courseDeg =
-          i > 0
-            ? bearingDeg(waypoints[i - 1].lat, waypoints[i - 1].lon, w.lat, w.lon)
-            : bearingDeg(w.lat, w.lon, waypoints[1].lat, waypoints[1].lon)
-        return {
-          name: w.name,
-          lat: w.lat,
-          lon: w.lon,
-          courseDeg,
-          eta: new Date(stats.startMs + (cumNm / Math.max(1, plannedKn)) * 3600 * 1000),
-        }
-      })
-      const wx = await fetchRouteWeather(pts, seaModel)
-      setRouteWind(wx)
+      const startMs = Date.parse(departTime) || Date.now()
+      const res = await fetchPassageWeather(waypoints, startMs, plannedKn, seaModel)
+      setPassagePoints(res.points)
+      setPassageSummary(res.summary)
+    } catch {
+      setWindErr(lang === 'de' ? 'Routenwetter konnte nicht geladen werden.' : 'Route weather could not be loaded.')
     } finally {
       setWindLoading(false)
     }
-  }
+  }, [waypoints, departTime, plannedKn, seaModel, lang])
+
+  // Routenwetter automatisch laden/aktualisieren sobald >= 2 Wegpunkte vorhanden
+  const wpSig = waypoints.map((w) => `${w.lat.toFixed(3)},${w.lon.toFixed(3)}`).join('|')
+  useEffect(() => {
+    if (waypoints.length < 2) {
+      setPassagePoints([])
+      setPassageSummary(null)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      handleLoadRouteWind()
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [wpSig, departTime, plannedKn, seaModel, waypoints.length, handleLoadRouteWind])
 
   const handleImport = async (file: File | undefined) => {
     if (!file) return
@@ -462,50 +481,213 @@ export function RouteScreen({
         )}
       </div>
 
-      {/* Wind entlang der Route */}
-      <div className="space-y-3 rounded-3xl border border-line bg-surface p-4 shadow-xs">
+      {/* Wetter entlang der Route (Abfahrtszeit + Schnitt -> genaue ETA-Prognose) */}
+      <div className="space-y-3 rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="route-weather-card">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{lang === 'de' ? 'Wind entlang der Route' : 'Wind along route'}</h2>
-            <p className="text-xs text-muted">Modell {seaModel.toUpperCase()} · relativ zum Kurs</p>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
+              {lang === 'de' ? 'Wetter entlang der Route' : 'Weather along route'}
+            </h2>
+            <p className="text-[11px] text-muted">
+              {lang === 'de' ? 'Zeitgenaue ETA-Prognose · Modell ' : 'Time-accurate ETA forecast · Model '}
+              {seaModel.toUpperCase()}
+            </p>
           </div>
           <button
             type="button"
             disabled={waypoints.length < 2 || windLoading}
             onClick={handleLoadRouteWind}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-xs font-bold disabled:opacity-40"
+            data-testid="route-weather-reload"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-bold disabled:opacity-40"
           >
-            <Wind className="size-4" />
-            {windLoading ? t.loading : 'Wind laden'}
+            <Wind className="size-3.5" />
+            {windLoading ? t.loading : lang === 'de' ? 'Aktualisieren' : 'Refresh'}
           </button>
         </div>
 
-        {routeWind.length > 0 && (
-          <div className="space-y-2">
-            {routeWind.map((rw) => {
-              const rel = relativeWind(rw.windDir, rw.courseDeg)
+        {/* Abfahrtszeit Quick-Chips + Schnitt Quick-Chips */}
+        <div className="space-y-2 rounded-2xl bg-surface-2 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
+              {lang === 'de' ? 'Abfahrt' : 'Departure'}
+            </span>
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => setDepartTime(toLocalInput(Date.now()))}
+                className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink"
+              >
+                {lang === 'de' ? 'Jetzt' : 'Now'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDepartTime(toLocalInput(Date.now() + 3 * 3600 * 1000))}
+                className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink"
+              >
+                +3 h
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const tom = new Date()
+                  tom.setDate(tom.getDate() + 1)
+                  tom.setHours(8, 0, 0, 0)
+                  setDepartTime(toLocalInput(tom.getTime()))
+                }}
+                className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink"
+              >
+                {lang === 'de' ? 'Morgen 08:00' : 'Tomorrow 08:00'}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
+              {lang === 'de' ? 'Schnitt (kn)' : 'Avg speed (kn)'}
+            </span>
+            <div className="flex flex-wrap gap-1">
+              {[4, 5, 6, 7, 8].map((kn) => (
+                <button
+                  key={kn}
+                  type="button"
+                  onClick={() => onChangePlannedKn(kn)}
+                  className={
+                    'min-w-8 rounded-full border px-2 py-1 font-mono-num text-[11px] font-bold ' +
+                    (plannedKn === kn
+                      ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]'
+                      : 'border-line bg-surface text-ink')
+                  }
+                >
+                  {kn}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {windErr && <p className="text-xs text-bad">{windErr}</p>}
+
+        {/* Zusammenfassungs-Pill + Gesamturteil */}
+        {passageSummary && passagePoints.length > 0 && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2 px-3 py-2.5 text-xs"
+            data-testid="route-weather-summary"
+          >
+            <div className="font-mono-num text-[11px] leading-snug text-ink">
+              <span className="font-bold">
+                {passageSummary.totalNm.toFixed(1)} nm · {Math.floor(passageSummary.durationHours)}h{' '}
+                {Math.round((passageSummary.durationHours % 1) * 60)}m
+              </span>
+              {passageSummary.maxWindKn != null && (
+                <>
+                  {' · '}Max Wind {passageSummary.maxWindKn} kn
+                </>
+              )}
+              {passageSummary.maxGustKn != null && (
+                <>
+                  {' · '}Böen {passageSummary.maxGustKn} kn
+                </>
+              )}
+              {passageSummary.maxWaveM != null && (
+                <>
+                  {' · '}Welle {passageSummary.maxWaveM.toFixed(1)} m
+                </>
+              )}
+            </div>
+            <span
+              className={
+                'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ' +
+                (passageSummary.verdict === 'good'
+                  ? 'bg-emerald-600 text-white'
+                  : passageSummary.verdict === 'moderate'
+                    ? 'bg-amber-500 text-black'
+                    : 'bg-red-600 text-white')
+              }
+            >
+              {passageSummary.verdict === 'good'
+                ? lang === 'de'
+                  ? 'Gut'
+                  : 'Good'
+                : passageSummary.verdict === 'moderate'
+                  ? lang === 'de'
+                    ? 'Mässig'
+                    : 'Moderate'
+                  : lang === 'de'
+                    ? 'Vorsicht'
+                    : 'Caution'}
+            </span>
+          </div>
+        )}
+
+        {/* Wegpunkt-Wetter-Timeline */}
+        {passagePoints.length > 0 ? (
+          <div className="space-y-2" data-testid="route-weather-timeline">
+            {passagePoints.map((rw) => {
+              const rel = rw.windDir != null ? relativeWind(rw.windDir, rw.courseDeg) : null
+              const etaTime = rw.eta.toLocaleTimeString(lang === 'de' ? 'de-CH' : 'en-GB', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+              const etaDay = rw.eta.toLocaleDateString(lang === 'de' ? 'de-CH' : 'en-GB', {
+                weekday: 'short',
+              })
               return (
                 <div
-                  key={rw.name + rw.eta.getTime()}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5 text-xs"
+                  key={rw.id + rw.index}
+                  className={
+                    'flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-xs ' +
+                    (rw.flagged
+                      ? 'border-amber-500/60 bg-amber-500/10'
+                      : 'border-line bg-surface-2')
+                  }
                 >
-                  <div>
-                    <div className="font-semibold text-ink">{rw.name}</div>
-                    <div className="font-mono-num text-[11px] text-muted">
-                      ETA {rw.eta.toTimeString().slice(0, 5)} · Kurs {Math.round(rw.courseDeg)}°
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 font-semibold text-ink">
+                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-accent font-mono-num text-[10px] font-bold text-[var(--accent-fg)]">
+                        {rw.index + 1}
+                      </span>
+                      <span className="truncate">{rw.name}</span>
+                      {rw.flagged && <AlertTriangle className="size-3.5 shrink-0 text-amber-500" />}
+                    </div>
+                    <div className="mt-0.5 font-mono-num text-[11px] text-muted">
+                      ETA {etaDay} {etaTime} · {rw.cumNm.toFixed(1)} nm · {Math.round(rw.courseDeg)}°
                     </div>
                   </div>
-                  <div className="text-right font-mono-num">
-                    <div className="font-bold">
-                      {rw.windKn} kn (Böen {rw.gustKn}) · {cardinal16(rw.windDir)}
+                  {rw.beyond72h ? (
+                    <span className="rounded-full border border-line bg-surface px-2.5 py-1 font-mono-num text-[11px] font-semibold text-muted">
+                      &gt; 72 h
+                    </span>
+                  ) : (
+                    <div className="text-right font-mono-num">
+                      <div className="font-bold text-ink">
+                        {rw.windKn ?? '–'} kn{' '}
+                        {rw.windDir != null ? cardinal16(rw.windDir) : ''}{' '}
+                        <span className="font-normal text-muted">
+                          ({lang === 'de' ? 'Böen' : 'Gusts'} {rw.gustKn ?? '–'})
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-muted">
+                        {rw.waveHeightM != null && (
+                          <span className="text-teal font-semibold">
+                            {lang === 'de' ? 'Welle' : 'Wave'} {rw.waveHeightM.toFixed(1)} m ·{' '}
+                          </span>
+                        )}
+                        {rw.precipMm != null ? `${rw.precipMm.toFixed(1)} mm` : ''}
+                        {rel ? ` · ${t[rel.pointKey]}` : ''}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-teal">{t[rel.pointKey]} ({Math.round(rel.angleDeg)}°)</div>
-                  </div>
+                  )}
                 </div>
               )
             })}
           </div>
-        )}
+        ) : waypoints.length < 2 ? (
+          <p className="rounded-2xl bg-surface-2 p-3 text-center text-xs text-muted">
+            {lang === 'de'
+              ? 'Mindestens 2 Wegpunkte setzen für die zeitgenaue Routenprognose.'
+              : 'Add at least 2 waypoints for the time-accurate route forecast.'}
+          </p>
+        ) : null}
       </div>
 
       {/* Collapsible GPX / JSON Import & Export */}

@@ -22,6 +22,7 @@ import {
   Ruler,
   Search,
   Ship,
+  Sun,
   Waves,
   Wind,
   CloudRain,
@@ -97,7 +98,8 @@ import {
   reverseWaypoints,
   routeDistanceNm,
 } from '../lib/routeEdit'
-import { cogVectorLengthNm, courseDeviationDeg, destinationPoint, steeringSide } from '../lib/navCourse'
+import { cogVectorLengthForZoomNm, courseDeviationDeg, destinationPoint, steeringSide } from '../lib/navCourse'
+import { readKeepAwakePref, saveKeepAwakePref, shouldKeepScreenAwake } from '../lib/wakeLock'
 import {
   formatBearingLabel,
   formatLegLabel,
@@ -344,7 +346,7 @@ export function ChartScreen({
     const map = mapRef.current
     if (!map || !mapReady || !map.getLayer('route-leg-labels')) return
     try {
-      map.setLayoutProperty('route-leg-labels', 'text-offset', editRouteMode ? [0, -1.3] : [0, 1.1])
+      map.setLayoutProperty('route-leg-labels', 'visibility', editRouteMode ? 'none' : 'visible')
     } catch {}
   }, [mapReady, editRouteMode])
   const [wpNameDraft, setWpNameDraft] = useState('')
@@ -424,7 +426,20 @@ export function ChartScreen({
   // Anchor & Track
   const anchor = useAnchorWatch(fix)
   const trip = useTripRecorder(fix)
-  useWakeLock(anchor.watching || trip.recording)
+  const [keepAwake, setKeepAwake] = useState<boolean>(() => readKeepAwakePref())
+  const toggleKeepAwake = () => {
+    setKeepAwake((v) => {
+      const next = !v
+      saveKeepAwakePref(next)
+      return next
+    })
+  }
+  const wakeActive = shouldKeepScreenAwake({ userPref: keepAwake, anchorWatching: anchor.watching, tripRecording: trip.recording })
+  const wakeLocked = useWakeLock(wakeActive)
+
+  // «Kurs oben» (Course-Up) Kartenausrichtung
+  const [courseUp, setCourseUp] = useState(false)
+  const userInteractingRef = useRef(false)
 
   useEffect(() => {
     onKeepAliveChange(anchor.watching || trip.recording)
@@ -499,7 +514,18 @@ export function ChartScreen({
       map.addSource('bm-sat-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri' })
       map.addSource('bm-seamarks', { type: 'raster', tiles: ['https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: 'OpenSeaMap' })
       for (const id of RASTER_BASEMAP_LAYERS) {
-        map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 120, ...(id === 'bm-sat-ref' ? { 'raster-opacity': 0.85 } : {}),  } })
+        map.addLayer({
+          id,
+          type: 'raster',
+          source: id,
+          ...(id === 'bm-esri' ? { minzoom: 13 } : {}),
+          layout: { visibility: 'none' },
+          paint: {
+            'raster-fade-duration': 180,
+            ...(id === 'bm-sat-ref' ? { 'raster-opacity': 0.85 } : {}),
+            ...(id === 'bm-esri' ? { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, 1] } : {}),
+          },
+        })
       }
 
       // Open Waters Seascape (Standard-Seekarte im Meer): OSM + Tiefenschattierung, Tiefenlinien, Lotungen; Sicherheitstiefe spaeter per Paint
@@ -772,12 +798,20 @@ export function ChartScreen({
         },
         paint: { 'text-color': '#7a2400', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
       })
-      // COG-Vorausvektor (gestrichelt, wohin das Boot gerade faehrt)
+      // COG-Vorausvektor (weisse Kontur + kraeftige rote gestrichelte Linie)
+      map.addLayer({
+        id: 'cog-vector-casing',
+        type: 'line',
+        source: 'cog-vector',
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.9 },
+      })
       map.addLayer({
         id: 'cog-vector-line',
         type: 'line',
         source: 'cog-vector',
-        paint: { 'line-color': '#e11d48', 'line-width': 2.5, 'line-dasharray': [1.5, 1.8], 'line-opacity': 0.9 },
+        layout: { 'line-cap': 'butt' },
+        paint: { 'line-color': '#e11d48', 'line-width': 3.2, 'line-dasharray': [2.2, 1.5], 'line-opacity': 0.98 },
       })
       map.addLayer({
         id: 'own-boat',
@@ -1124,12 +1158,18 @@ export function ChartScreen({
     mapRef.current.flyTo({ center: [fix.lon, fix.lat], zoom: Math.max(mapRef.current.getZoom(), 12.5), duration: 900 })
   }, [fix, mapReady, manualFix])
 
-  // Follow GPS
+  // Follow GPS & Kurs oben (Course-Up)
   useEffect(() => {
-    if (follow && fix && mapRef.current) {
-      mapRef.current.easeTo({ center: [fix.lon, fix.lat], duration: 400 })
+    const map = mapRef.current
+    if (!map || !mapReady || userInteractingRef.current) return
+    const hdg = fix?.heading
+    const validCog = hdg != null && Number.isFinite(hdg) && (fix?.speedKn == null || fix.speedKn >= 0.4)
+    if (follow && fix) {
+      map.easeTo({ center: [fix.lon, fix.lat], ...(courseUp && validCog ? { bearing: hdg } : {}), duration: 400 })
+    } else if (courseUp && validCog) {
+      map.easeTo({ bearing: hdg, duration: 400 })
     }
-  }, [follow, fix])
+  }, [follow, fix, courseUp, mapReady])
 
   // Sync Own Position
   useEffect(() => {
@@ -1146,13 +1186,15 @@ export function ChartScreen({
     const moving = fix?.speedKn == null || fix.speedKn >= 0.4
     if (cogSrc) {
       if (ownPos && hdg != null && Number.isFinite(hdg) && moving) {
-        const end = destinationPoint(ownPos.lat, ownPos.lon, hdg, cogVectorLengthNm(fix?.speedKn))
+        const z = mapRef.current?.getZoom() ?? 12
+        const lenNm = cogVectorLengthForZoomNm(z, ownPos.lat, fix?.speedKn)
+        const end = destinationPoint(ownPos.lat, ownPos.lon, hdg, lenNm)
         cogSrc.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: [[ownPos.lon, ownPos.lat], [end.lon, end.lat]] }, properties: {} }] })
       } else {
         cogSrc.setData({ type: 'FeatureCollection', features: [] })
       }
     }
-  }, [mapReady, ownPos, fix?.heading, fix?.speedKn])
+  }, [mapReady, ownPos, fix?.heading, fix?.speedKn, viewportTick])
 
   // Sync Track
   useEffect(() => {
@@ -2829,6 +2871,59 @@ export function ChartScreen({
         </div>
       )}
 
+      {/* Kurs oben / Nord oben Kompass-Knopf + Wake-Lock Status (kompakt links unter Massstab) */}
+      {!panel && !measureMode && !editRouteMode && (
+        <div className="pointer-events-none absolute left-3 top-[max(6.4rem,calc(env(safe-area-inset-top,0px)+5.65rem))] z-10 flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="course-up-toggle"
+            aria-pressed={courseUp}
+            onClick={() => {
+              setCourseUp((cur) => {
+                const next = !cur
+                const map = mapRef.current
+                if (map) {
+                  if (!next) {
+                    map.easeTo({ bearing: 0, duration: 350 })
+                  } else if (fix?.heading != null && Number.isFinite(fix.heading)) {
+                    map.easeTo({ bearing: fix.heading, duration: 350 })
+                  }
+                }
+                return next
+              })
+            }}
+            aria-label={courseUp ? (lang === 'de' ? 'Nord oben aktivieren' : 'Switch to North-Up') : (lang === 'de' ? 'Kurs oben aktivieren' : 'Switch to Course-Up')}
+            className={
+              'pointer-events-auto inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold shadow-md backdrop-blur-xl transition-colors ' +
+              (courseUp
+                ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]'
+                : 'border-line bg-surface/94 text-ink')
+            }
+          >
+            <Compass className="size-3.5 shrink-0" />
+            <span className="font-mono-num">
+              {courseUp
+                ? fix?.heading != null && Number.isFinite(fix.heading)
+                  ? `${lang === 'de' ? 'Kurs' : 'COG'} · ${String(Math.round(fix.heading) % 360).padStart(3, '0')}°`
+                  : lang === 'de'
+                    ? 'Kurs oben'
+                    : 'Course-Up'
+                : 'N'}
+            </span>
+          </button>
+          {wakeActive && (
+            <span
+              data-testid="wake-lock-badge"
+              title={lang === 'de' ? 'Display bleibt aktiv' : 'Screen stays awake'}
+              className="pointer-events-auto inline-flex min-h-8 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/94 px-2 text-[10px] font-bold text-emerald-700 shadow-md backdrop-blur-xl dark:text-emerald-400"
+            >
+              <Sun className="size-3" />
+              {lang === 'de' ? 'Wach' : 'Awake'}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Hinweis im Mess-Modus */}
       {measureMode && !panel && (
         <div
@@ -3185,6 +3280,18 @@ export function ChartScreen({
                 </button>
                 <button
                   type="button"
+                  onClick={toggleKeepAwake}
+                  aria-pressed={keepAwake}
+                  data-testid="wake-lock-toggle"
+                  className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3.5 text-xs font-semibold ${
+                    keepAwake ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'
+                  }`}
+                >
+                  <Sun className={`size-4 ${keepAwake ? '' : 'text-accent'}`} />
+                  {lang === 'de' ? 'Display aktiv' : 'Keep awake'}
+                </button>
+                <button
+                  type="button"
                   onClick={startMeasure}
                   data-testid="measure-start"
                   className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
@@ -3409,6 +3516,11 @@ export function ChartScreen({
               <div>
                 <div className="text-muted">Status</div>
                 <div className="text-sm font-bold uppercase">{anchor.status}</div>
+                {anchor.watching && (
+                  <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400" data-testid="anchor-wake-badge">
+                    <Sun className="size-3" /> {wakeLocked ? (lang === 'de' ? 'Display aktiv' : 'Screen awake') : (lang === 'de' ? 'Wachhalter an' : 'Wake lock on')}
+                  </div>
+                )}
               </div>
               <div>
                 <div className="text-muted">Abstand / Max</div>
