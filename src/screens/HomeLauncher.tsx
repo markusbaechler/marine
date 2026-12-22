@@ -3,6 +3,7 @@ import {
   Anchor,
   ChevronRight,
   Compass,
+  Download,
   Droplets,
   Fuel,
   Moon,
@@ -11,6 +12,7 @@ import {
   Sunrise,
   Thermometer,
   Waves,
+  X,
   Wind,
 } from 'lucide-react'
 import type { DisplayMode } from '../hooks/useThemeMode'
@@ -42,6 +44,12 @@ interface HomeLauncherProps {
   onEnterLago: () => void
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+const PWA_DISMISS_KEY = 'marine:pwa-dismissed-v1'
+
 export function HomeLauncher({
   lang,
   onLangChange,
@@ -59,6 +67,34 @@ export function HomeLauncher({
   const [waterTemp, setWaterTemp] = useState<number | null>(null)
   const [waterSrc, setWaterSrc] = useState<'alplakes' | 'estimate' | null>(null)
   const [lakeErr, setLakeErr] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [pwaDismissed, setPwaDismissed] = useState<boolean>(() => {
+    try {
+      const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true
+      return standalone || localStorage.getItem(PWA_DISMISS_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault()
+      setInstallPrompt(e as BeforeInstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt)
+  }, [])
+  const dismissPwa = () => {
+    setPwaDismissed(true)
+    try { localStorage.setItem(PWA_DISMISS_KEY, '1') } catch {}
+  }
+  const triggerInstall = async () => {
+    if (!installPrompt) return
+    await installPrompt.prompt()
+    const choice = await installPrompt.userChoice
+    if (choice.outcome === 'accepted') dismissPwa()
+    setInstallPrompt(null)
+  }
 
   const totals = useMemo(() => totalStats(entries), [entries])
   const tank = useMemo(() => tankRange(entries, totals.avgConsumptionLh), [entries, totals.avgConsumptionLh])
@@ -283,6 +319,48 @@ export function HomeLauncher({
             </div>
           </div>
         </button>
+
+        {!pwaDismissed && (
+          <div
+            data-testid="pwa-install-banner"
+            className="flex items-center justify-between gap-2.5 rounded-2xl border border-line bg-surface px-3.5 py-2.5 shadow-xs"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                <Download className="size-3.5 shrink-0 text-accent" />
+                {lang === 'de' ? 'Als App installieren' : 'Install as App'}
+              </div>
+              <p className="mt-0.5 text-[11px] leading-snug text-muted">
+                {installPrompt
+                  ? lang === 'de'
+                    ? 'Vollbild ohne Adressleiste & Offline-Karten.'
+                    : 'Full-screen without address bar & offline charts.'
+                  : lang === 'de'
+                    ? 'Im Browser teilen → «Zum Home-Bildschirm» für Vollbild ohne Adressleiste.'
+                    : 'Tap Share → "Add to Home Screen" for full-screen mode.'}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {installPrompt && (
+                <button
+                  type="button"
+                  onClick={triggerInstall}
+                  className="min-h-8 rounded-xl bg-accent px-3 text-xs font-bold text-[var(--accent-fg)]"
+                >
+                  {lang === 'de' ? 'Installieren' : 'Install'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={dismissPwa}
+                aria-label={lang === 'de' ? 'Schliessen' : 'Dismiss'}
+                className="grid size-8 place-items-center rounded-xl text-muted hover:text-ink"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         <p className="pt-1 text-center text-xs font-medium text-muted">
           {lang === 'de'

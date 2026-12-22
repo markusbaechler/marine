@@ -1,11 +1,12 @@
 {
-  "name": "Marine · Seekarte & Bordbuch",
+  "name": "Marine · mb73.ch",
   "short_name": "Marine",
   "description": "Seekarte, Live-AIS, Wetter, Ankerwache und Motorboot-Bordbuch für Meer und Lago Maggiore.",
   "lang": "de-CH",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#0B1F30",
   "theme_color": "#0B1F30",
   "categories": [

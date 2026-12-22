@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
+  ExternalLink,
+  ShieldCheck,
   CheckCircle2,
   CloudRain,
   Fuel,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react'
 import { TideChart } from '../components/TideChart'
 import { LakeHistoryCard } from '../components/LakeHistoryCard'
+import { fetchLagoStormStatus, type LagoStormStatus } from '../lib/lagoWarning'
 import { SeaMeteogram } from '../components/SeaMeteogram'
 import { ModelCompareCard } from '../components/ModelCompareCard'
 import {
@@ -85,6 +88,7 @@ export function WeatherScreen({
   const [lakeConds, setLakeConds] = useState<LakeCondition[]>([])
   const [lakeForecast, setLakeForecast] = useState<LakeForecast | null>(null)
   const [lagoLoading, setLagoLoading] = useState(false)
+  const [stormStatus, setStormStatus] = useState<LagoStormStatus | null>(null)
   const [lagoError, setLagoError] = useState<string | null>(null)
 
   // Sea state
@@ -96,6 +100,15 @@ export function WeatherScreen({
   const [multiModel, setMultiModel] = useState<MultiModelData | null>(null)
   const [multiLoading, setMultiLoading] = useState(false)
   const [multiError, setMultiError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (revier !== 'lago') return
+    const ctrl = new AbortController()
+    fetchLagoStormStatus(lagoWind?.gustKn ?? null, ctrl.signal)
+      .then((s) => setStormStatus(s))
+      .catch(() => undefined)
+    return () => ctrl.abort()
+  }, [revier, lagoWind?.gustKn])
 
   const loadLago = useCallback(async () => {
     setLagoLoading(true)
@@ -246,6 +259,62 @@ export function WeatherScreen({
             MeteoSwiss ICON-CH2 · Schwellen Motorboot: Mittelwind 16/22 kn · Böen 22/32 kn
           </p>
         </div>
+
+        {/* Sturmwarnung Lago Maggiore (MeteoSwiss SMN OTL/MAG + ICON-CH2 + offizieller Link) */}
+        {stormStatus && (
+          <div
+            data-testid="lago-storm-banner"
+            className={
+              'flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs shadow-xs ' +
+              (stormStatus.level === 'storm'
+                ? 'border-red-500/50 bg-red-500/12 text-red-900 dark:text-red-200'
+                : stormStatus.level === 'strong_wind'
+                  ? 'border-amber-500/50 bg-amber-500/12 text-amber-950 dark:text-amber-200'
+                  : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200')
+            }
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                {stormStatus.level === 'none' ? (
+                  <ShieldCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <AlertTriangle className={`size-4 shrink-0 ${stormStatus.level === 'storm' ? 'text-red-600' : 'text-amber-600'}`} />
+                )}
+                <span>
+                  {stormStatus.level === 'storm'
+                    ? lang === 'de'
+                      ? 'Sturm-Indikator (90/min Schwelle)'
+                      : 'Storm indicator (90/min threshold)'
+                    : stormStatus.level === 'strong_wind'
+                      ? lang === 'de'
+                        ? 'Starkwind-Indikator (40/min Schwelle)'
+                        : 'Strong-wind indicator (40/min threshold)'
+                      : lang === 'de'
+                        ? 'Keine Starkwind-/Sturm-Anzeichen'
+                        : 'No strong-wind or storm signs'}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] opacity-80">
+                {stormStatus.peakGustKn != null && stormStatus.peakStation
+                  ? `${stormStatus.peakStation}: Böen ${stormStatus.peakGustKn} kn`
+                  : ''}
+                {stormStatus.peakGustKn != null && stormStatus.forecastGustKn != null ? ' · ' : ''}
+                {stormStatus.forecastGustKn != null ? `ICON-CH2: ${stormStatus.forecastGustKn} kn` : ''}
+                {' · '}
+                {stormStatus.sourceLabel}
+              </p>
+            </div>
+            <a
+              href={stormStatus.officialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-current/25 bg-surface/80 px-2.5 py-1.5 text-[11px] font-bold text-ink"
+            >
+              {lang === 'de' ? 'MeteoSwiss' : 'MeteoSwiss'}
+              <ExternalLink className="size-3" />
+            </a>
+          </div>
+        )}
 
         {/* 3 Key Departure KPIs: BAFU Pegel, Alplakes Wassertemp, Tank */}
         <div className="grid grid-cols-3 gap-2.5">

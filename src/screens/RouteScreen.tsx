@@ -6,6 +6,8 @@ import {
   ArrowUp,
   ChevronDown,
   Compass,
+  Bookmark,
+  Check,
   Download,
   MapPin,
   Pencil,
@@ -38,6 +40,15 @@ import {
   type GeocodeResult,
   type SeaWeatherModel,
 } from '../lib/liveData'
+import {
+  defaultRouteName,
+  deleteSavedRoute,
+  loadSavedRoutes,
+  routeTotalNm,
+  saveSavedRoutes,
+  upsertSavedRoute,
+  type SavedRoute,
+} from '../lib/savedRoutes'
 import {
   fetchPassageWeather,
   type PassageWeatherPoint,
@@ -90,6 +101,32 @@ export function RouteScreen({
   const [windErr, setWindErr] = useState<string | null>(null)
   const [importErr, setImportErr] = useState<string | null>(null)
   const [gpxOpen, setGpxOpen] = useState(false)
+  const [savedRoutes, setSavedRoutes] = useState<SavedRoute[]>(() => loadSavedRoutes())
+  const [activeSavedId, setActiveSavedId] = useState<string | null>(null)
+  const [routeNameInput, setRouteNameInput] = useState('')
+  const handleSaveRoute = () => {
+    if (!waypoints.length) return
+    const { routes, saved } = upsertSavedRoute(savedRoutes, {
+      id: activeSavedId,
+      name: routeNameInput || defaultRouteName(waypoints),
+      waypoints,
+    })
+    setSavedRoutes(routes)
+    saveSavedRoutes(routes)
+    setActiveSavedId(saved.id)
+    setRouteNameInput(saved.name)
+  }
+  const handleLoadSaved = (rt: SavedRoute) => {
+    onChangeWaypoints(rt.waypoints.map((w) => ({ ...w })))
+    setActiveSavedId(rt.id)
+    setRouteNameInput(rt.name)
+  }
+  const handleDeleteSaved = (id: string) => {
+    const next = deleteSavedRoute(savedRoutes, id)
+    setSavedRoutes(next)
+    saveSavedRoutes(next)
+    if (activeSavedId === id) setActiveSavedId(null)
+  }
   const fileRef = useRef<HTMLInputElement | null>(null)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -688,6 +725,95 @@ export function RouteScreen({
               : 'Add at least 2 waypoints for the time-accurate route forecast.'}
           </p>
         ) : null}
+      </div>
+
+      {/* Gespeicherte Törns (Routen-Bibliothek) */}
+      <div className="space-y-3 rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="saved-routes-card">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Bookmark className="size-4 text-accent" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
+              {lang === 'de' ? 'Gespeicherte Törns' : 'Saved routes'}
+            </h2>
+          </div>
+          <span className="font-mono-num text-[11px] font-semibold text-muted">{savedRoutes.length}</span>
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={routeNameInput}
+            onChange={(e) => setRouteNameInput(e.target.value)}
+            placeholder={
+              waypoints.length
+                ? defaultRouteName(waypoints)
+                : lang === 'de'
+                  ? 'Törn-Name…'
+                  : 'Route name…'
+            }
+            data-testid="saved-route-name"
+            className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-sm text-ink placeholder:text-muted"
+          />
+          <button
+            type="button"
+            disabled={waypoints.length === 0}
+            onClick={handleSaveRoute}
+            data-testid="saved-route-save"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-xs font-bold text-[var(--accent-fg)] disabled:opacity-40"
+          >
+            <Check className="size-3.5" />
+            {lang === 'de' ? 'Speichern' : 'Save'}
+          </button>
+        </div>
+
+        {savedRoutes.length > 0 ? (
+          <div className="space-y-1.5" data-testid="saved-routes-list">
+            {savedRoutes.map((rt) => {
+              const isActive = rt.id === activeSavedId
+              return (
+                <div
+                  key={rt.id}
+                  className={
+                    'flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 ' +
+                    (isActive ? 'border-[var(--accent)] bg-accent/10' : 'border-line bg-surface-2')
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleLoadSaved(rt)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink">
+                      <span className="truncate">{rt.name}</span>
+                      {isActive && (
+                        <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--accent-fg)]">
+                          {lang === 'de' ? 'Aktiv' : 'Active'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-mono-num text-[11px] text-muted">
+                      {rt.waypoints.length} WP · {routeTotalNm(rt.waypoints).toFixed(1)} nm
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSaved(rt.id)}
+                    aria-label={lang === 'de' ? 'Törn löschen' : 'Delete route'}
+                    className="grid size-8 shrink-0 place-items-center rounded-xl text-muted hover:text-bad"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="rounded-2xl bg-surface-2 p-2.5 text-center text-xs text-muted">
+            {lang === 'de'
+              ? 'Aktuelle Route benennen und für schnellen Wechsel speichern.'
+              : 'Name your current route and save it for 1-tap switching.'}
+          </p>
+        )}
       </div>
 
       {/* Collapsible GPX / JSON Import & Export */}

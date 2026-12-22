@@ -100,6 +100,7 @@ import {
 } from '../lib/routeEdit'
 import { cogVectorLengthForZoomNm, courseDeviationDeg, destinationPoint, steeringSide } from '../lib/navCourse'
 import { readKeepAwakePref, saveKeepAwakePref, shouldKeepScreenAwake } from '../lib/wakeLock'
+import { evaluateAutoAdvance, readAutoAdvancePref, saveAutoAdvancePref } from '../lib/autoAdvance'
 import {
   formatBearingLabel,
   formatLegLabel,
@@ -440,6 +441,49 @@ export function ChartScreen({
   // «Kurs oben» (Course-Up) Kartenausrichtung
   const [courseUp, setCourseUp] = useState(false)
   const userInteractingRef = useRef(false)
+
+  // Auto-Weiter zum naechsten Wegpunkt (100 m Ankunftsradius)
+  const [autoAdvance, setAutoAdvance] = useState<boolean>(() => readAutoAdvancePref())
+  const [autoToast, setAutoToast] = useState<string | null>(null)
+  const lastArrivedIdRef = useRef<string | null>(null)
+  const autoToastTimerRef = useRef<number | null>(null)
+  const toggleAutoAdvance = () => {
+    setAutoAdvance((v) => {
+      const next = !v
+      saveAutoAdvancePref(next)
+      return next
+    })
+  }
+  useEffect(() => {
+    lastArrivedIdRef.current = null
+  }, [waypoints])
+  useEffect(() => {
+    if (!fix || !waypoints.length || !autoAdvance) return
+    const decision = evaluateAutoAdvance({
+      pos: fix,
+      waypoints,
+      activeIndex: navIndex,
+      enabled: autoAdvance,
+      lastArrivedId: lastArrivedIdRef.current,
+    })
+    if (decision.action === 'none') return
+    lastArrivedIdRef.current = decision.reachedWp.id
+    let msg = ''
+    if (decision.action === 'advance') {
+      setNavIndex(decision.nextIndex)
+      const nextLabel = decision.nextWp.name || `WP ${decision.nextIndex + 1}`
+      msg = lang === 'de'
+        ? `Wegpunkt ${navIndex + 1} erreicht → Weiter zu ${nextLabel}`
+        : `Waypoint ${navIndex + 1} reached → Next: ${nextLabel}`
+    } else {
+      const finalLabel = decision.reachedWp.name || `WP ${navIndex + 1}`
+      msg = lang === 'de' ? `Ziel erreicht: ${finalLabel}` : `Destination reached: ${finalLabel}`
+    }
+    setAutoToast(msg)
+    try { navigator.vibrate?.([120, 60, 120]) } catch {}
+    if (autoToastTimerRef.current != null) window.clearTimeout(autoToastTimerRef.current)
+    autoToastTimerRef.current = window.setTimeout(() => setAutoToast(null), 4000)
+  }, [fix, waypoints, navIndex, autoAdvance, lang])
 
   useEffect(() => {
     onKeepAliveChange(anchor.watching || trip.recording)
@@ -2924,6 +2968,17 @@ export function ChartScreen({
         </div>
       )}
 
+      {/* Auto-Weiter Ankunfts-Toast (4 s, nicht blockierend) */}
+      {autoToast && (
+        <div
+          role="status"
+          data-testid="auto-advance-toast"
+          className="pointer-events-none absolute left-1/2 top-[max(4.4rem,calc(env(safe-area-inset-top,0px)+3.8rem))] z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-emerald-500/50 bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-lg"
+        >
+          {autoToast}
+        </div>
+      )}
+
       {/* Hinweis im Mess-Modus */}
       {measureMode && !panel && (
         <div
@@ -3289,6 +3344,18 @@ export function ChartScreen({
                 >
                   <Sun className={`size-4 ${keepAwake ? '' : 'text-accent'}`} />
                   {lang === 'de' ? 'Display aktiv' : 'Keep awake'}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleAutoAdvance}
+                  aria-pressed={autoAdvance}
+                  data-testid="auto-advance-toggle"
+                  className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3.5 text-xs font-semibold ${
+                    autoAdvance ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'
+                  }`}
+                >
+                  <Navigation className={`size-4 ${autoAdvance ? '' : 'text-accent'}`} />
+                  {lang === 'de' ? 'Auto-Weiter' : 'Auto-advance'}
                 </button>
                 <button
                   type="button"
