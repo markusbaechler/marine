@@ -3,13 +3,18 @@ import { Thermometer, Waves } from 'lucide-react'
 import type { Lang } from '../lib/i18n'
 import { HW_LEVEL_MASL } from '../lib/liveData'
 import {
+  buildPegelReferences,
   compareYoy,
   fetchLevelHistory,
+  loadPegelHistory,
   loadWaterTempHistory,
+  pegelYDomain,
+  previousYearDeltaCm,
   pickComparisonYears,
   seriesStats,
   splitGaps,
   toYoySeries,
+  type PegelHistoryFile,
   type PegelRange,
   type SeriesPoint,
   type WaterTempHistory,
@@ -63,6 +68,10 @@ function useWidth<T extends HTMLElement>() {
 
 // ---------------------------------------------------------------- Seepegel
 
+const COL_PREV = '#d97706'
+const COL_HMAX = '#e11d48'
+const COL_HMIN = '#0d9488'
+
 function PegelChart({ lang }: { lang: Lang }) {
   const de = lang === 'de'
   const [range, setRange] = useState<PegelRange>(30)
@@ -70,7 +79,19 @@ function PegelChart({ lang }: { lang: Lang }) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [hover, setHover] = useState<number | null>(null)
+  const [hist, setHist] = useState<PegelHistoryFile | null>(null)
+  const [show, setShow] = useState({ prev: true, max: true, min: true })
   const { ref, w } = useWidth<HTMLDivElement>()
+
+  useEffect(() => {
+    let alive = true
+    loadPegelHistory()
+      .then((d) => alive && setHist(d))
+      .catch(() => alive && setHist(null))
+    return () => {
+      alive = false
+    }
+  }, [])
 
   useEffect(() => {
     if (cache[range]) return
@@ -88,20 +109,22 @@ function PegelChart({ lang }: { lang: Lang }) {
 
   const pts = cache[range] ?? []
   const stats = seriesStats(pts)
+  const refs = useMemo(() => buildPegelReferences(pts, hist), [pts, hist])
+  const hasRefs = refs.length > 0
 
   const geom = useMemo(() => {
     if (pts.length < 2) return null
     const t0 = pts[0].t
     const t1 = pts[pts.length - 1].t
-    let vmin = Math.min(...pts.map((p) => p.v))
-    let vmax = Math.max(...pts.map((p) => p.v))
-    const pad = Math.max(0.05, (vmax - vmin) * 0.12)
-    vmin -= pad
-    vmax += pad
+    const { vmin, vmax } = pegelYDomain(
+      pts.map((p) => p.v),
+      refs,
+      show,
+    )
     const x = (t: number) => PAD.l + ((t - t0) / Math.max(1, t1 - t0)) * (w - PAD.l - PAD.r)
     const y = (v: number) => PAD.t + (1 - (v - vmin) / (vmax - vmin)) * (H - PAD.t - PAD.b)
     return { t0, t1, vmin, vmax, x, y }
-  }, [pts, w])
+  }, [pts, refs, show, w])
 
   const onPointer = (e: PointerEvent<SVGSVGElement>) => {
     if (!geom) return
@@ -124,12 +147,59 @@ function PegelChart({ lang }: { lang: Lang }) {
     new Date(t).toLocaleString(locale, {
       day: '2-digit',
       month: '2-digit',
-      year: range > 90 ? '2-digit' : undefined,
+      year: range > 90 || refs.length ? '2-digit' : undefined,
       ...(withTime && range <= 30 ? { hour: '2-digit', minute: '2-digit' } : {}),
       timeZone: 'Europe/Zurich',
     })
 
   const hp = hover != null ? pts[hover] : null
+  const hr = hover != null ? refs[hover] ?? null : null
+
+  // Linienzug einer Referenzkurve (Luecken werden nicht ueberbrueckt)
+  const refPath = (get: (i: number) => number | null) => {
+    const seq: SeriesPoint[] = []
+    const out: string[] = []
+    const flush = () => {
+      if (seq.length > 1) out.push(seq.map((p, i) => (i ? 'L' : 'M') + geom!.x(p.t).toFixed(1) + ',' + geom!.y(p.v).toFixed(1)).join(' '))
+      seq.length = 0
+    }
+    refs.forEach((r, i) => {
+      const v = get(i)
+      if (v == null) flush()
+      else seq.push({ t: r.t, v })
+    })
+    flush()
+    return out.join(' ')
+  }
+
+  const bandPath = useMemo(() => {
+    if (!geom || !show.max || !show.min) return ''
+    const parts: string[] = []
+    let seg: typeof refs = []
+    const flush = () => {
+      if (seg.length > 1) {
+        const top = seg.map((r, i) => (i ? 'L' : 'M') + geom.x(r.t).toFixed(1) + ',' + geom.y(r.env!.max).toFixed(1)).join(' ')
+        const bottom = [...seg].reverse().map((r) => 'L' + geom.x(r.t).toFixed(1) + ',' + geom.y(r.env!.min).toFixed(1)).join(' ')
+        parts.push(top + ' ' + bottom + ' Z')
+      }
+      seg = []
+    }
+    for (const r of refs) {
+      if (r.env) seg.push(r)
+      else flush()
+    }
+    flush()
+    return parts.join(' ')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geom, refs, show.max, show.min])
+
+  const chips: { key: 'prev' | 'max' | 'min'; label: string; color: string; dash: string }[] = [
+    { key: 'prev', label: de ? 'Vorjahr' : 'Previous year', color: COL_PREV, dash: '5 3' },
+    { key: 'max', label: de ? 'Hist. Max' : 'Hist. max', color: COL_HMAX, dash: '2 2.5' },
+    { key: 'min', label: de ? 'Hist. Min' : 'Hist. min', color: COL_HMIN, dash: '2 2.5' },
+  ]
+
+  const histSpan = hist ? hist.histFrom + '–' + hist.histTo : ''
 
   return (
     <div className="space-y-2.5" data-testid="pegel-chart">
@@ -141,7 +211,7 @@ function PegelChart({ lang }: { lang: Lang }) {
               type="button"
               role="tab"
               aria-selected={range === r}
-              data-testid={`pegel-range-${r}`}
+              data-testid={'pegel-range-' + r}
               onClick={() => {
                 setRange(r)
                 setHover(null)
@@ -162,10 +232,39 @@ function PegelChart({ lang }: { lang: Lang }) {
         )}
       </div>
 
+      {hasRefs && (
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={de ? 'Vergleichslinien' : 'Comparison lines'} data-testid="pegel-ref-toggles">
+          <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-[var(--accent)] bg-surface px-1.5 text-[10.5px] font-bold text-ink">
+            <span className="inline-block h-[3px] w-3.5 rounded bg-[var(--accent)]" /> {de ? 'Aktuell' : 'Current'}
+          </span>
+          {chips.map((c) => {
+            const on = show[c.key]
+            return (
+              <button
+                key={c.key}
+                type="button"
+                aria-pressed={on}
+                data-testid={'pegel-toggle-' + c.key}
+                onClick={() => setShow((s) => ({ ...s, [c.key]: !s[c.key] }))}
+                className={
+                  'inline-flex min-h-7 items-center gap-1 rounded-full border px-1.5 text-[10.5px] font-bold transition-colors ' +
+                  (on ? 'border-line bg-surface-2 text-ink' : 'border-line bg-surface text-muted opacity-60')
+                }
+              >
+                <svg width="14" height="4" aria-hidden="true">
+                  <line x1="0" x2="14" y1="2" y2="2" stroke={c.color} strokeWidth="2" strokeDasharray={c.dash} />
+                </svg>
+                {c.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       <div ref={ref} className="relative w-full">
         {geom ? (
           <svg
-            viewBox={`0 0 ${w} ${H}`}
+            viewBox={'0 0 ' + w + ' ' + H}
             width="100%"
             height={H}
             className="block touch-none select-none"
@@ -173,7 +272,6 @@ function PegelChart({ lang }: { lang: Lang }) {
             onPointerMove={(e) => {
               if (e.pointerType === 'mouse' || e.buttons > 0) onPointer(e)
             }}
-            onPointerLeave={() => setHover(null)}
             role="img"
             aria-label={de ? 'Seepegel-Verlauf' : 'Lake level history'}
           >
@@ -187,10 +285,11 @@ function PegelChart({ lang }: { lang: Lang }) {
               <g key={v}>
                 <line x1={PAD.l} x2={w - PAD.r} y1={geom.y(v)} y2={geom.y(v)} stroke="var(--line)" strokeWidth="1" />
                 <text x={PAD.l - 5} y={geom.y(v) + 3.5} textAnchor="end" fontSize="10" fill="var(--muted)" className="font-mono-num">
-                  {num(v, 2, lang)}
+                  {num(v, geom.vmax - geom.vmin > 3 ? 1 : 2, lang)}
                 </text>
               </g>
             ))}
+            {bandPath && <path d={bandPath} fill={COL_HMAX} fillOpacity="0.06" stroke="none" data-testid="pegel-band" />}
             {HW_LEVEL_MASL <= geom.vmax && HW_LEVEL_MASL >= geom.vmin && (
               <g>
                 <line x1={PAD.l} x2={w - PAD.r} y1={geom.y(HW_LEVEL_MASL)} y2={geom.y(HW_LEVEL_MASL)} stroke="#dc2626" strokeDasharray="4 3" />
@@ -200,16 +299,25 @@ function PegelChart({ lang }: { lang: Lang }) {
               </g>
             )}
             {splitGaps(pts, range <= 30 ? 6 * 3600000 : 3 * 86400000).map((seg, si) => {
-              const line = seg.map((p, i) => `${i ? 'L' : 'M'}${geom.x(p.t).toFixed(1)},${geom.y(p.v).toFixed(1)}`).join(' ')
+              const line = seg.map((p, i) => (i ? 'L' : 'M') + geom.x(p.t).toFixed(1) + ',' + geom.y(p.v).toFixed(1)).join(' ')
               const base = H - PAD.b
-              const area = `${line} L${geom.x(seg[seg.length - 1].t).toFixed(1)},${base} L${geom.x(seg[0].t).toFixed(1)},${base} Z`
+              const area = line + ' L' + geom.x(seg[seg.length - 1].t).toFixed(1) + ',' + base + ' L' + geom.x(seg[0].t).toFixed(1) + ',' + base + ' Z'
               return (
                 <g key={si}>
                   <path d={area} fill="url(#pegelFill)" />
-                  <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+                  <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinejoin="round" />
                 </g>
               )
             })}
+            {show.max && hasRefs && (
+              <path d={refPath((i) => refs[i].env?.max ?? null)} fill="none" stroke={COL_HMAX} strokeWidth="1.3" strokeDasharray="2 2.5" strokeLinejoin="round" data-testid="pegel-line-max" />
+            )}
+            {show.min && hasRefs && (
+              <path d={refPath((i) => refs[i].env?.min ?? null)} fill="none" stroke={COL_HMIN} strokeWidth="1.3" strokeDasharray="2 2.5" strokeLinejoin="round" data-testid="pegel-line-min" />
+            )}
+            {show.prev && hasRefs && (
+              <path d={refPath((i) => refs[i].prev?.v ?? null)} fill="none" stroke={COL_PREV} strokeWidth="1.7" strokeDasharray="5 3" strokeLinejoin="round" data-testid="pegel-line-prev" />
+            )}
             {/* letzter Wert */}
             <circle cx={geom.x(pts[pts.length - 1].t)} cy={geom.y(pts[pts.length - 1].v)} r="4" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
             {[0, 0.25, 0.5, 0.75, 1].map((f) => {
@@ -235,6 +343,9 @@ function PegelChart({ lang }: { lang: Lang }) {
             {hp && (
               <g>
                 <line x1={geom.x(hp.t)} x2={geom.x(hp.t)} y1={PAD.t} y2={H - PAD.b} stroke="var(--ink)" strokeOpacity="0.5" strokeDasharray="3 3" />
+                {hr?.env && show.max && <circle cx={geom.x(hp.t)} cy={geom.y(hr.env.max)} r="3" fill="var(--surface)" stroke={COL_HMAX} strokeWidth="1.8" />}
+                {hr?.env && show.min && <circle cx={geom.x(hp.t)} cy={geom.y(hr.env.min)} r="3" fill="var(--surface)" stroke={COL_HMIN} strokeWidth="1.8" />}
+                {hr?.prev && show.prev && <circle cx={geom.x(hp.t)} cy={geom.y(hr.prev.v)} r="3.5" fill="var(--surface)" stroke={COL_PREV} strokeWidth="2" />}
                 <circle cx={geom.x(hp.t)} cy={geom.y(hp.v)} r="4.5" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2.5" />
               </g>
             )}
@@ -255,12 +366,36 @@ function PegelChart({ lang }: { lang: Lang }) {
             )}
           </div>
         )}
-        {hp && (
-          <div className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 rounded-lg border border-line bg-surface/95 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-ink shadow-md" data-testid="pegel-inspect">
-            {fmtDate(hp.t, true)} · {num(hp.v, 2, lang)} m ü. M.
-          </div>
-        )}
       </div>
+
+      {hp && (
+        <div className="rounded-xl border border-line bg-surface-2 px-2.5 py-2" data-testid="pegel-inspect">
+          <div className="mb-1 text-[11px] font-bold text-ink">{fmtDate(hp.t, true)}</div>
+          <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1 font-mono-num text-[11px]" data-testid="pegel-inspect-grid">
+            <span className="inline-block h-[3px] w-3.5 rounded bg-[var(--accent)]" />
+            <span className="font-sans font-semibold text-ink">{de ? 'Aktuell' : 'Current'}</span>
+            <span className="text-right font-bold text-ink">{num(hp.v, 2, lang)} m</span>
+            {hasRefs && (
+              <>
+                <svg width="14" height="4" aria-hidden="true"><line x1="0" x2="14" y1="2" y2="2" stroke={COL_PREV} strokeWidth="2" strokeDasharray="5 3" /></svg>
+                <span className="font-sans font-semibold" style={{ color: COL_PREV }}>
+                  {de ? 'Vorjahr' : 'Prev. year'}{hr?.prev ? ' ' + hr.prev.year : ''}
+                </span>
+                <span className="whitespace-nowrap text-right text-ink">
+                  {hr?.prev ? num(hr.prev.v, 2, lang) + ' m' : '–'}
+                  {hr?.prev && <span className="ml-1 text-muted">({signed(previousYearDeltaCm(hp.v, hr.prev.v), 0, lang, 'cm')})</span>}
+                </span>
+                <svg width="14" height="4" aria-hidden="true"><line x1="0" x2="14" y1="2" y2="2" stroke={COL_HMAX} strokeWidth="2" strokeDasharray="2 2.5" /></svg>
+                <span className="font-sans font-semibold" style={{ color: COL_HMAX }}>{de ? 'Hist. Max' : 'Hist. max'}</span>
+                <span className="whitespace-nowrap text-right text-ink">{hr?.env ? num(hr.env.max, 2, lang) + ' m (' + hr.env.maxYear + ')' : '–'}</span>
+                <svg width="14" height="4" aria-hidden="true"><line x1="0" x2="14" y1="2" y2="2" stroke={COL_HMIN} strokeWidth="2" strokeDasharray="2 2.5" /></svg>
+                <span className="font-sans font-semibold" style={{ color: COL_HMIN }}>{de ? 'Hist. Min' : 'Hist. min'}</span>
+                <span className="whitespace-nowrap text-right text-ink">{hr?.env ? num(hr.env.min, 2, lang) + ' m (' + hr.env.minYear + ')' : '–'}</span>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {stats && (
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -273,15 +408,23 @@ function PegelChart({ lang }: { lang: Lang }) {
             <div className="font-mono-num text-sm font-bold text-ink">{num(stats.max.v, 2, lang)}</div>
           </div>
           <div className="rounded-xl bg-surface-2 px-2 py-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{de ? `Δ ${range} T` : `Δ ${range} d`}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{de ? 'Δ ' + range + ' T' : 'Δ ' + range + ' d'}</div>
             <div className="font-mono-num text-sm font-bold text-ink">{signed(stats.delta * 100, 0, lang, 'cm')}</div>
           </div>
         </div>
       )}
       <p className="text-[10px] leading-snug text-muted">
         {de
-          ? `Quelle: BAFU Hydrodaten, Station 2022 Locarno (via existenz.ch Langzeitarchiv) · ${range <= 30 ? 'Stundenmittel' : 'Tagesmittel'}. Tippen zeigt Einzelwerte.`
-          : `Source: FOEN hydrology, station 2022 Locarno (via existenz.ch long-term archive) · ${range <= 30 ? 'hourly means' : 'daily means'}. Tap to inspect.`}
+          ? 'Quelle: BAFU Hydrodaten, Station 2022 Locarno (aktueller Verlauf via existenz.ch Langzeitarchiv, ' +
+            (range <= 30 ? 'Stundenmittel' : 'Tagesmittel') +
+            ')' +
+            (hist ? ' · Vorjahr und historische Höchst-/Tiefstkurve: BAFU-Tagesmittel ' + histSpan : '') +
+            '. Tippen zeigt Einzelwerte.'
+          : 'Source: FOEN hydrology, station 2022 Locarno (current history via existenz.ch long-term archive, ' +
+            (range <= 30 ? 'hourly means' : 'daily means') +
+            ')' +
+            (hist ? ' · previous year and historical max/min curves: FOEN daily means ' + histSpan : '') +
+            '. Tap to inspect.'}
       </p>
     </div>
   )

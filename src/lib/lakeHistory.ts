@@ -256,3 +256,150 @@ export async function loadWaterTempHistory(): Promise<{ data: WaterTempHistory; 
   if (!isWaterTempHistory(d)) throw new Error('Snapshot ungueltig')
   return { data: d, via: 'snapshot' }
 }
+
+// ---------------------------------------------------------------------------
+// Seepegel-Referenzkurven: Vorjahr + historische Hoechst-/Tiefstkurve je Kalendertag
+// Quelle: BAFU Datenplattform, Station 2022 Locarno, Tagesmittel (public/data/lago-pegel-history.json,
+// beim Build/Deploy per scripts/fetch-lago-pegel-history.mjs aus echten BAFU-Daten erzeugt)
+// ---------------------------------------------------------------------------
+
+export interface PegelHistoryFile {
+  generatedAt: string
+  source: string
+  station: string
+  histFrom: number
+  histTo: number
+  firstDay?: string
+  latestDay?: string
+  /** 'MM-DD' -> [max, Jahr des Maximums, min, Jahr des Minimums] */
+  envelope: Record<string, [number, number, number, number]>
+  /** Jahr -> Liste [ 'MM-DD', Tagesmittel ] */
+  years: Record<string, [string, number][]>
+}
+
+export interface EnvelopeValue {
+  max: number
+  maxYear: number
+  min: number
+  minYear: number
+}
+
+export interface PrevYearValue {
+  v: number
+  year: number
+  m: number
+  d: number
+}
+
+export function isPegelHistoryFile(d: unknown): d is PegelHistoryFile {
+  if (!d || typeof d !== 'object') return false
+  const o = d as PegelHistoryFile
+  return typeof o.envelope === 'object' && o.envelope !== null && typeof o.years === 'object' && o.years !== null
+}
+
+export async function loadPegelHistory(): Promise<PegelHistoryFile> {
+  const base = import.meta.env.BASE_URL || '/'
+  const res = await fetch(base + 'data/lago-pegel-history.json', { cache: 'no-cache' })
+  if (!res.ok) throw new Error('Pegelhistorie ' + res.status)
+  const d = (await res.json()) as unknown
+  if (!isPegelHistoryFile(d)) throw new Error('Pegelhistorie ungueltig')
+  return d
+}
+
+export function isLeapYear(y: number): boolean {
+  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
+}
+
+export function mdKey(m: number, d: number): string {
+  return String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0')
+}
+
+/** Kalenderdatum (Europe/Zurich) eines Zeitpunkts */
+export function zurichDateParts(t: number): { y: number; m: number; d: number } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Zurich',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(t))
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  return { y: get('year'), m: get('month'), d: get('day') }
+}
+
+/** Historisches Maximum/Minimum fuer den Kalendertag MM-DD (29. Feb nur aus Schaltjahren) */
+export function envelopeForDate(hist: PegelHistoryFile, m: number, d: number): EnvelopeValue | null {
+  const e = hist.envelope[mdKey(m, d)]
+  if (!e) return null
+  return { max: e[0], maxYear: e[1], min: e[2], minYear: e[3] }
+}
+
+function yearMap(hist: PegelHistoryFile, year: number): Map<string, number> | null {
+  const arr = hist.years[String(year)]
+  if (!arr || !arr.length) return null
+  return new Map(arr)
+}
+
+/**
+ * Vorjahreswert zum gleichen Kalendertag ein Jahr frueher.
+ * 29. Feb in einem Nicht-Schaltjahr: Mittel aus 28. Feb und 1. Maerz des Vorjahres (falls vorhanden).
+ */
+export function previousYearValue(hist: PegelHistoryFile, y: number, m: number, d: number): PrevYearValue | null {
+  const py = y - 1
+  const map = yearMap(hist, py)
+  if (!map) return null
+  if (m === 2 && d === 29 && !isLeapYear(py)) {
+    const a = map.get('02-28')
+    const b = map.get('03-01')
+    if (a != null && b != null) return { v: Math.round(((a + b) / 2) * 1000) / 1000, year: py, m: 2, d: 28 }
+    if (a != null) return { v: a, year: py, m: 2, d: 28 }
+    return null
+  }
+  const v = map.get(mdKey(m, d))
+  return v == null ? null : { v, year: py, m, d }
+}
+
+/** Differenz aktuell minus Vorjahr in cm */
+export function previousYearDeltaCm(current: number, previous: number): number {
+  return Math.round((current - previous) * 100)
+}
+
+export interface PegelReferencePoint {
+  t: number
+  y: number
+  m: number
+  d: number
+  prev: PrevYearValue | null
+  env: EnvelopeValue | null
+}
+
+/** Referenzwerte fuer jeden Zeitpunkt der angezeigten aktuellen Kurve (gleicher Kalendertag) */
+export function buildPegelReferences(pts: SeriesPoint[], hist: PegelHistoryFile | null): PegelReferencePoint[] {
+  if (!hist) return []
+  return pts.map((p) => {
+    const { y, m, d } = zurichDateParts(p.t)
+    return { t: p.t, y, m, d, prev: previousYearValue(hist, y, m, d), env: envelopeForDate(hist, m, d) }
+  })
+}
+
+export interface PegelVisibility {
+  prev: boolean
+  max: boolean
+  min: boolean
+}
+
+/** Y-Bereich aus aktueller Kurve plus allen eingeschalteten Referenzkurven */
+export function pegelYDomain(current: number[], refs: PegelReferencePoint[], vis: PegelVisibility): { vmin: number; vmax: number } {
+  const vals = [...current]
+  for (const r of refs) {
+    if (vis.prev && r.prev) vals.push(r.prev.v)
+    if (vis.max && r.env) vals.push(r.env.max)
+    if (vis.min && r.env) vals.push(r.env.min)
+  }
+  if (!vals.length) return { vmin: 0, vmax: 1 }
+  let vmin = Math.min(...vals)
+  let vmax = Math.max(...vals)
+  const pad = Math.max(0.05, (vmax - vmin) * 0.1)
+  vmin -= pad
+  vmax += pad
+  return { vmin, vmax }
+}
