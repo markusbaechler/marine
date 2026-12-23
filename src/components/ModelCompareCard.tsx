@@ -187,7 +187,7 @@ export function ModelCompareCard({
               data-testid={`model-metric-${id}`}
               onClick={() => setMetric(id)}
               className={
-                'min-h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors ' +
+                'min-h-10 rounded-full px-3 text-xs font-bold transition-colors ' +
                 (metric === id ? 'bg-accent text-[var(--accent-fg)] shadow-xs' : 'text-muted')
               }
             >
@@ -367,7 +367,76 @@ export function ModelCompareCard({
 
       {/* Direkte Vergleichstabelle (alle 6 Modelle nebeneinander) */}
       {cmp && (
-        <div className="mt-3 overflow-x-auto" data-testid="model-compare-table">
+        <div className="mt-3" data-testid="model-compare-table">
+          {/* Mobile (< sm): gestapelte Modell-Karten, kein horizontales Scrollen */}
+          <div className="space-y-1.5 sm:hidden" data-testid="model-compare-mobile">
+            <div className="grid grid-cols-4 gap-1 px-3 text-[11px] font-bold uppercase tracking-wider text-muted">
+              <span>{de ? 'Jetzt' : 'Now'}</span>
+              <span>24 h</span>
+              <span>72 h</span>
+              <span className="text-right">{de ? 'Regen' : 'Rain'}</span>
+            </div>
+            {cmp.rows.map((r) => {
+              const isAct = activeModel === r.id
+              const devText =
+                r.deviationKn == null
+                  ? '\u2013'
+                  : `${r.deviationKn > 0 ? '+' : r.deviationKn < 0 ? '\u2212' : '\u00b1'}${fmtNum(Math.abs(r.deviationKn), 1, lang)}`
+              const v24 = metric === 'gusts' ? r.max24GustKn : r.max24WindKn
+              const v72 = metric === 'gusts' ? r.max72GustKn : r.max72WindKn
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => r.available && onSelectModel(r.id)}
+                  disabled={!r.available}
+                  aria-pressed={isAct}
+                  data-testid={`model-card-${r.id}`}
+                  className={
+                    'block min-h-11 w-full rounded-2xl border px-3 py-2 text-left transition-colors ' +
+                    (isAct ? 'border-[var(--accent)] bg-surface-2' : 'border-line bg-surface') +
+                    (r.available ? '' : ' opacity-55')
+                  }
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: r.color }} />
+                    <span className={'min-w-0 truncate text-sm text-ink ' + (isAct ? 'font-bold' : 'font-semibold')}>{r.short}</span>
+                    {isAct && (
+                      <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-[var(--accent-fg)]">
+                        {de ? 'Aktiv' : 'Active'}
+                      </span>
+                    )}
+                    {r.available && (
+                      <span
+                        className={
+                          'ml-auto shrink-0 rounded-full border px-2 py-0.5 font-mono-num text-[11px] font-semibold ' +
+                          (r.isOutlier
+                            ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                            : 'border-line text-muted')
+                        }
+                        title={de ? 'Abweichung zum Schnitt (48 h)' : 'Deviation from average (48 h)'}
+                      >
+                        {de ? 'Abw.' : 'Diff'} {devText}
+                      </span>
+                    )}
+                  </div>
+                  {r.available ? (
+                    <div className="mt-1.5 grid grid-cols-4 gap-1 font-mono-num text-sm text-ink">
+                      <span>{r.nowWindKn ?? '\u2013'}</span>
+                      <span>{v24 ?? '\u2013'}</span>
+                      <span>{v72 ?? '\u2013'}</span>
+                      <span className="text-right text-muted">{r.precip72Mm != null ? fmtNum(r.precip72Mm, 1, lang) : '\u2013'}</span>
+                    </div>
+                  ) : (
+                    <div className="mt-1 text-xs text-muted">{de ? 'nicht abgedeckt (k. A.)' : 'no coverage (n/a)'}</div>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Tablet/Desktop (sm+): kompakte Vergleichstabelle */}
+          <div className="hidden overflow-x-auto sm:block">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted">
@@ -440,7 +509,8 @@ export function ModelCompareCard({
               })}
             </tbody>
           </table>
-          <p className="mt-1.5 text-[10px] leading-snug text-muted">
+          </div>
+          <p className="mt-1.5 text-[11px] leading-snug text-muted">
             {de
               ? 'Wind/Böen in kn · Regen = Summe 72 h (mm) · Abw. = mittlere Wind-Differenz zum Schnitt (48 h). Zeile tippen wählt das Modell.'
               : 'Wind/gusts in kn · Rain = 72 h total (mm) · Diff = mean 48 h wind deviation from ensemble average. Tap a row to activate.'}

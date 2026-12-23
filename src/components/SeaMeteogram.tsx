@@ -153,7 +153,7 @@ export function SeaMeteogram({ hourly, days, lang }: SeaMeteogramProps) {
             data-testid="meteo-tab-all"
             onClick={() => setFilter('all')}
             className={
-              'min-h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors ' +
+              'min-h-10 rounded-full px-3 text-xs font-bold transition-colors ' +
               (filter === 'all' ? 'bg-accent text-[var(--accent-fg)] shadow-xs' : 'text-muted')
             }
           >
@@ -168,7 +168,7 @@ export function SeaMeteogram({ hourly, days, lang }: SeaMeteogramProps) {
               data-testid={`meteo-tab-${d.dayIndex}`}
               onClick={() => setFilter(d.dayIndex as 0 | 1 | 2)}
               className={
-                'min-h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors ' +
+                'min-h-10 rounded-full px-3 text-xs font-bold transition-colors ' +
                 (filter === d.dayIndex ? 'bg-accent text-[var(--accent-fg)] shadow-xs' : 'text-muted')
               }
             >

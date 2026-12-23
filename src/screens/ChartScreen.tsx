@@ -24,6 +24,8 @@ import {
   Ship,
   SlidersHorizontal,
   Sun,
+  Sunrise,
+  Moon,
   Waves,
   Wind,
   CloudRain,
@@ -35,6 +37,7 @@ import { useAnchorWatch } from '../hooks/useAnchorWatch'
 import type { GeoFix, GeoStatus } from '../hooks/useGeoPosition'
 import { useTripRecorder } from '../hooks/useTripRecorder'
 import { useWakeLock } from '../hooks/useWakeLock'
+import type { DisplayMode } from '../hooks/useThemeMode'
 import {
   AIS_MIN_ZOOM,
   fetchAisSnapshot,
@@ -196,6 +199,9 @@ interface ChartScreenProps {
   editRouteRequest?: number
   layerPresetRequest?: { layer: 'wind' | 'radar'; nonce: number } | null
   openToolRequest?: { panel: 'anchor' | 'nav'; nonce: number } | null
+  // Darstellung (Hell / Daemmerung / Nacht) direkt aus der Karte
+  mode?: DisplayMode
+  onModeChange?: (m: DisplayMode) => void
 }
 
 function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): [number, number][] {
@@ -306,6 +312,8 @@ export function ChartScreen({
   editRouteRequest,
   layerPresetRequest,
   openToolRequest,
+  mode,
+  onModeChange,
 }: ChartScreenProps) {
   const t = I18N[lang]
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -1380,6 +1388,29 @@ export function ChartScreen({
     setMeasurePts([])
   }
 
+  // Messen -> Route: Messpunkte werden zu Wegpunkten der aktiven Route
+  const measureToRoute = () => {
+    const pts = measurePtsRef.current.length ? measurePtsRef.current : measurePts
+    if (pts.length < 2) return
+    if (waypoints.length) pushUndo(waypoints)
+    const stamp = Date.now()
+    onChangeWaypoints(pts.map((pt, idx) => ({ id: `wp-${stamp}-${idx}`, name: `WP ${idx + 1}`, lat: pt.lat, lon: pt.lon })))
+    setNavIndex(0)
+    setMeasureMode(false)
+    setMeasurePts([])
+    setPanel(null)
+    setSelectedWpId(null)
+    if (revier === 'sea') setEditRouteMode(true)
+    else setEditRouteMode(false)
+    setAutoToast(
+      lang === 'de'
+        ? `Messung als Route übernommen (${pts.length} Wegpunkte)`
+        : `Measurement used as route (${pts.length} waypoints)`,
+    )
+    if (autoToastTimerRef.current != null) window.clearTimeout(autoToastTimerRef.current)
+    autoToastTimerRef.current = window.setTimeout(() => setAutoToast(null), 4000)
+  }
+
   // Sync Route
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
@@ -2411,7 +2442,8 @@ export function ChartScreen({
 
           {/* Messen: kompakte Mess-Leiste ersetzt die Suche */}
           {measureMode ? (
-            <div className="pointer-events-auto flex min-h-11 flex-1 items-center gap-1 rounded-full border border-[#c026d3] bg-surface/96 py-1 pr-1 pl-3 shadow-md min-w-0 backdrop-blur-xl" data-testid="measure-bar">
+            <div className="pointer-events-auto flex min-w-0 flex-1 flex-col gap-1 rounded-3xl border border-[#c026d3] bg-surface/96 py-1 pr-1 pl-3 shadow-md backdrop-blur-xl" data-testid="measure-bar">
+            <div className="flex min-h-10 items-center gap-1">
               
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="truncate text-xs font-bold text-ink">
@@ -2440,7 +2472,7 @@ export function ChartScreen({
                 disabled={!measurePts.length}
                 aria-label={lang === 'de' ? 'Rückgängig' : 'Undo'}
                 data-testid="measure-undo"
-                className="grid size-8 shrink-0 place-items-center rounded-full border border-line text-ink disabled:opacity-35"
+                className="grid size-10 shrink-0 place-items-center rounded-full border border-line text-ink disabled:opacity-35"
               >
                 <Undo2 className="size-4" />
               </button>
@@ -2450,7 +2482,7 @@ export function ChartScreen({
                 disabled={!measurePts.length}
                 aria-label={lang === 'de' ? 'Neu' : 'New'}
                 data-testid="measure-reset"
-                className="grid size-8 shrink-0 place-items-center rounded-full text-ink disabled:opacity-35"
+                className="grid size-10 shrink-0 place-items-center rounded-full text-ink disabled:opacity-35"
               >
                 <Trash2 className="size-4" />
               </button>
@@ -2463,8 +2495,22 @@ export function ChartScreen({
                 <Check className="size-3.5" /> <span className="hidden min-[380px]:inline">{lang === 'de' ? 'Fertig' : 'Done'}</span>
               </button>
             </div>
+              {measurePts.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={measureToRoute}
+                  data-testid="measure-to-route"
+                  aria-label={lang === 'de' ? 'Als Route übernehmen' : 'Use as route'}
+                  title={lang === 'de' ? 'Als Route übernehmen' : 'Use as route'}
+                  className="mr-0.5 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[#c026d3] px-3 text-xs font-bold text-white"
+                >
+                  <RouteIcon className="size-4" />
+                  {lang === 'de' ? 'Als Route übernehmen' : 'Use as route'}
+                </button>
+              )}
+            </div>
           ) : editRouteMode ? (
-            <div className="pointer-events-auto flex min-h-11 flex-1 items-center gap-1.5 rounded-full border border-[var(--accent)] bg-surface/96 py-1 pr-1 pl-3 shadow-md backdrop-blur-xl" data-testid="route-edit-bar">
+            <div className="pointer-events-auto flex min-h-11 flex-1 items-center gap-1.5 min-w-0 rounded-full border border-[var(--accent)] bg-surface/96 py-1 pr-1 pl-3 shadow-md backdrop-blur-xl" data-testid="route-edit-bar">
               <Pencil className="size-4 shrink-0 text-accent" />
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="truncate text-xs font-bold text-ink">{lang === 'de' ? 'Törn bearbeiten' : 'Edit route'}</div>
@@ -2515,9 +2561,10 @@ export function ChartScreen({
                 type="button"
                 onClick={finishEditRoute}
                 data-testid="route-edit-done"
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-xs font-bold"
+                aria-label={lang === 'de' ? 'Fertig' : 'Done'}
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 text-xs font-bold"
               >
-                <Check className="size-3.5" /> {lang === 'de' ? 'Fertig' : 'Done'}
+                <Check className="size-3.5" /> <span className="hidden min-[380px]:inline">{lang === 'de' ? 'Fertig' : 'Done'}</span>
               </button>
             </div>
           ) : (
@@ -2548,7 +2595,7 @@ export function ChartScreen({
                   setSearchOpen(false)
                 }}
                 aria-label={t.close}
-                className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
+                className="grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
               >
                 <X className="size-4" />
               </button>
@@ -2957,7 +3004,7 @@ export function ChartScreen({
             }}
             aria-label={courseUp ? (lang === 'de' ? 'Nord oben aktivieren' : 'Switch to North-Up') : (lang === 'de' ? 'Kurs oben aktivieren' : 'Switch to Course-Up')}
             className={
-              'pointer-events-auto inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold shadow-md backdrop-blur-xl transition-colors ' +
+              'pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-bold shadow-md backdrop-blur-xl transition-colors ' +
               (courseUp
                 ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]'
                 : 'border-line bg-surface/94 text-ink')
@@ -2981,7 +3028,7 @@ export function ChartScreen({
               aria-label={lang === 'de' ? 'Navigations-Einstellungen' : 'Navigation settings'}
               data-testid="wake-lock-badge"
               title={lang === 'de' ? 'Display bleibt aktiv' : 'Screen stays awake'}
-              className="pointer-events-auto inline-flex min-h-8 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/94 px-2 text-[10px] font-bold text-emerald-700 shadow-md backdrop-blur-xl dark:text-emerald-400"
+              className="pointer-events-auto inline-flex min-h-10 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/94 px-2.5 text-[11px] font-bold text-emerald-700 shadow-md backdrop-blur-xl dark:text-emerald-400"
             >
               <Sun className="size-3" />
               {lang === 'de' ? 'Wach' : 'Awake'}
@@ -2993,7 +3040,7 @@ export function ChartScreen({
             onClick={() => setPanel('navsettings')}
             aria-label={lang === 'de' ? 'Navigations-Einstellungen' : 'Navigation settings'}
             title={lang === 'de' ? 'Navigations-Einstellungen' : 'Navigation settings'}
-            className="pointer-events-auto grid size-9 place-items-center rounded-full border border-line bg-surface/94 text-ink shadow-md backdrop-blur-xl"
+            className="pointer-events-auto grid size-10 place-items-center rounded-full border border-line bg-surface/94 text-ink shadow-md backdrop-blur-xl"
           >
             <SlidersHorizontal className="size-4" />
           </button>
@@ -3027,7 +3074,7 @@ export function ChartScreen({
                 type="button"
                 onClick={() => setMeasurePts((prev) => (prev.length ? prev : [ownPos]))}
                 disabled={measurePts.length > 0}
-                className="min-h-8 rounded-full border border-line bg-surface/95 px-3 text-[11px] font-semibold text-ink shadow-md backdrop-blur-xl disabled:opacity-40"
+                className="min-h-10 rounded-full border border-line bg-surface/95 px-3.5 text-xs font-semibold text-ink shadow-md backdrop-blur-xl disabled:opacity-40"
               >
                 {t.measureFromOwn}
               </button>
@@ -3038,7 +3085,7 @@ export function ChartScreen({
                 onClick={() => setUseWaterRoute((v) => !v)}
                 aria-pressed={useWaterRoute}
                 data-testid="measure-water-route"
-                className={'min-h-8 rounded-full border px-3 text-[11px] font-semibold shadow-md backdrop-blur-xl ' + (useWaterRoute ? 'border-[#c026d3] bg-[#c026d3] text-white' : 'border-line bg-surface/95 text-ink')}
+                className={'min-h-10 rounded-full border px-3.5 text-xs font-semibold shadow-md backdrop-blur-xl ' + (useWaterRoute ? 'border-[#c026d3] bg-[#c026d3] text-white' : 'border-line bg-surface/95 text-ink')}
               >
                 {t.waterRouting}
               </button>
@@ -3351,22 +3398,6 @@ export function ChartScreen({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setPanel('nav')}
-                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
-                >
-                  <Navigation className="size-4 text-accent" />
-                  GPS &amp; GPX-Track
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPanel('anchor')}
-                  className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
-                >
-                  <Anchor className="size-4 text-accent" />
-                  {t.anchorWatch}
-                </button>
-                <button
-                  type="button"
                   onClick={startMeasure}
                   data-testid="measure-start"
                   className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
@@ -3630,6 +3661,60 @@ export function ChartScreen({
               <span className="flex-1">{lang === 'de' ? 'Display aktiv (Wake Lock)' : 'Keep screen awake (wake lock)'}</span>
               <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold text-ink">{keepAwake ? 'EIN' : 'AUS'}</span>
             </button>
+            {onModeChange && (
+              <div className="pt-1" data-testid="nav-settings-theme">
+                <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  {lang === 'de' ? 'Darstellung' : 'Appearance'}
+                </div>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={lang === 'de' ? 'Darstellung' : 'Appearance'}>
+                  {(
+                    [
+                      ['day', lang === 'de' ? 'Hell' : 'Day', Sun],
+                      ['dusk', lang === 'de' ? 'Dämmerung' : 'Dusk', Sunrise],
+                      ['night', lang === 'de' ? 'Nacht' : 'Night', Moon],
+                    ] as [DisplayMode, string, typeof Sun][]
+                  ).map(([m, label, Icon]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === m}
+                      data-testid={'nav-settings-theme-' + m}
+                      onClick={() => onModeChange(m)}
+                      className={'flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl border text-xs font-bold ' + (mode === m ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink')}
+                    >
+                      <Icon className="size-4" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="pt-1" data-testid="nav-settings-tools">
+              <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                {lang === 'de' ? 'Bord-Werkzeuge' : 'On-board tools'}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPanel('anchor')}
+                  data-testid="nav-settings-anchor"
+                  className="flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3 text-xs font-semibold text-ink"
+                >
+                  <Anchor className="size-4 shrink-0 text-accent" />
+                  <span className="truncate">{t.anchorWatch}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPanel('nav')}
+                  data-testid="nav-settings-gps-track"
+                  className="flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3 text-xs font-semibold text-ink"
+                >
+                  <Navigation className="size-4 shrink-0 text-accent" />
+                  <span className="truncate">GPS &amp; GPX-Track</span>
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

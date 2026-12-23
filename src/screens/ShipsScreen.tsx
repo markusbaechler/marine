@@ -379,7 +379,7 @@ export function ShipsScreen({
           </div>
 
           {/* Darstellung (Hell · Dämmerung · Nacht) */}
-          <div className="space-y-2.5 rounded-3xl border border-line bg-surface p-4 shadow-xs">
+          <div className="space-y-2.5 rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="tools-theme-switch">
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Darstellung</h2>
             <div className="grid grid-cols-3 gap-2">
               {(
@@ -393,6 +393,7 @@ export function ShipsScreen({
                   key={m}
                   type="button"
                   onClick={() => onModeChange(m)}
+                  data-testid={'tools-theme-' + m}
                   className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl border text-xs font-bold ${
                     mode === m ? 'border-[var(--accent)] bg-accent' : 'border-line bg-surface-2 text-ink'
                   }`}

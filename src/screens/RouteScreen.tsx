@@ -287,26 +287,26 @@ export function RouteScreen({
       </div>
 
       {/* Top KPI Strip: Distanz, Kurs, Fahrzeit, Max. Wind */}
-      <div className="grid grid-cols-4 gap-2">
-        <div className="rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-muted">Distanz</div>
-          <div className="mt-1 font-mono-num text-base font-bold">{stats.totalNm.toFixed(1)} sm</div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="route-kpis">
+        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Distanz</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">{stats.totalNm.toFixed(1)} sm</div>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-muted">Kurs</div>
-          <div className="mt-1 font-mono-num text-base font-bold">
+        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Kurs</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">
             {stats.legs[0] ? `${Math.round(stats.legs[0].courseDeg)}°` : '–'}
           </div>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-muted">Zeit</div>
-          <div className="mt-1 font-mono-num text-base font-bold">
+        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Zeit</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">
             {stats.hours > 0 ? `${Math.floor(stats.hours)}h${Math.round((stats.hours % 1) * 60)}m` : '–'}
           </div>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-muted">Max Wind</div>
-          <div className="mt-1 font-mono-num text-base font-bold">
+        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Max Wind</div>
+          <div className="mt-1 font-mono-num text-xl font-bold">
             {stats.maxWindKn != null ? `${stats.maxWindKn} kn` : '–'}
           </div>
         </div>
@@ -754,7 +754,7 @@ export function RouteScreen({
                 data-testid={'saved-routes-filter-' + f}
                 onClick={() => setRouteFilter(f)}
                 className={
-                  'min-h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors ' +
+                  'min-h-10 rounded-full px-3.5 text-xs font-bold transition-colors ' +
                   (routeFilter === f ? 'bg-accent text-[var(--accent-fg)] shadow-xs' : 'text-muted')
                 }
               >

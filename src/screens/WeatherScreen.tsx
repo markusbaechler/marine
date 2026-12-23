@@ -567,14 +567,14 @@ export function WeatherScreen({
         </div>
 
         {/* 4 kompakte Skipper-KPIs */}
-        <div className="mt-3 grid grid-cols-4 gap-2 font-mono-num" data-testid="skipper-kpis">
-          <div className="rounded-2xl border border-line/70 bg-surface/90 p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{de ? 'Wind' : 'Wind'}</div>
-            <div className="mt-1 text-lg font-bold leading-none text-ink">
+        <div className="mt-3 grid grid-cols-2 gap-2 font-mono-num sm:grid-cols-4" data-testid="skipper-kpis">
+          <div className="min-w-0 rounded-2xl border border-line/70 bg-surface/90 p-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{de ? 'Wind' : 'Wind'}</div>
+            <div className="mt-1 text-2xl font-bold leading-none text-ink">
               {curWindKn ?? '–'}
-              <span className="ml-0.5 text-[10px] font-normal text-muted">kn</span>
+              <span className="ml-0.5 text-[11px] font-normal text-muted">kn</span>
             </div>
-            <div className="mt-1 flex items-center gap-0.5 whitespace-nowrap text-[9.5px] text-muted">
+            <div className="mt-1 flex items-center gap-0.5 whitespace-nowrap text-[11px] text-muted">
               <span
                 className="inline-block"
                 style={{ transform: `rotate(${(curDir + 180) % 360}deg)` }}
@@ -586,41 +586,41 @@ export function WeatherScreen({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-line/70 bg-surface/90 p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{t.gusts}</div>
-            <div className="mt-1 text-lg font-bold leading-none text-ink">
+          <div className="min-w-0 rounded-2xl border border-line/70 bg-surface/90 p-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{t.gusts}</div>
+            <div className="mt-1 text-2xl font-bold leading-none text-ink">
               {curGustKn ?? '–'}
-              <span className="ml-0.5 text-[10px] font-normal text-muted">kn</span>
+              <span className="ml-0.5 text-[11px] font-normal text-muted">kn</span>
             </div>
-            <div className="mt-1 text-[10px] text-muted">{Math.round(curDir)}°</div>
+            <div className="mt-1 text-[11px] text-muted">{Math.round(curDir)}°</div>
           </div>
 
-          <div className="rounded-2xl border border-line/70 bg-surface/90 p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{t.waves}</div>
-            <div className="mt-1 text-lg font-bold leading-none text-ink">
+          <div className="min-w-0 rounded-2xl border border-line/70 bg-surface/90 p-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{t.waves}</div>
+            <div className="mt-1 text-2xl font-bold leading-none text-ink">
               {curWaveM != null ? (de ? curWaveM.toFixed(1).replace('.', ',') : curWaveM.toFixed(1)) : '–'}
-              <span className="ml-0.5 text-[10px] font-normal text-muted">m</span>
+              <span className="ml-0.5 text-[11px] font-normal text-muted">m</span>
             </div>
-            <div className="mt-1 text-[10px] text-muted">
+            <div className="mt-1 text-[11px] text-muted">
               {curWaveS != null ? `${de ? curWaveS.toFixed(1).replace('.', ',') : curWaveS.toFixed(1)} s` : '–'}
             </div>
           </div>
 
           <div
             className={
-              'rounded-2xl border p-2.5 ' +
+              'min-w-0 rounded-2xl border p-3 ' +
               (pressureTrend.fastDrop
                 ? 'border-red-500/60 bg-red-500/15'
                 : 'border-line/70 bg-surface/90')
             }
           >
-            <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{de ? 'Druck' : 'Press.'}</div>
-            <div className="mt-1 text-lg font-bold leading-none text-ink">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{de ? 'Druck' : 'Press.'}</div>
+            <div className="mt-1 text-2xl font-bold leading-none text-ink">
               {pressureTrend.currentHpa != null ? Math.round(pressureTrend.currentHpa) : '–'}
             </div>
             <div
               className={
-                'mt-1 whitespace-nowrap text-[9.5px] font-semibold ' +
+                'mt-1 whitespace-nowrap text-[11px] font-semibold ' +
                 (pressureTrend.fastDrop ? 'text-red-600 dark:text-red-400' : 'text-muted')
               }
             >

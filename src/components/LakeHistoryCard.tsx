@@ -218,7 +218,7 @@ function PegelChart({ lang }: { lang: Lang }) {
                 setHover(null)
               }}
               className={
-                'min-h-8 rounded-full px-3 text-xs font-bold transition-colors ' +
+                'min-h-10 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors ' +
                 (range === r ? 'bg-accent text-[var(--accent-fg)] shadow-xs' : 'text-muted')
               }
             >
@@ -235,7 +235,7 @@ function PegelChart({ lang }: { lang: Lang }) {
 
       {hasRefs && (
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label={de ? 'Vergleichslinien' : 'Comparison lines'} data-testid="pegel-ref-toggles">
-          <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-[var(--accent)] bg-surface px-1.5 text-[10.5px] font-bold text-ink">
+          <span className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--accent)] bg-surface px-2.5 text-[11px] font-bold text-ink">
             <span className="inline-block h-[3px] w-3.5 rounded bg-[var(--accent)]" /> {de ? 'Aktuell' : 'Current'}
           </span>
           {chips.map((c) => {
@@ -248,7 +248,7 @@ function PegelChart({ lang }: { lang: Lang }) {
                 data-testid={'pegel-toggle-' + c.key}
                 onClick={() => setShow((s) => ({ ...s, [c.key]: !s[c.key] }))}
                 className={
-                  'inline-flex min-h-7 items-center gap-1 rounded-full border px-1.5 text-[10.5px] font-bold transition-colors ' +
+                  'inline-flex min-h-10 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors ' +
                   (on ? 'border-line bg-surface-2 text-ink' : 'border-line bg-surface text-muted opacity-60')
                 }
               >

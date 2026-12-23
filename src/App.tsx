@@ -270,6 +270,8 @@ export default function App() {
             editRouteRequest={editRouteRequest}
             layerPresetRequest={layerPresetRequest}
             openToolRequest={openToolRequest}
+            mode={mode}
+            onModeChange={setMode}
           />
         </div>
 
