@@ -43,6 +43,10 @@ import {
 import {
   defaultRouteName,
   deleteSavedRoute,
+  filterRoutesByWorld,
+  inferRouteWorld,
+  routeWorld,
+  type RouteWorld,
   loadSavedRoutes,
   routeTotalNm,
   saveSavedRoutes,
@@ -104,12 +108,16 @@ export function RouteScreen({
   const [savedRoutes, setSavedRoutes] = useState<SavedRoute[]>(() => loadSavedRoutes())
   const [activeSavedId, setActiveSavedId] = useState<string | null>(null)
   const [routeNameInput, setRouteNameInput] = useState('')
+  const currentWorld: RouteWorld = 'sea'
+  const [routeFilter, setRouteFilter] = useState<RouteWorld | 'all'>('sea')
+  const visibleSavedRoutes = filterRoutesByWorld(savedRoutes, routeFilter)
   const handleSaveRoute = () => {
     if (!waypoints.length) return
     const { routes, saved } = upsertSavedRoute(savedRoutes, {
       id: activeSavedId,
       name: routeNameInput || defaultRouteName(waypoints),
       waypoints,
+      world: waypoints.length ? inferRouteWorld(waypoints) : currentWorld,
     })
     setSavedRoutes(routes)
     saveSavedRoutes(routes)
@@ -736,7 +744,24 @@ export function RouteScreen({
               {lang === 'de' ? 'Gespeicherte Törns' : 'Saved routes'}
             </h2>
           </div>
-          <span className="font-mono-num text-[11px] font-semibold text-muted">{savedRoutes.length}</span>
+          <div className="inline-flex rounded-full border border-line bg-surface-2 p-0.5" role="tablist" aria-label={lang === 'de' ? 'Revier-Filter' : 'Area filter'} data-testid="saved-routes-filter">
+            {([currentWorld, 'all'] as (RouteWorld | 'all')[]).map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={routeFilter === f}
+                data-testid={'saved-routes-filter-' + f}
+                onClick={() => setRouteFilter(f)}
+                className={
+                  'min-h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors ' +
+                  (routeFilter === f ? 'bg-accent text-[var(--accent-fg)] shadow-xs' : 'text-muted')
+                }
+              >
+                {f === 'all' ? (lang === 'de' ? 'Alle' : 'All') : lang === 'de' ? 'Dieses Revier' : 'This area'}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex gap-2">
@@ -766,9 +791,9 @@ export function RouteScreen({
           </button>
         </div>
 
-        {savedRoutes.length > 0 ? (
+        {visibleSavedRoutes.length > 0 ? (
           <div className="space-y-1.5" data-testid="saved-routes-list">
-            {savedRoutes.map((rt) => {
+            {visibleSavedRoutes.map((rt) => {
               const isActive = rt.id === activeSavedId
               return (
                 <div
@@ -793,6 +818,11 @@ export function RouteScreen({
                     </div>
                     <div className="font-mono-num text-[11px] text-muted">
                       {rt.waypoints.length} WP · {routeTotalNm(rt.waypoints).toFixed(1)} nm
+                      {routeFilter === 'all' && (
+                        <span className="ml-1.5 rounded-full border border-line bg-surface px-1.5 py-px font-sans text-[9px] font-bold uppercase text-muted">
+                          {routeWorld(rt) === 'lake' ? 'Lago' : 'Meer'}
+                        </span>
+                      )}
                     </div>
                   </button>
                   <button
@@ -809,9 +839,13 @@ export function RouteScreen({
           </div>
         ) : (
           <p className="rounded-2xl bg-surface-2 p-2.5 text-center text-xs text-muted">
-            {lang === 'de'
-              ? 'Aktuelle Route benennen und für schnellen Wechsel speichern.'
-              : 'Name your current route and save it for 1-tap switching.'}
+            {savedRoutes.length > 0
+              ? lang === 'de'
+                ? 'Keine gespeicherten Törns in diesem Revier. «Alle» zeigt auch Lago-Törns.'
+                : 'No saved routes in this area. "All" also shows lake routes.'
+              : lang === 'de'
+                ? 'Aktuelle Route benennen und für schnellen Wechsel speichern.'
+                : 'Name your current route and save it for 1-tap switching.'}
           </p>
         )}
       </div>

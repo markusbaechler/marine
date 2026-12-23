@@ -22,6 +22,7 @@ import {
   Ruler,
   Search,
   Ship,
+  SlidersHorizontal,
   Sun,
   Waves,
   Wind,
@@ -99,7 +100,7 @@ import {
   routeDistanceNm,
 } from '../lib/routeEdit'
 import { cogVectorLengthForZoomNm, courseDeviationDeg, destinationPoint, steeringSide } from '../lib/navCourse'
-import { readKeepAwakePref, saveKeepAwakePref, shouldKeepScreenAwake } from '../lib/wakeLock'
+import { NAV_PREFS_EVENT, notifyNavPrefs, readKeepAwakePref, saveKeepAwakePref, shouldKeepScreenAwake } from '../lib/wakeLock'
 import { evaluateAutoAdvance, readAutoAdvancePref, saveAutoAdvancePref } from '../lib/autoAdvance'
 import {
   formatBearingLabel,
@@ -157,7 +158,7 @@ const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'route-legs', 'appro
 const KIEL_START: LatLon = { lat: 54.3667, lon: 10.15 }
 const LAGO_START: LatLon = { lat: 46.08, lon: 8.71 }
 
-type ToolPanel = null | 'layers' | 'nav' | 'measure' | 'route' | 'tides' | 'anchor' | 'search'
+type ToolPanel = null | 'layers' | 'nav' | 'measure' | 'route' | 'tides' | 'anchor' | 'search' | 'navsettings'
 
 interface ChartScreenProps {
   revier: Revier
@@ -356,11 +357,11 @@ export function ChartScreen({
   const draggingRef = useRef(false)
   const dragWpRef = useRef<Waypoint[] | null>(null)
 
-  // Layers (Wind animated ON by default in Fahrwasser!)
+  // Layers (Wind-Simulation standardmaessig AUS, damit die Seekarte frei bleibt)
   const [layers, setLayers] = useState({
     depths: true,
     seamarks: true,
-    wind: revier === 'sea',
+    wind: false,
     radar: false,
     clouds: false,
     pois: true,
@@ -432,9 +433,22 @@ export function ChartScreen({
     setKeepAwake((v) => {
       const next = !v
       saveKeepAwakePref(next)
+      notifyNavPrefs()
       return next
     })
   }
+  useEffect(() => {
+    const sync = () => {
+      setKeepAwake(readKeepAwakePref())
+      setAutoAdvance(readAutoAdvancePref())
+    }
+    window.addEventListener(NAV_PREFS_EVENT, sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener(NAV_PREFS_EVENT, sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
   const wakeActive = shouldKeepScreenAwake({ userPref: keepAwake, anchorWatching: anchor.watching, tripRecording: trip.recording })
   const wakeLocked = useWakeLock(wakeActive)
 
@@ -451,6 +465,7 @@ export function ChartScreen({
     setAutoAdvance((v) => {
       const next = !v
       saveAutoAdvancePref(next)
+      notifyNavPrefs()
       return next
     })
   }
@@ -2016,7 +2031,7 @@ export function ChartScreen({
 
   const panelTitle =
     panel === 'layers'
-      ? lang === 'de' ? 'Karten-Ebenen & Tools' : 'Chart Layers & Tools'
+      ? lang === 'de' ? 'Karten-Ebenen' : 'Chart Layers'
       : panel === 'nav'
         ? lang === 'de' ? 'Position & Track' : 'Position & Track'
         : panel === 'measure'
@@ -2027,7 +2042,11 @@ export function ChartScreen({
               ? t.tides
               : panel === 'anchor'
                 ? t.anchorWatch
-                : ''
+                : panel === 'navsettings'
+                  ? lang === 'de'
+                    ? 'Navigation & Display'
+                    : 'Navigation & display'
+                  : ''
 
 
   // ---- Live-Routenbearbeitung auf der Karte ----
@@ -2956,15 +2975,28 @@ export function ChartScreen({
             </span>
           </button>
           {wakeActive && (
-            <span
+            <button
+              type="button"
+              onClick={() => setPanel('navsettings')}
+              aria-label={lang === 'de' ? 'Navigations-Einstellungen' : 'Navigation settings'}
               data-testid="wake-lock-badge"
               title={lang === 'de' ? 'Display bleibt aktiv' : 'Screen stays awake'}
               className="pointer-events-auto inline-flex min-h-8 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/94 px-2 text-[10px] font-bold text-emerald-700 shadow-md backdrop-blur-xl dark:text-emerald-400"
             >
               <Sun className="size-3" />
               {lang === 'de' ? 'Wach' : 'Awake'}
-            </span>
+            </button>
           )}
+          <button
+            type="button"
+            data-testid="nav-settings-pill"
+            onClick={() => setPanel('navsettings')}
+            aria-label={lang === 'de' ? 'Navigations-Einstellungen' : 'Navigation settings'}
+            title={lang === 'de' ? 'Navigations-Einstellungen' : 'Navigation settings'}
+            className="pointer-events-auto grid size-9 place-items-center rounded-full border border-line bg-surface/94 text-ink shadow-md backdrop-blur-xl"
+          >
+            <SlidersHorizontal className="size-4" />
+          </button>
         </div>
       )}
 
@@ -3335,30 +3367,6 @@ export function ChartScreen({
                 </button>
                 <button
                   type="button"
-                  onClick={toggleKeepAwake}
-                  aria-pressed={keepAwake}
-                  data-testid="wake-lock-toggle"
-                  className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3.5 text-xs font-semibold ${
-                    keepAwake ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'
-                  }`}
-                >
-                  <Sun className={`size-4 ${keepAwake ? '' : 'text-accent'}`} />
-                  {lang === 'de' ? 'Display aktiv' : 'Keep awake'}
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleAutoAdvance}
-                  aria-pressed={autoAdvance}
-                  data-testid="auto-advance-toggle"
-                  className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3.5 text-xs font-semibold ${
-                    autoAdvance ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'
-                  }`}
-                >
-                  <Navigation className={`size-4 ${autoAdvance ? '' : 'text-accent'}`} />
-                  {lang === 'de' ? 'Auto-Weiter' : 'Auto-advance'}
-                </button>
-                <button
-                  type="button"
                   onClick={startMeasure}
                   data-testid="measure-start"
                   className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink"
@@ -3577,6 +3585,54 @@ export function ChartScreen({
           </div>
         )}
 
+        {panel === 'navsettings' && (
+          <div className="space-y-2.5 text-sm" data-testid="nav-settings-sheet">
+            <button
+              type="button"
+              onClick={() => {
+                setCourseUp((cur) => {
+                  const next = !cur
+                  const map = mapRef.current
+                  if (map) {
+                    if (!next) map.easeTo({ bearing: 0, duration: 350 })
+                    else if (fix?.heading != null && Number.isFinite(fix.heading)) map.easeTo({ bearing: fix.heading, duration: 350 })
+                  }
+                  return next
+                })
+              }}
+              aria-pressed={courseUp}
+              data-testid="nav-settings-course-up"
+              className={`flex min-h-12 w-full items-center gap-2.5 rounded-2xl border px-3.5 text-left text-xs font-semibold ${courseUp ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'}`}
+            >
+              <Compass className="size-4 shrink-0" />
+              <span className="flex-1">{lang === 'de' ? 'Kurs oben' : 'Course-up'}</span>
+              <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold text-ink">{courseUp ? 'EIN' : 'AUS'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleAutoAdvance}
+              aria-pressed={autoAdvance}
+              data-testid="auto-advance-toggle"
+              className={`flex min-h-12 w-full items-center gap-2.5 rounded-2xl border px-3.5 text-left text-xs font-semibold ${autoAdvance ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'}`}
+            >
+              <Navigation className="size-4 shrink-0" />
+              <span className="flex-1">{lang === 'de' ? 'Auto-Weiter am Wegpunkt (100 m)' : 'Auto-advance at waypoint (100 m)'}</span>
+              <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold text-ink">{autoAdvance ? 'EIN' : 'AUS'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleKeepAwake}
+              aria-pressed={keepAwake}
+              data-testid="wake-lock-toggle"
+              className={`flex min-h-12 w-full items-center gap-2.5 rounded-2xl border px-3.5 text-left text-xs font-semibold ${keepAwake ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'}`}
+            >
+              <Sun className="size-4 shrink-0" />
+              <span className="flex-1">{lang === 'de' ? 'Display aktiv (Wake Lock)' : 'Keep screen awake (wake lock)'}</span>
+              <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold text-ink">{keepAwake ? 'EIN' : 'AUS'}</span>
+            </button>
+          </div>
+        )}
+
         {panel === 'anchor' && (
           <div className="space-y-3.5 text-sm">
             <div className="flex items-center justify-between rounded-2xl bg-surface-2 p-3.5 font-mono-num text-xs">
@@ -3641,6 +3697,11 @@ export function ChartScreen({
             </div>
             <p className="text-[11px] text-muted">
               Alarm ab 3 Fixes ausserhalb des Radius (Vorwarnung ab 80%). Bildschirm bleibt wach (Wake Lock). Ohne Gewähr.
+            </p>
+            <p className="text-[11px] font-semibold text-muted" data-testid="anchor-browser-note">
+              {lang === 'de'
+                ? 'Hinweis: Im Browser bleibt der Alarm nur bei eingeschaltetem Display aktiv (Wake Lock).'
+                : 'Note: In the browser, the alarm only stays active while the display is on (wake lock).'}
             </p>
           </div>
         )}

@@ -84,7 +84,7 @@ export function WeatherScreen({
   // Lago Maggiore state
   const [lagoWind, setLagoWind] = useState<WindNow | null>(null)
   const [lake, setLake] = useState<LakeNow | null>(null)
-  const [waterTemp, setWaterTemp] = useState<{ value: number; source: 'alplakes' | 'estimate' } | null>(null)
+  const [waterTemp, setWaterTemp] = useState<{ value: number; source: 'alplakes-live' | 'alplakes' } | null>(null)
   const [lakeConds, setLakeConds] = useState<LakeCondition[]>([])
   const [lakeForecast, setLakeForecast] = useState<LakeForecast | null>(null)
   const [lagoLoading, setLagoLoading] = useState(false)
@@ -336,10 +336,10 @@ export function WeatherScreen({
               <Thermometer className="size-3.5 text-teal" /> Wasser
             </div>
             <div className="mt-1.5 font-mono-num text-xl font-bold leading-tight">
-              {waterTemp ? `${waterTemp.value.toFixed(1)}°` : '–'}
+              {waterTemp ? `${lang === 'de' ? waterTemp.value.toFixed(1).replace('.', ',') : waterTemp.value.toFixed(1)}°` : '–'}
             </div>
             <p className="mt-0.5 truncate text-[10px] text-muted">
-              {waterTemp?.source === 'alplakes' ? 'Alplakes Live' : 'Schätzung'}
+              {waterTemp ? (waterTemp.source === 'alplakes-live' ? 'Alplakes Live' : 'Alplakes') : '–'}
             </p>
           </div>
 

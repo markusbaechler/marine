@@ -65,7 +65,7 @@ export function HomeLauncher({
   const [lagoWind, setLagoWind] = useState<WindNow | null>(null)
   const [lake, setLake] = useState<LakeNow | null>(null)
   const [waterTemp, setWaterTemp] = useState<number | null>(null)
-  const [waterSrc, setWaterSrc] = useState<'alplakes' | 'estimate' | null>(null)
+  const [waterSrc, setWaterSrc] = useState<'alplakes-live' | 'alplakes' | null>(null)
   const [lakeErr, setLakeErr] = useState(false)
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [pwaDismissed, setPwaDismissed] = useState<boolean>(() => {
@@ -125,7 +125,7 @@ export function HomeLauncher({
       })
     getWaterTemp()
       .then((wt) => {
-        if (!cancelled) {
+        if (!cancelled && wt) {
           setWaterTemp(wt.value)
           setWaterSrc(wt.source)
         }
@@ -301,11 +301,11 @@ export function HomeLauncher({
             <div className="rounded-2xl bg-surface-2 px-3 py-2">
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
                 {lang === 'de' ? 'Wasser' : 'Water'}
-                {waterSrc === 'alplakes' ? ' · Alplakes' : ''}
+                {waterSrc ? ' · Alplakes' : ''}
               </div>
               <div className="mt-0.5 inline-flex items-center gap-1.5 font-mono-num text-sm font-bold text-ink">
                 <Thermometer className="size-3.5 text-teal" />
-                {waterTemp != null ? `${waterTemp.toFixed(1)} °C` : '…'}
+                {waterTemp != null ? `${lang === 'de' ? waterTemp.toFixed(1).replace('.', ',') : waterTemp.toFixed(1)} °C` : '–'}
               </div>
             </div>
             <div className="rounded-2xl bg-surface-2 px-3 py-2">

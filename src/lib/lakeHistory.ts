@@ -403,3 +403,12 @@ export function pegelYDomain(current: number[], refs: PegelReferencePoint[], vis
   vmax += pad
   return { vmin, vmax }
 }
+
+/**
+ * Maximale Luecke, ueber die die Pegelkurve noch verbunden wird.
+ * 30 T (Stundenwerte): kurze Sensor-Ausfaelle bis 48 h werden ueberbrueckt, nur mehrtaegige Ausfaelle bleiben sichtbar getrennt.
+ * 90/360 T (Tageswerte): wie bisher 3 Tage.
+ */
+export function pegelMaxGapMs(range: PegelRange): number {
+  return range <= 30 ? 48 * 3600000 : 3 * 86400000
+}

@@ -12,6 +12,7 @@ import {
   previousYearDeltaCm,
   pickComparisonYears,
   seriesStats,
+  pegelMaxGapMs,
   splitGaps,
   toYoySeries,
   type PegelHistoryFile,
@@ -290,15 +291,7 @@ function PegelChart({ lang }: { lang: Lang }) {
               </g>
             ))}
             {bandPath && <path d={bandPath} fill={COL_HMAX} fillOpacity="0.06" stroke="none" data-testid="pegel-band" />}
-            {HW_LEVEL_MASL <= geom.vmax && HW_LEVEL_MASL >= geom.vmin && (
-              <g>
-                <line x1={PAD.l} x2={w - PAD.r} y1={geom.y(HW_LEVEL_MASL)} y2={geom.y(HW_LEVEL_MASL)} stroke="#dc2626" strokeDasharray="4 3" />
-                <text x={w - PAD.r} y={geom.y(HW_LEVEL_MASL) - 3} textAnchor="end" fontSize="9" fill="#dc2626">
-                  HW {num(HW_LEVEL_MASL, 2, lang)}
-                </text>
-              </g>
-            )}
-            {splitGaps(pts, range <= 30 ? 6 * 3600000 : 3 * 86400000).map((seg, si) => {
+            {splitGaps(pts, pegelMaxGapMs(range)).map((seg, si) => {
               const line = seg.map((p, i) => (i ? 'L' : 'M') + geom.x(p.t).toFixed(1) + ',' + geom.y(p.v).toFixed(1)).join(' ')
               const base = H - PAD.b
               const area = line + ' L' + geom.x(seg[seg.length - 1].t).toFixed(1) + ',' + base + ' L' + geom.x(seg[0].t).toFixed(1) + ',' + base + ' Z'
@@ -317,6 +310,25 @@ function PegelChart({ lang }: { lang: Lang }) {
             )}
             {show.prev && hasRefs && (
               <path d={refPath((i) => refs[i].prev?.v ?? null)} fill="none" stroke={COL_PREV} strokeWidth="1.7" strokeDasharray="5 3" strokeLinejoin="round" data-testid="pegel-line-prev" />
+            )}
+            {HW_LEVEL_MASL <= geom.vmax && HW_LEVEL_MASL >= geom.vmin && (
+              <g>
+                <line x1={PAD.l} x2={w - PAD.r} y1={geom.y(HW_LEVEL_MASL)} y2={geom.y(HW_LEVEL_MASL)} stroke="#dc2626" strokeDasharray="4 3" />
+                <rect
+                  x={PAD.l + 3}
+                  y={PAD.t}
+                  width={52}
+                  height={12}
+                  rx="4"
+                  fill="var(--surface)"
+                  fillOpacity="1"
+                  stroke="#dc2626"
+                  strokeOpacity="0.35"
+                />
+                <text x={PAD.l + 7} y={PAD.t + 9} textAnchor="start" fontSize="9" fontWeight="600" fill="#dc2626" data-testid="pegel-hw-label">
+                  HW {num(HW_LEVEL_MASL, 2, lang)}
+                </text>
+              </g>
             )}
             {/* letzter Wert */}
             <circle cx={geom.x(pts[pts.length - 1].t)} cy={geom.y(pts[pts.length - 1].v)} r="4" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />

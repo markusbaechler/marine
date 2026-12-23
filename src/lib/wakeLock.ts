@@ -31,3 +31,14 @@ export function shouldKeepScreenAwake(opts: {
 }): boolean {
   return Boolean(opts.userPref || opts.anchorWatching || opts.tripRecording)
 }
+
+/** Ereignis, damit Karte und Tools-Tab dieselben Navigations-/Display-Einstellungen teilen */
+export const NAV_PREFS_EVENT = 'marine:nav-prefs'
+
+export function notifyNavPrefs(): void {
+  try {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(NAV_PREFS_EVENT))
+  } catch {
+    // ignore
+  }
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Anchor,
   ArrowLeft,
@@ -18,6 +18,8 @@ import type { DisplayMode } from '../hooks/useThemeMode'
 import { isStaleVessel, VESSEL_COLORS, type AisStatus, type AisVessel, type VesselCategory } from '../lib/ais'
 import { distNm, type CoordFmt, type LatLon } from '../lib/geo'
 import type { Lang } from '../lib/i18n'
+import { notifyNavPrefs, readKeepAwakePref, saveKeepAwakePref } from '../lib/wakeLock'
+import { readAutoAdvancePref, saveAutoAdvancePref } from '../lib/autoAdvance'
 
 interface ShipsScreenProps {
   vessels: AisVessel[]
@@ -70,6 +72,28 @@ export function ShipsScreen({
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<VesselCategory | 'all'>('all')
   const [cacheNote, setCacheNote] = useState<string | null>(null)
+  const [toolsKeepAwake, setToolsKeepAwake] = useState<boolean>(() => readKeepAwakePref())
+  const [toolsAutoAdvance, setToolsAutoAdvance] = useState<boolean>(() => readAutoAdvancePref())
+  useEffect(() => {
+    const sync = () => {
+      setToolsKeepAwake(readKeepAwakePref())
+      setToolsAutoAdvance(readAutoAdvancePref())
+    }
+    window.addEventListener('marine:nav-prefs', sync)
+    return () => window.removeEventListener('marine:nav-prefs', sync)
+  }, [])
+  const toggleToolsKeepAwake = () => {
+    const next = !toolsKeepAwake
+    saveKeepAwakePref(next)
+    setToolsKeepAwake(next)
+    notifyNavPrefs()
+  }
+  const toggleToolsAutoAdvance = () => {
+    const next = !toolsAutoAdvance
+    saveAutoAdvancePref(next)
+    setToolsAutoAdvance(next)
+    notifyNavPrefs()
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -255,6 +279,52 @@ export function ShipsScreen({
       ) : (
         /* TOOLS TAB: Ankerwache, GPS/Manuelle Pos, Offline-Cache, Darstellung, Sprache, Einheiten */
         <div className="space-y-4">
+          {/* Navigation & Display: Display aktiv (Wake Lock) + Auto-Weiter am Wegpunkt */}
+          <div className="space-y-2.5 rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="tools-nav-display">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
+              {lang === 'de' ? 'Navigation & Display' : 'Navigation & display'}
+            </h2>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={toggleToolsKeepAwake}
+                aria-pressed={toolsKeepAwake}
+                data-testid="tools-wake-lock-toggle"
+                className={`flex min-h-12 items-center gap-3 rounded-2xl border px-4 text-left text-sm font-semibold ${toolsKeepAwake ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'}`}
+              >
+                <Sun className="size-5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div>{lang === 'de' ? 'Display aktiv (Wake Lock)' : 'Keep screen awake (wake lock)'}</div>
+                  <div className="text-xs font-normal opacity-80">
+                    {lang === 'de' ? 'Display bleibt beim Navigieren an' : 'Screen stays on while navigating'}
+                  </div>
+                </div>
+                <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold text-ink">{toolsKeepAwake ? 'EIN' : 'AUS'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleToolsAutoAdvance}
+                aria-pressed={toolsAutoAdvance}
+                data-testid="tools-auto-advance-toggle"
+                className={`flex min-h-12 items-center gap-3 rounded-2xl border px-4 text-left text-sm font-semibold ${toolsAutoAdvance ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface-2 text-ink'}`}
+              >
+                <Navigation className="size-5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div>{lang === 'de' ? 'Auto-Weiter am Wegpunkt (100 m)' : 'Auto-advance at waypoint (100 m)'}</div>
+                  <div className="text-xs font-normal opacity-80">
+                    {lang === 'de' ? 'Bei Ankunft automatisch zum nächsten Wegpunkt' : 'Advance to the next waypoint on arrival'}
+                  </div>
+                </div>
+                <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold text-ink">{toolsAutoAdvance ? 'EIN' : 'AUS'}</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-muted">
+              {lang === 'de'
+                ? 'Hinweis: Im Browser bleibt der Ankerwachen-Alarm nur bei eingeschaltetem Display aktiv (Wake Lock).'
+                : 'Note: In the browser, the anchor watch alarm only stays active while the display is on (wake lock).'}
+            </p>
+          </div>
+
           {/* Quick Navigation Tools */}
           <div className="space-y-2.5 rounded-3xl border border-line bg-surface p-4 shadow-xs">
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Bord-Werkzeuge</h2>
