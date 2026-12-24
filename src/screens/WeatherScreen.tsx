@@ -16,6 +16,7 @@ import {
 import { TideChart } from '../components/TideChart'
 import { LakeHistoryCard } from '../components/LakeHistoryCard'
 import { LagoDailyForecastCard, LagoRainTodayCard, LagoWindTodayCard } from '../components/LagoBriefingCards'
+import { WindHistoryCard } from '../components/WindHistoryCard'
 import { fetchLagoBriefing, weatherLabel, type LagoBriefingData } from '../lib/lagoBriefing'
 import { fetchLagoStormStatus, type LagoStormStatus } from '../lib/lagoWarning'
 import { SeaMeteogram } from '../components/SeaMeteogram'
@@ -333,6 +334,9 @@ export function WeatherScreen({
 
         {/* 2. Windentwicklung heute */}
         {briefing && <LagoWindTodayCard data={briefing} lang={lang} />}
+
+        {/* Gemessener Wind der letzten 72 h / 7 T / 30 T (MeteoSwiss SMN) als Referenz */}
+        <WindHistoryCard lang={lang} />
 
         {/* 3. Niederschlag & Gewitter heute + Sprung zum Regenradar */}
         {briefing && (

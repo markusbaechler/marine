@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prebuild": "node scripts/fetch-lago-watertemp.mjs && node scripts/fetch-lago-pegel-history.mjs"
+    "prebuild": "node scripts/fetch-lago-watertemp.mjs && node scripts/fetch-lago-pegel-history.mjs && node scripts/fetch-lago-wind-history.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
