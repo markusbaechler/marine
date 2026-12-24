@@ -144,3 +144,20 @@ export function formatSpeed(kn: number, revier: Revier): string {
   }
   return `${kn.toFixed(1)} kn`
 }
+
+/**
+ * Abstand (km) eines Punkts zur Lago-Maggiore-Bounding-Box (0 = innerhalb).
+ * Verhindert, dass ein weit entfernter GPS-Fix die Lago-Karte «entführt».
+ */
+export function distanceToLagoKm(lat: number, lon: number): number {
+  const cLat = Math.min(Math.max(lat, LAGO_BOUNDS.south), LAGO_BOUNDS.north)
+  const cLon = Math.min(Math.max(lon, LAGO_BOUNDS.west), LAGO_BOUNDS.east)
+  return haversineM(lat, lon, cLat, cLon) / 1000
+}
+
+export const LAGO_NEAR_KM = 30
+
+/** true, wenn die Position auf oder nahe (< 30 km) dem Lago Maggiore liegt */
+export function isNearLagoMaggiore(lat: number, lon: number, maxKm = LAGO_NEAR_KM): boolean {
+  return distanceToLagoKm(lat, lon) <= maxKm
+}

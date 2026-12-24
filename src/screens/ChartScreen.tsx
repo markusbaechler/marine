@@ -61,6 +61,7 @@ import {
   formatDistance,
   formatLatLon,
   formatSpeed,
+  isNearLagoMaggiore,
   parseCoords,
   reciprocalDeg,
   type CoordFmt,
@@ -327,6 +328,8 @@ export function ChartScreen({
   const [center, setCenter] = useState<LatLon>(revier === 'lago' ? LAGO_START : KIEL_START)
   const [follow, setFollow] = useState(false)
   const autoCenteredRef = useRef(false)
+  // Lago: Nutzer hat die Lago-Karte selbst verschoben/gesucht oder bewusst per GPS/«Hier» positioniert
+  const lagoUserMovedRef = useRef(false)
   const userMovedMapRef = useRef(false)
   const [secureCtx] = useState(() => typeof window === 'undefined' || window.isSecureContext !== false)
   const [gpsMsgDismissed, setGpsMsgDismissed] = useState(false)
@@ -543,7 +546,12 @@ export function ChartScreen({
     }
     scaleCtrlRef.current?.setUnit(revier === 'lago' ? 'metric' : 'nautical')
     setChartStyleState(readChartStyle(revier))
-    const saved = revierViewsRef.current[revier]
+    setFollow(false)
+    let saved = revierViewsRef.current[revier]
+    if (revier === 'lago' && !lagoUserMovedRef.current && !isNearLagoMaggiore(saved.center[1], saved.center[0])) {
+      saved = { center: [LAGO_START.lon, LAGO_START.lat], zoom: 10.6 }
+      revierViewsRef.current.lago = saved
+    }
     map.jumpTo({ center: saved.center, zoom: saved.zoom })
   }, [revier])
 
@@ -910,6 +918,7 @@ export function ChartScreen({
     map.on('dragstart', () => {
       setFollow(false)
       userMovedMapRef.current = true
+      if (revierRef.current === 'lago') lagoUserMovedRef.current = true
     })
 
     const ro = new ResizeObserver(() => {
@@ -933,7 +942,17 @@ export function ChartScreen({
   // Resize MapLibre cleanly whenever chart tab becomes visible (fixes display:none mount)
   useEffect(() => {
     if (!visible || !mapReady || !mapRef.current) return
-    mapRef.current.resize()
+    const map = mapRef.current
+    map.resize()
+    // Lago: Falls ein entfernter GPS-Fix die (versteckt gemountete) Karte weggezogen hat,
+    // beim Einblenden wieder auf den Lago Maggiore zentrieren – ausser der Nutzer hat selbst bewegt.
+    if (revierRef.current === 'lago' && !lagoUserMovedRef.current) {
+      const c = map.getCenter()
+      if (!isNearLagoMaggiore(c.lat, c.lng)) {
+        setFollow(false)
+        map.jumpTo({ center: [LAGO_START.lon, LAGO_START.lat], zoom: 10.6 })
+      }
+    }
     const raf = requestAnimationFrame(() => mapRef.current?.resize())
     return () => cancelAnimationFrame(raf)
   }, [visible, mapReady])
@@ -1221,6 +1240,8 @@ export function ChartScreen({
     if (!fix || autoCenteredRef.current || !mapReady || !mapRef.current) return
     autoCenteredRef.current = true
     if (manualFix || userMovedMapRef.current) return
+    // Lago: entfernter GPS-Fix (z. B. nach einem Ausflug in die Meerkarte) darf die Lago-Karte nicht wegziehen
+    if (revierRef.current === 'lago' && !isNearLagoMaggiore(fix.lat, fix.lon)) return
     setFollow(true)
     mapRef.current.flyTo({ center: [fix.lon, fix.lat], zoom: Math.max(mapRef.current.getZoom(), 12.5), duration: 900 })
   }, [fix, mapReady, manualFix])
@@ -1231,7 +1252,9 @@ export function ChartScreen({
     if (!map || !mapReady || userInteractingRef.current) return
     const hdg = fix?.heading
     const validCog = hdg != null && Number.isFinite(hdg) && (fix?.speedKn == null || fix.speedKn >= 0.4)
-    if (follow && fix) {
+    const lagoBlocksFollow =
+      revierRef.current === 'lago' && !!fix && !lagoUserMovedRef.current && !isNearLagoMaggiore(fix.lat, fix.lon)
+    if (follow && fix && !lagoBlocksFollow) {
       map.easeTo({ center: [fix.lon, fix.lat], ...(courseUp && validCog ? { bearing: hdg } : {}), duration: 400 })
     } else if (courseUp && validCog) {
       map.easeTo({ bearing: hdg, duration: 400 })
@@ -2024,6 +2047,7 @@ export function ChartScreen({
       setSearchResults([{ name: `Koordinate ${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}`, lat: coords.lat, lon: coords.lon }])
       mapRef.current?.flyTo({ center: [coords.lon, coords.lat], zoom: 12.5 })
       userMovedMapRef.current = true
+      if (revierRef.current === 'lago') lagoUserMovedRef.current = true
       setFollow(false)
       setSearchOpen(false)
       setSearchResults([])
@@ -2388,7 +2412,15 @@ export function ChartScreen({
 
   return (
     <div className={`relative h-full w-full overflow-hidden bg-app ${navHudVisible ? 'chart-nav-hud' : ''}${chartStyle === 'satellite' ? ' chart-satellite' : ''}`}>
-      <div ref={mapContainerRef} className="h-full w-full" />
+            <div
+        ref={mapContainerRef}
+        className="h-full w-full"
+        data-testid="map-container"
+        data-revier={revier}
+        data-center-lat={mapRef.current ? mapRef.current.getCenter().lat.toFixed(5) : undefined}
+        data-center-lon={mapRef.current ? mapRef.current.getCenter().lng.toFixed(5) : undefined}
+        data-zoom={mapRef.current ? mapRef.current.getZoom().toFixed(2) : undefined}
+      />
       <canvas ref={precipCanvasRef} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
       <canvas ref={windCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
 
@@ -2619,6 +2651,7 @@ export function ChartScreen({
                     onClick={() => {
                       mapRef.current?.flyTo({ center: [r.lon, r.lat], zoom: 12.5 })
                       userMovedMapRef.current = true
+      if (revierRef.current === 'lago') lagoUserMovedRef.current = true
                       setFollow(false)
                       setSearchOpen(false)
                       setSearchResults([])
@@ -3165,8 +3198,31 @@ export function ChartScreen({
         </div>
       )}
 
-      {/* Bottom-Right Thumb Cluster: Exactly 2 Clean 48px Glass Buttons (GPS + Layers) */}
+      {/* Bottom-Right Thumb Cluster: Ankerwache + GPS/Position (+ Route auf Meer) + Ebenen */}
       <div className={'absolute right-3 z-20 flex flex-col gap-2.5 ' + (dockVisible ? 'bottom-[5.1rem]' : 'bottom-4')}>
+        <button
+          type="button"
+          onClick={() => setPanel((p) => (p === 'anchor' ? null : 'anchor'))}
+          aria-label={t.anchorWatch}
+          title={t.anchorWatch}
+          aria-pressed={panel === 'anchor'}
+          data-testid="anchor-watch-button"
+          data-watching={anchor.watching ? 'true' : 'false'}
+          className={'relative grid size-12 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-transform active:scale-95 ' + (
+            anchor.watching
+              ? anchor.status === 'warn' || anchor.status === 'breach'
+                ? 'border-[var(--bad)] bg-surface/94 text-bad ring-2 ring-[var(--bad)]'
+                : 'border-[var(--good,#16a34a)] bg-surface/94 text-good ring-2 ring-emerald-500'
+              : panel === 'anchor'
+                ? 'border-[var(--accent)] bg-accent'
+                : 'border-line bg-surface/94 text-ink'
+          )}
+        >
+          <Anchor className="size-5" />
+          {anchor.watching && (
+            <span className={'absolute top-1.5 right-1.5 size-2.5 rounded-full ring-2 ring-[var(--surface)] ' + (anchor.status === 'warn' || anchor.status === 'breach' ? 'bg-bad' : 'bg-good')} />
+          )}
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -3174,6 +3230,7 @@ export function ChartScreen({
             setGpsMsgDismissed(false)
             if (fix) {
               // Follow-Me (wieder) aktivieren und auf die Position zentrieren
+              if (revierRef.current === 'lago') lagoUserMovedRef.current = true
               setFollow(true)
               mapRef.current?.flyTo({ center: [fix.lon, fix.lat], zoom: Math.max(mapRef.current.getZoom(), 13), duration: 700 })
             } else if (gpsEnabled && follow) {
@@ -3463,6 +3520,7 @@ export function ChartScreen({
                 type="button"
                 onClick={() => {
                   setManualFix(center)
+                  if (revierRef.current === 'lago') lagoUserMovedRef.current = true
                   setPanel(null)
                 }}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-line bg-surface-2 px-4 font-semibold text-ink"
