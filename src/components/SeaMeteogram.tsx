@@ -195,7 +195,7 @@ export function SeaMeteogram({ hourly, days, lang }: SeaMeteogramProps) {
           <span className="font-bold text-ink">
             {de ? 'Wind' : 'Wind'} {cur.windKn} kn {cardinal(cur.windDir)}
           </span>
-          <span className="text-amber-600 dark:text-amber-400">
+          <span className="text-amber-600">
             {de ? 'Böen' : 'Gusts'} {cur.gustKn}
           </span>
           {cur.waveHeightM != null && (

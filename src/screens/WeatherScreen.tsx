@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import { TideChart } from '../components/TideChart'
 import { LakeHistoryCard } from '../components/LakeHistoryCard'
+import { LagoDailyForecastCard, LagoRainTodayCard, LagoWindTodayCard } from '../components/LagoBriefingCards'
+import { fetchLagoBriefing, weatherLabel, type LagoBriefingData } from '../lib/lagoBriefing'
 import { fetchLagoStormStatus, type LagoStormStatus } from '../lib/lagoWarning'
 import { SeaMeteogram } from '../components/SeaMeteogram'
 import { ModelCompareCard } from '../components/ModelCompareCard'
@@ -89,6 +91,7 @@ export function WeatherScreen({
   const [lakeForecast, setLakeForecast] = useState<LakeForecast | null>(null)
   const [lagoLoading, setLagoLoading] = useState(false)
   const [stormStatus, setStormStatus] = useState<LagoStormStatus | null>(null)
+  const [briefing, setBriefing] = useState<LagoBriefingData | null>(null)
   const [lagoError, setLagoError] = useState<string | null>(null)
 
   // Sea state
@@ -114,13 +117,15 @@ export function WeatherScreen({
     setLagoLoading(true)
     setLagoError(null)
     try {
-      const [w, l, wt, conds, fc] = await Promise.allSettled([
+      const [w, l, wt, conds, fc, br] = await Promise.allSettled([
         fetchWind(LOCARNO),
         fetchLake(LOCARNO),
         getWaterTemp(),
         fetchLakeConditions(),
         fetchLakeForecast(),
+        fetchLagoBriefing(),
       ])
+      if (br.status === 'fulfilled') setBriefing(br.value)
       if (w.status === 'fulfilled') setLagoWind(w.value)
       if (l.status === 'fulfilled') setLake(l.value)
       if (wt.status === 'fulfilled') setWaterTemp(wt.value)
@@ -185,10 +190,10 @@ export function WeatherScreen({
   if (revier === 'lago') {
     const levelColor =
       lagoWind?.level === 'bad'
-        ? 'border-red-500/60 bg-red-500/10'
+        ? 'border-bad/60'
         : lagoWind?.level === 'warn'
-          ? 'border-amber-500/60 bg-amber-500/10'
-          : 'border-emerald-500/60 bg-emerald-500/10'
+          ? 'border-warn/60'
+          : 'border-line'
 
     const badgeColor =
       lagoWind?.level === 'bad'
@@ -235,13 +240,23 @@ export function WeatherScreen({
         )}
 
         {/* Hero Wind-Ampel */}
-        <div className={`rounded-3xl border p-5 shadow-xs ${levelColor}`}>
+        <div className={`rounded-3xl border bg-surface p-5 shadow-xs ${levelColor}`} data-testid="lago-now-card">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
+              <p className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
+                <span className="grid size-5 place-items-center rounded-full bg-accent text-[11px] font-bold text-[var(--accent-fg)]">1</span>
+                {lang === 'de' ? 'Seewetter aktuell (heute)' : 'Current lake weather (today)'}
+              </p>
               <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${badgeColor}`}>
                 {lagoWind?.headline ?? t.loading}
               </span>
-              <p className="mt-2 text-sm font-medium text-ink">{lagoWind?.subline}</p>
+              {briefing?.current.tempC != null && (
+                <p className="mt-2 font-mono-num text-sm font-bold text-ink" data-testid="lago-now-weather">
+                  <span aria-hidden="true">{briefing.current.weatherCode != null ? weatherEmoji(briefing.current.weatherCode) + ' ' : ''}</span>
+                  {briefing.current.tempC} °C · {weatherLabel(briefing.current.weatherCode, lang === 'de')}
+                </p>
+              )}
+              <p className="mt-1 text-sm font-medium text-ink">{lagoWind?.subline}</p>
               {lagoWind?.localContext && <p className="mt-1 text-xs text-muted">{lagoWind.localContext}</p>}
             </div>
             {lagoWind && (
@@ -267,18 +282,18 @@ export function WeatherScreen({
             className={
               'flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs shadow-xs ' +
               (stormStatus.level === 'storm'
-                ? 'border-red-500/50 bg-red-500/12 text-red-900 dark:text-red-200'
+                ? 'tone-bad'
                 : stormStatus.level === 'strong_wind'
-                  ? 'border-amber-500/50 bg-amber-500/12 text-amber-950 dark:text-amber-200'
-                  : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200')
+                  ? 'tone-warn'
+                  : 'tone-good')
             }
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 font-bold">
                 {stormStatus.level === 'none' ? (
-                  <ShieldCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <ShieldCheck className="size-4 shrink-0" />
                 ) : (
-                  <AlertTriangle className={`size-4 shrink-0 ${stormStatus.level === 'storm' ? 'text-red-600' : 'text-amber-600'}`} />
+                  <AlertTriangle className="size-4 shrink-0" />
                 )}
                 <span>
                   {stormStatus.level === 'storm'
@@ -294,7 +309,7 @@ export function WeatherScreen({
                         : 'No strong-wind or storm signs'}
                 </span>
               </div>
-              <p className="mt-0.5 text-[11px] opacity-80">
+              <p className="mt-0.5 text-[11px] font-medium">
                 {stormStatus.peakGustKn != null && stormStatus.peakStation
                   ? `${stormStatus.peakStation}: Böen ${stormStatus.peakGustKn} kn`
                   : ''}
@@ -308,13 +323,34 @@ export function WeatherScreen({
               href={stormStatus.officialUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-current/25 bg-surface/80 px-2.5 py-1.5 text-[11px] font-bold text-ink"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold text-ink"
             >
-              {lang === 'de' ? 'MeteoSwiss' : 'MeteoSwiss'}
+              MeteoSwiss
               <ExternalLink className="size-3" />
             </a>
           </div>
         )}
+
+        {/* 2. Windentwicklung heute */}
+        {briefing && <LagoWindTodayCard data={briefing} lang={lang} />}
+
+        {/* 3. Niederschlag & Gewitter heute + Sprung zum Regenradar */}
+        {briefing && (
+          <LagoRainTodayCard
+            data={briefing}
+            lang={lang}
+            onOpenRadar={onOpenChartLayer ? () => onOpenChartLayer('radar') : undefined}
+          />
+        )}
+
+        {/* 4. Prognose naechste Tage */}
+        {briefing && <LagoDailyForecastCard data={briefing} lang={lang} />}
+
+        {/* 5. See & Boot: Pegel, Wasser, Tank, Verlauf, Fahrt eintragen */}
+        <h2 className="flex items-center gap-2 px-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted" data-testid="lago-see-boot">
+          <span className="grid size-5 place-items-center rounded-full bg-accent text-[11px] font-bold text-[var(--accent-fg)]">5</span>
+          {lang === 'de' ? 'See & Boot' : 'Lake & boat'}
+        </h2>
 
         {/* 3 Key Departure KPIs: BAFU Pegel, Alplakes Wassertemp, Tank */}
         <div className="grid grid-cols-3 gap-2.5">
@@ -621,7 +657,7 @@ export function WeatherScreen({
             <div
               className={
                 'mt-1 whitespace-nowrap text-[11px] font-semibold ' +
-                (pressureTrend.fastDrop ? 'text-red-600 dark:text-red-400' : 'text-muted')
+                (pressureTrend.fastDrop ? 'text-red-600' : 'text-muted')
               }
             >
               {pressureTrend.arrow}{' '}
@@ -637,7 +673,7 @@ export function WeatherScreen({
           <div className="mt-3 space-y-1.5 rounded-2xl border border-line/70 bg-surface/90 p-3 text-xs" data-testid="best-window-box">
             {seaAnalysis.bestWindow ? (
               <div className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
                     {de ? 'Bestes Wetterfenster (72 h)' : 'Best Weather Window (72 h)'}

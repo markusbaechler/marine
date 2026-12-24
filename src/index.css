@@ -30,6 +30,19 @@
   --good: #15803d;
   --warn: #b45309;
   --bad: #b91c1c;
+  /* Semantische Textfarben auf getoenten Flaechen: im Hellen immer dunkle, kontrastreiche Schrift */
+  --good-ink: #065f46;
+  --warn-ink: #92400e;
+  --bad-ink: #991b1b;
+  --info-ink: #0f3d66;
+  --good-bg: #ecfdf5;
+  --warn-bg: #fffbeb;
+  --bad-bg: #fef2f2;
+  --info-bg: #eff6ff;
+  --good-line: #6ee7b7;
+  --warn-line: #fcd34d;
+  --bad-line: #fca5a5;
+  --info-line: #93c5fd;
   --map-filter: none;
 }
 
@@ -46,6 +59,18 @@
   --good: #3fb56e;
   --warn: #f2b705;
   --bad: #e5484d;
+  --good-ink: #a7f3d0;
+  --warn-ink: #fde68a;
+  --bad-ink: #fecaca;
+  --info-ink: #dbeafe;
+  --good-bg: #0d2f2a;
+  --warn-bg: #2e2610;
+  --bad-bg: #33151a;
+  --info-bg: #102a44;
+  --good-line: #2f7d5a;
+  --warn-line: #8a6d12;
+  --bad-line: #8f3038;
+  --info-line: #2d5a86;
   --map-filter: brightness(0.78) contrast(1.06);
 }
 
@@ -63,6 +88,18 @@
   --good: #a82424;
   --warn: #d32f2f;
   --bad: #ff3b30;
+  --good-ink: #e53935;
+  --warn-ink: #ff5252;
+  --bad-ink: #ff6b6b;
+  --info-ink: #e53935;
+  --good-bg: #0c0000;
+  --warn-bg: #140000;
+  --bad-bg: #1c0000;
+  --info-bg: #0c0000;
+  --good-line: #4a0a0a;
+  --warn-line: #6a0f0f;
+  --bad-line: #8a1414;
+  --info-line: #4a0a0a;
   --map-filter: invert(0.92) grayscale(1) sepia(1) hue-rotate(-52deg) saturate(3.2) brightness(0.38) contrast(1.18);
 }
 
@@ -263,3 +300,30 @@ body,
 :root { --temp-cur: #0284c7; --temp-prev: #94a3b8; }
 [data-mode="dusk"] { --temp-cur: #38bdf8; --temp-prev: #94a3b8; }
 [data-mode="night"] { --temp-cur: #ff5252; --temp-prev: #8a3a3a; }
+
+/* Getoente Status-Flaechen mit kontrastreicher Schrift in allen Anzeigemodi */
+.tone-good { background: var(--good-bg); border-color: var(--good-line); color: var(--good-ink); }
+.tone-warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.tone-bad { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad-ink); }
+.tone-info { background: var(--info-bg); border-color: var(--info-line); color: var(--info-ink); }
+
+/*
+ * Tailwinds dark:-Variante folgt der Systemeinstellung, nicht dem App-Modus (Hell/Daemmerung/Nacht).
+ * Bei dunklem System und App-Modus "Hell" wurde sonst helle Schrift auf hellem Grund gezeigt.
+ * Deshalb hier an [data-mode] gebunden.
+ */
+[data-mode="dusk"] .text-emerald-600,
+[data-mode="dusk"] .text-emerald-700 { color: #6ee7b7; }
+[data-mode="dusk"] .text-amber-500,
+[data-mode="dusk"] .text-amber-600,
+[data-mode="dusk"] .text-amber-800 { color: #fcd34d; }
+[data-mode="dusk"] .text-red-600,
+[data-mode="dusk"] .text-red-700 { color: #fca5a5; }
+[data-mode="night"] .text-emerald-600,
+[data-mode="night"] .text-emerald-700,
+[data-mode="night"] .text-amber-500,
+[data-mode="night"] .text-amber-600,
+[data-mode="night"] .text-amber-800,
+[data-mode="night"] .text-red-600,
+[data-mode="night"] .text-red-700,
+[data-mode="night"] .text-sky-600 { color: #e53935; }

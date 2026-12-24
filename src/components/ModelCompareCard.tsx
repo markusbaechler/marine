@@ -107,18 +107,18 @@ export function ModelCompareCard({
     const half = Math.max(1, Math.round(cmp.avgSpread48Kn / 2))
     if (cmp.consensus === 'high') {
       return {
-        cls: 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40',
+        cls: 'bg-emerald-600/15 text-emerald-700 border-emerald-500/40',
         text: de ? `Hohe Einigkeit (±${half} kn)` : `High agreement (±${half} kn)`,
       }
     }
     if (cmp.consensus === 'medium') {
       return {
-        cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40',
+        cls: 'bg-amber-500/15 text-amber-800 border-amber-500/40',
         text: de ? `Mittlere Streuung (±${half} kn)` : `Moderate spread (±${half} kn)`,
       }
     }
     return {
-      cls: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/40',
+      cls: 'bg-red-500/15 text-red-700 border-red-500/40',
       text: de ? `Modelle uneinig (±${half} kn)` : `Models disagree (±${half} kn)`,
     }
   }, [cmp, de])
@@ -411,7 +411,7 @@ export function ModelCompareCard({
                         className={
                           'ml-auto shrink-0 rounded-full border px-2 py-0.5 font-mono-num text-[11px] font-semibold ' +
                           (r.isOutlier
-                            ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                            ? 'border-amber-500/50 bg-amber-500/10 text-amber-600'
                             : 'border-line text-muted')
                         }
                         title={de ? 'Abweichung zum Schnitt (48 h)' : 'Deviation from average (48 h)'}
@@ -492,7 +492,7 @@ export function ModelCompareCard({
                           className={
                             'py-2 pl-1.5 text-right font-semibold ' +
                             (r.isOutlier
-                              ? 'text-amber-600 dark:text-amber-400'
+                              ? 'text-amber-600'
                               : 'text-muted')
                           }
                         >

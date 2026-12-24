@@ -2981,7 +2981,7 @@ export function ChartScreen({
               className="flex min-w-0 flex-col items-center justify-center px-1 text-center"
               data-testid="hud-brg"
             >
-              <span className="text-[9px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400" style={{ color: 'var(--brg-accent, #0284c7)' }}>
+              <span className="text-[9px] font-extrabold uppercase tracking-wider text-sky-600" style={{ color: 'var(--brg-accent, #0284c7)' }}>
                 {lang === 'de' ? 'Zielkurs' : 'BRG'}
               </span>
               <span className="font-mono-num text-xl font-extrabold leading-none tabular-nums" style={{ color: 'var(--brg-accent, #0284c7)' }}>
@@ -3078,7 +3078,7 @@ export function ChartScreen({
               aria-label={lang === 'de' ? 'Navigations-Einstellungen' : 'Navigation settings'}
               data-testid="wake-lock-badge"
               title={lang === 'de' ? 'Display bleibt aktiv' : 'Screen stays awake'}
-              className="pointer-events-auto inline-flex min-h-10 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/94 px-2.5 text-[11px] font-bold text-emerald-700 shadow-md backdrop-blur-xl dark:text-emerald-400"
+              className="pointer-events-auto inline-flex min-h-10 items-center gap-1 rounded-full border border-emerald-500/40 bg-surface/94 px-2.5 text-[11px] font-bold text-emerald-700 shadow-md backdrop-blur-xl"
             >
               <Sun className="size-3" />
               {lang === 'de' ? 'Wach' : 'Awake'}
@@ -3810,7 +3810,7 @@ export function ChartScreen({
                 <div className="text-muted">Status</div>
                 <div className="text-sm font-bold uppercase">{anchor.status}</div>
                 {anchor.watching && (
-                  <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400" data-testid="anchor-wake-badge">
+                  <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700" data-testid="anchor-wake-badge">
                     <Sun className="size-3" /> {wakeLocked ? (lang === 'de' ? 'Display aktiv' : 'Screen awake') : (lang === 'de' ? 'Wachhalter an' : 'Wake lock on')}
                   </div>
                 )}
