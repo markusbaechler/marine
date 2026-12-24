@@ -132,3 +132,133 @@ describe('Multi-Model Parsing & Konsens', () => {
     expect(cmp.consensus).toBe('high')
   })
 })
+
+import {
+  buildSeaHeroVerdict,
+  formatModelBenchmark,
+  seaHourWindowBand,
+  seaPressureBadge,
+  summarizeSeaRain,
+} from './seaBriefing'
+import type { SeaWeatherHour } from './liveData'
+
+function makeSeaHour(hourOffset: number, overrides: Partial<SeaWeatherHour> = {}): SeaWeatherHour {
+  const h = (12 + hourOffset) % 24
+  const day = 24 + Math.floor((12 + hourOffset) / 24)
+  return {
+    time: `2026-12-${String(day).padStart(2, '0')}T${String(h).padStart(2, '0')}:00`,
+    tempC: 10,
+    windKn: 8,
+    gustKn: 11,
+    windDir: 270,
+    precipMm: 0,
+    precipProb: 0,
+    cloudCover: 20,
+    weatherCode: 1,
+    pressureHpa: 1018,
+    waveHeightM: 0.4,
+    wavePeriodS: 4.0,
+    waveDir: 270,
+    ...overrides,
+  }
+}
+
+describe('Meer Briefing Redesign helpers', () => {
+  it('classifies seaHourWindowBand across wind, gust and wave thresholds', () => {
+    expect(seaHourWindowBand(10, 14, 0.6)).toBe('calm')
+    expect(seaHourWindowBand(16, 20, 0.8)).toBe('fresh')
+    expect(seaHourWindowBand(10, 14, 1.4)).toBe('fresh')
+    expect(seaHourWindowBand(23, 28, 1.0)).toBe('strong')
+    expect(seaHourWindowBand(12, 31, 0.9)).toBe('strong')
+    expect(seaHourWindowBand(12, 16, 2.2)).toBe('strong')
+  })
+
+  it('builds calm sea hero verdict with unified peak gust and wave', () => {
+    const hours = Array.from({ length: 24 }, (_, i) => makeSeaHour(i, { windKn: 9, gustKn: 12, waveHeightM: 0.7 }))
+    const v = buildSeaHeroVerdict({ currentWindKn: 8, currentGustKn: 11, currentWaveM: 0.6, hours24: hours, de: true })
+    expect(v.severity).toBe('calm')
+    expect(v.peakGustKn).toBe(12)
+    expect(v.text).toContain('Ruhige See')
+    expect(v.text).toContain('12 kn')
+    expect(v.text).toContain('0,7 m')
+  })
+
+  it('builds calm-now storm-later verdict with unified peak gust', () => {
+    const hours = Array.from({ length: 24 }, (_, i) =>
+      makeSeaHour(i, i >= 8 ? { windKn: 29, gustKn: 38, waveHeightM: 2.3 } : { windKn: 8, gustKn: 11, waveHeightM: 0.5 })
+    )
+    const v = buildSeaHeroVerdict({ currentWindKn: 8, currentGustKn: 11, currentWaveM: 0.5, hours24: hours, de: true })
+    expect(v.severity).toBe('storm')
+    expect(v.peakGustKn).toBe(38)
+    expect(v.text).toContain('Gut fahrbar bis 19:00')
+    expect(v.text).toContain('Ab 20:00 Sturm bis 38 kn')
+  })
+
+  it('builds fast-pressure-drop verdict when wind is still calm', () => {
+    const hours = Array.from({ length: 24 }, (_, i) => makeSeaHour(i, { windKn: 8, gustKn: 12 }))
+    const v = buildSeaHeroVerdict({
+      currentWindKn: 8,
+      currentGustKn: 11,
+      currentWaveM: 0.4,
+      fastPressureDrop: true,
+      hours24: hours,
+      de: true,
+    })
+    expect(v.severity).toBe('fresh')
+    expect(v.text).toContain('Luftdruck fällt rasch')
+  })
+
+  it('formats 6-model benchmark cleanly for high vs low consensus', () => {
+    const high = formatModelBenchmark(
+      {
+        bands: [],
+        rows: [
+          { id: 'ecmwf_ifs025', label: 'ECMWF', short: 'ECMWF', color: '#000', available: true, nowWindKn: 10, max24WindKn: 12, max72WindKn: 14, max24GustKn: 16, max72GustKn: 18, precip72Mm: 0, deviationKn: 0, isOutlier: false },
+          { id: 'gfs_seamless', label: 'GFS', short: 'GFS', color: '#000', available: true, nowWindKn: 10, max24WindKn: 13, max72WindKn: 15, max24GustKn: 17, max72GustKn: 19, precip72Mm: 0, deviationKn: 0.5, isOutlier: false },
+        ],
+        availableCount: 6,
+        avgSpread48Kn: 2.0,
+        maxSpread48Kn: 4.0,
+        consensus: 'high',
+      },
+      true
+    )
+    expect(high).toBe('6 Modelle einig')
+
+    const low = formatModelBenchmark(
+      {
+        bands: [],
+        rows: [
+          { id: 'ecmwf_ifs025', label: 'ECMWF', short: 'ECMWF', color: '#000', available: true, nowWindKn: 10, max24WindKn: 11, max72WindKn: 14, max24GustKn: 16, max72GustKn: 18, precip72Mm: 0, deviationKn: -3, isOutlier: true },
+          { id: 'gfs_seamless', label: 'GFS', short: 'GFS', color: '#000', available: true, nowWindKn: 15, max24WindKn: 18, max72WindKn: 22, max24GustKn: 25, max72GustKn: 29, precip72Mm: 2, deviationKn: 3, isOutlier: true },
+        ],
+        availableCount: 6,
+        avgSpread48Kn: 12,
+        maxSpread48Kn: 15,
+        consensus: 'low',
+      },
+      true
+    )
+    expect(low).toBe('Modelle: 11–18 kn (24 h)')
+  })
+
+  it('summarizes dry, rain and thunderstorm windows and pressure badge', () => {
+    const dry = summarizeSeaRain([makeSeaHour(0), makeSeaHour(1)], true)
+    expect(dry.title).toBe('Trocken')
+
+    const rain = summarizeSeaRain([makeSeaHour(0), makeSeaHour(3, { precipMm: 1.4 })], true)
+    expect(rain.title).toBe('Ab 15:00')
+
+    const storm = summarizeSeaRain([makeSeaHour(0), makeSeaHour(2, { weatherCode: 95, precipMm: 3.2 })], true)
+    expect(storm.title).toBe('Gewitter 14:00')
+
+    expect(seaPressureBadge({ currentHpa: 1005, delta3h: -3.5, arrow: '↘', fastDrop: true }, true)).toEqual({
+      label: 'Rascher Abfall',
+      tone: 'bad',
+    })
+    expect(seaPressureBadge({ currentHpa: 1020, delta3h: 0.2, arrow: '→', fastDrop: false }, true)).toEqual({
+      label: 'Stabil',
+      tone: 'good',
+    })
+  })
+})

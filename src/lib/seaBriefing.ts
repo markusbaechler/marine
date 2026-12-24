@@ -407,3 +407,225 @@ export function computeModelComparison(data: MultiModelData, metric: CompareMetr
 export function isCompareModel(m: SeaWeatherModel): m is CompareModelId {
   return COMPARE_MODELS.some((c) => c.id === m)
 }
+
+export type SeaWindowBand = 'calm' | 'fresh' | 'strong'
+
+/** 24h-Fahrfenster-Farbe fuer das Meer (Wind, Boeen und Welle kombiniert) */
+export function seaHourWindowBand(
+  windKn: number | null,
+  gustKn: number | null,
+  waveM: number | null
+): SeaWindowBand {
+  const w = windKn ?? 0
+  const g = gustKn ?? w
+  const h = waveM ?? 0
+  if (w >= 22 || g >= 30 || h >= 2.0) return 'strong'
+  if (w >= 15 || g >= 22 || h >= 1.2) return 'fresh'
+  return 'calm'
+}
+
+export interface SeaHeroVerdict {
+  text: string
+  peakGustKn: number | null
+  severity: 'calm' | 'fresh' | 'strong' | 'storm'
+}
+
+/** Einheitliches Skipper-Urteil fuer den Meer-Hero (1 Klartextzeile, 1 einheitliche Spitzenboee) */
+export function buildSeaHeroVerdict(input: {
+  currentWindKn: number | null
+  currentGustKn: number | null
+  currentWaveM: number | null
+  fastPressureDrop?: boolean
+  hours24: SeaWeatherHour[]
+  de: boolean
+}): SeaHeroVerdict {
+  const { currentWindKn, currentGustKn, currentWaveM, fastPressureDrop = false, hours24, de } = input
+  const gustCandidates: number[] = []
+  if (currentGustKn != null) gustCandidates.push(Math.round(currentGustKn))
+  else if (currentWindKn != null) gustCandidates.push(Math.round(currentWindKn))
+  for (const h of hours24) {
+    gustCandidates.push(Math.round(h.gustKn))
+    gustCandidates.push(Math.round(h.windKn))
+  }
+  const peakGustKn = gustCandidates.length ? Math.max(...gustCandidates) : null
+
+  const waveCandidates: number[] = []
+  if (currentWaveM != null) waveCandidates.push(currentWaveM)
+  for (const h of hours24) {
+    if (h.waveHeightM != null) waveCandidates.push(h.waveHeightM)
+  }
+  const peakWaveM = waveCandidates.length ? Math.max(...waveCandidates) : null
+
+  const nowBand = seaHourWindowBand(currentWindKn, currentGustKn, currentWaveM)
+  const nowStorm = (currentGustKn ?? 0) >= 34 || (currentWindKn ?? 0) >= 28
+
+  const firstStormIdx = hours24.findIndex((h) => h.gustKn >= 34 || h.windKn >= 28)
+  const firstStrongIdx = hours24.findIndex((h) => seaHourWindowBand(h.windKn, h.gustKn, h.waveHeightM) === 'strong')
+  const firstFreshIdx = hours24.findIndex((h) => seaHourWindowBand(h.windKn, h.gustKn, h.waveHeightM) !== 'calm')
+
+  const fmtWave = (m: number) => (de ? m.toFixed(1).replace('.', ',') : m.toFixed(1))
+  const timeAt = (idx: number) => hours24[idx]?.time.slice(11, 16) ?? ''
+  const untilAt = (idx: number) => (idx > 0 ? (hours24[Math.max(0, idx - 1)]?.time.slice(11, 16) ?? '') : '')
+
+  // 1. Sturm (aktuell oder im 24h-Fenster)
+  if (nowStorm || firstStormIdx >= 0) {
+    const gTxt = peakGustKn != null ? `${peakGustKn} kn` : ''
+    if (nowStorm || firstStormIdx <= 1) {
+      return {
+        text: de
+          ? `Sturm · Böen bis ${gTxt}${peakWaveM != null && peakWaveM >= 1.5 ? ` · Welle ${fmtWave(peakWaveM)} m` : ''}`
+          : `Gale · Gusts up to ${gTxt}${peakWaveM != null && peakWaveM >= 1.5 ? ` · Wave ${fmtWave(peakWaveM)} m` : ''}`,
+        peakGustKn,
+        severity: 'storm',
+      }
+    }
+    const calmUntil = untilAt(firstStrongIdx > 0 && firstStrongIdx < firstStormIdx ? firstStrongIdx : firstStormIdx)
+    const stormFrom = timeAt(firstStormIdx)
+    return {
+      text: de
+        ? `Gut fahrbar bis ${calmUntil} · Ab ${stormFrom} Sturm bis ${gTxt}`
+        : `Good until ${calmUntil} · Gale up to ${gTxt} from ${stormFrom}`,
+      peakGustKn,
+      severity: 'storm',
+    }
+  }
+
+  // 2. Starkwind / hohe Welle
+  if (nowBand === 'strong' || firstStrongIdx >= 0) {
+    const gTxt = peakGustKn != null ? `${peakGustKn} kn` : ''
+    if (nowBand === 'strong' || firstStrongIdx <= 1) {
+      return {
+        text: de
+          ? `Starkwind · Böen bis ${gTxt}${peakWaveM != null && peakWaveM >= 1.5 ? ` · Welle ${fmtWave(peakWaveM)} m` : ''}`
+          : `Strong wind · Gusts up to ${gTxt}${peakWaveM != null && peakWaveM >= 1.5 ? ` · Wave ${fmtWave(peakWaveM)} m` : ''}`,
+        peakGustKn,
+        severity: 'strong',
+      }
+    }
+    const calmUntil = untilAt(firstStrongIdx)
+    const strongFrom = timeAt(firstStrongIdx)
+    return {
+      text: de
+        ? `Ruhig bis ${calmUntil} · Ab ${strongFrom} Starkwind bis ${gTxt}`
+        : `Calm until ${calmUntil} · Strong wind up to ${gTxt} from ${strongFrom}`,
+      peakGustKn,
+      severity: 'strong',
+    }
+  }
+
+  // 3. Frischer Wind / moderater Seegang / rascher Druckabfall
+  if (nowBand === 'fresh' || firstFreshIdx >= 0 || fastPressureDrop) {
+    const gTxt = peakGustKn != null ? `${peakGustKn} kn` : ''
+    if (fastPressureDrop && nowBand === 'calm' && firstFreshIdx < 0) {
+      return {
+        text: de
+          ? `Noch ruhig (bis ${gTxt}) · Luftdruck fällt rasch`
+          : `Still calm (up to ${gTxt}) · Pressure falling fast`,
+        peakGustKn,
+        severity: 'fresh',
+      }
+    }
+    if (nowBand === 'fresh' || firstFreshIdx <= 1) {
+      return {
+        text: de
+          ? `Frischer Wind · Böen bis ${gTxt}${peakWaveM != null && peakWaveM >= 1.0 ? ` · Welle ${fmtWave(peakWaveM)} m` : ''}`
+          : `Fresh wind · Gusts up to ${gTxt}${peakWaveM != null && peakWaveM >= 1.0 ? ` · Wave ${fmtWave(peakWaveM)} m` : ''}`,
+        peakGustKn,
+        severity: 'fresh',
+      }
+    }
+    const calmUntil = untilAt(firstFreshIdx)
+    const freshFrom = timeAt(firstFreshIdx)
+    return {
+      text: de
+        ? `Gut fahrbar bis ${calmUntil} · Ab ${freshFrom} auffrischend bis ${gTxt}`
+        : `Good until ${calmUntil} · Freshening to ${gTxt} from ${freshFrom}`,
+      peakGustKn,
+      severity: 'fresh',
+    }
+  }
+
+  // 4. Ruhig in den naechsten 24 h
+  const wavePart =
+    peakWaveM != null && peakWaveM >= 0.5
+      ? de
+        ? ` · Welle ${fmtWave(peakWaveM)} m`
+        : ` · Wave ${fmtWave(peakWaveM)} m`
+      : ''
+  return {
+    text:
+      peakGustKn != null
+        ? de
+          ? `Ruhige See · Böen bis ${peakGustKn} kn${wavePart}`
+          : `Calm sea · Gusts up to ${peakGustKn} kn${wavePart}`
+        : de
+          ? 'Ruhige Bedingungen'
+          : 'Calm conditions',
+    peakGustKn,
+    severity: 'calm',
+  }
+}
+
+/** Kurze 1-Zeilen-Einordnung fuer die Wind-&-Modelle-Kachel */
+export function formatModelBenchmark(comp: ModelComparisonResult | null, de: boolean): string | null {
+  if (!comp || comp.availableCount < 2) return null
+  const availRows = comp.rows.filter((r) => r.available && r.max24WindKn != null)
+  const minW = availRows.length ? Math.min(...availRows.map((r) => r.max24WindKn as number)) : null
+  const maxW = availRows.length ? Math.max(...availRows.map((r) => r.max24WindKn as number)) : null
+  if (comp.consensus === 'high') {
+    return de ? `${comp.availableCount} Modelle einig` : `${comp.availableCount} models agree`
+  }
+  if (minW != null && maxW != null && maxW > minW) {
+    return de
+      ? `Modelle: ${minW}–${maxW} kn (24 h)`
+      : `Models: ${minW}–${maxW} kn (24 h)`
+  }
+  const half = Math.max(1, Math.round(comp.avgSpread48Kn / 2))
+  return de ? `${comp.availableCount} Modelle ±${half} kn` : `${comp.availableCount} models ±${half} kn`
+}
+
+/** Regen- & Gewitter-Kurzzusammenfassung fuer Kachel 3 */
+export function summarizeSeaRain(hours24: SeaWeatherHour[], de: boolean): { title: string; sub: string } {
+  if (!hours24.length) {
+    return { title: de ? 'Trocken' : 'Dry', sub: de ? 'Kein Gewitterrisiko' : 'No storm risk' }
+  }
+  const thunderHour = hours24.find((h) => h.weatherCode >= 95)
+  const rainHour = hours24.find((h) => h.precipMm >= 0.2 || (h.precipProb ?? 0) >= 50)
+  const totalMm = Math.round(hours24.reduce((a, h) => a + h.precipMm, 0) * 10) / 10
+
+  if (thunderHour) {
+    const tStr = thunderHour.time.slice(11, 16)
+    return {
+      title: de ? `Gewitter ${tStr}` : `Storm ${tStr}`,
+      sub: totalMm > 0 ? (de ? `~${totalMm.toFixed(1).replace('.', ',')} mm (24 h)` : `~${totalMm.toFixed(1)} mm (24 h)`) : de ? 'Gewitterrisiko' : 'Thunderstorm risk',
+    }
+  }
+  if (rainHour) {
+    const idx = hours24.indexOf(rainHour)
+    const title = idx === 0 ? (de ? 'Regen jetzt' : 'Rain now') : de ? `Ab ${rainHour.time.slice(11, 16)}` : `From ${rainHour.time.slice(11, 16)}`
+    const sub =
+      totalMm >= 0.2
+        ? de
+          ? `${totalMm.toFixed(1).replace('.', ',')} mm · Kein Gewitter`
+          : `${totalMm.toFixed(1)} mm · No storms`
+        : de
+          ? 'Schauer möglich'
+          : 'Showers possible'
+    return { title, sub }
+  }
+  return {
+    title: de ? 'Trocken' : 'Dry',
+    sub: de ? 'Kein Gewitterrisiko' : 'No storm risk',
+  }
+}
+
+/** Luftdruck-Status-Badge fuer Kachel 4 */
+export function seaPressureBadge(
+  trend: PressureTrend,
+  de: boolean
+): { label: string; tone: 'good' | 'warn' | 'bad' } {
+  if (trend.fastDrop) return { label: de ? 'Rascher Abfall' : 'Fast drop', tone: 'bad' }
+  if (trend.arrow === '↘') return { label: de ? 'Fallend' : 'Falling', tone: 'warn' }
+  if (trend.arrow === '↗') return { label: de ? 'Steigend' : 'Rising', tone: 'good' }
+  return { label: de ? 'Stabil' : 'Steady', tone: 'good' }
+}

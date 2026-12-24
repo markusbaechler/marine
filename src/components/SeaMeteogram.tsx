@@ -7,6 +7,7 @@ interface SeaMeteogramProps {
   hourly: SeaWeatherHour[]
   days: DaySummary[]
   lang: Lang
+  embedded?: boolean
 }
 
 type FilterMode = 'all' | 0 | 1 | 2
@@ -43,7 +44,7 @@ function useContainerWidth<T extends HTMLElement>() {
   return { ref, w }
 }
 
-export function SeaMeteogram({ hourly, days, lang }: SeaMeteogramProps) {
+export function SeaMeteogram({ hourly, days, lang, embedded = false }: SeaMeteogramProps) {
   const de = lang === 'de'
   const [filter, setFilter] = useState<FilterMode>('all')
   const [activeIdx, setActiveIdx] = useState<number>(0)
@@ -135,7 +136,7 @@ export function SeaMeteogram({ hourly, days, lang }: SeaMeteogramProps) {
   })
 
   return (
-    <section className="rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="sea-meteogram">
+    <section className={embedded ? "" : "rounded-3xl border border-line bg-surface p-4 shadow-xs"} data-testid="sea-meteogram">
       {/* Kopfzeile + Zeitraum-Pills */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-base font-bold text-ink">

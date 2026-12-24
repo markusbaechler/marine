@@ -17,6 +17,7 @@ interface ModelCompareCardProps {
   onSelectModel: (m: SeaWeatherModel) => void
   onRetry?: () => void
   lang: Lang
+  embedded?: boolean
 }
 
 const PAD = { l: 34, r: 10, t: 10, b: 22 }
@@ -58,6 +59,7 @@ export function ModelCompareCard({
   onSelectModel,
   onRetry,
   lang,
+  embedded = false,
 }: ModelCompareCardProps) {
   const de = lang === 'de'
   const [metric, setMetric] = useState<CompareMetric>('wind')
@@ -129,7 +131,7 @@ export function ModelCompareCard({
   const inspectTime = data?.times[inspectIdx]
 
   return (
-    <section className="rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="model-compare-card">
+    <section className={embedded ? "space-y-1" : "rounded-3xl border border-line bg-surface p-4 shadow-xs"} data-testid="model-compare-card">
       {/* Kopfzeile + Konsens-Badge */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-2">

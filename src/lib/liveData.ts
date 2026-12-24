@@ -275,12 +275,28 @@ export interface SeaWeatherHour {
   gustKn: number
   windDir: number
   precipMm: number
+  precipProb?: number | null
   cloudCover: number
   weatherCode: number
   pressureHpa: number | null
   waveHeightM: number | null
   wavePeriodS: number | null
   waveDir: number | null
+  swellHeightM?: number | null
+  swellPeriodS?: number | null
+  swellDir?: number | null
+}
+
+export interface SeaWeatherDay {
+  date: string
+  weatherCode: number | null
+  tMin: number | null
+  tMax: number | null
+  precipProb: number | null
+  precipMm: number | null
+  windMaxKn: number | null
+  gustMaxKn: number | null
+  windDir: number | null
 }
 
 export interface SeaWeatherData {
@@ -288,6 +304,7 @@ export interface SeaWeatherData {
   lon: number
   model: SeaWeatherModel
   fetchedAt: number
+  nowLocal?: string
   current: {
     tempC: number
     windKn: number
@@ -298,8 +315,13 @@ export interface SeaWeatherData {
     waveHeightM: number | null
     wavePeriodS: number | null
     waveDir: number | null
+    swellHeightM?: number | null
+    swellPeriodS?: number | null
+    swellDir?: number | null
+    seaTempC?: number | null
   }
-  hourly: SeaWeatherHour[] // bis 72h
+  hourly: SeaWeatherHour[] // bis 72h ab aktueller Stunde
+  daily?: SeaWeatherDay[] // bis 7 Tage
 }
 
 export async function fetchSeaWeather(
@@ -311,13 +333,14 @@ export async function fetchSeaWeather(
   const wxUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
     `&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl` +
-    `&hourly=temperature_2m,precipitation,cloud_cover,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl` +
-    `&forecast_hours=72&wind_speed_unit=kn&timezone=auto${modelParam}`
+    `&hourly=temperature_2m,precipitation,precipitation_probability,cloud_cover,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl` +
+    `&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant` +
+    `&forecast_days=7&wind_speed_unit=kn&timezone=auto${modelParam}`
 
   const marineUrl =
     `https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
-    `&current=wave_height,wave_period,wave_direction` +
-    `&hourly=wave_height,wave_period,wave_direction&forecast_hours=72&timezone=auto`
+    `&current=wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature` +
+    `&hourly=wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction&forecast_hours=72&timezone=auto`
 
   const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl), fetch(marineUrl)])
   if (wxRes.status !== 'fulfilled' || !wxRes.value.ok) {
@@ -334,28 +357,69 @@ export async function fetchSeaWeather(
   }
 
   const times: string[] = wx.hourly?.time ?? []
-  const marHourly = mar?.hourly as Record<string, number[]> | undefined
-  const hourly: SeaWeatherHour[] = times.slice(0, 72).map((time, i) => ({
-    time,
-    tempC: Math.round(wx.hourly.temperature_2m?.[i] ?? 0),
-    windKn: Math.round(wx.hourly.wind_speed_10m?.[i] ?? 0),
-    gustKn: Math.round(wx.hourly.wind_gusts_10m?.[i] ?? 0),
-    windDir: Math.round(wx.hourly.wind_direction_10m?.[i] ?? 0),
-    precipMm: Number(wx.hourly.precipitation?.[i] ?? 0),
-    cloudCover: Math.round(wx.hourly.cloud_cover?.[i] ?? 0),
-    weatherCode: Number(wx.hourly.weather_code?.[i] ?? 0),
-    pressureHpa: typeof wx.hourly.pressure_msl?.[i] === 'number' ? Math.round(wx.hourly.pressure_msl[i] * 10) / 10 : null,
-    waveHeightM: marHourly?.wave_height?.[i] ?? null,
-    wavePeriodS: marHourly?.wave_period?.[i] ?? null,
-    waveDir: marHourly?.wave_direction?.[i] ?? null,
+  const curTimeRaw: string = typeof wx.current?.time === 'string' ? wx.current.time : (times[0] ?? '')
+  const curHourKey = curTimeRaw ? `${curTimeRaw.slice(0, 13)}:00` : ''
+  const foundStart = curHourKey ? times.findIndex((t) => t >= curHourKey) : 0
+  const startIdx = foundStart >= 0 ? foundStart : 0
+
+  const marHourly = mar?.hourly as Record<string, (number | null)[] | string[]> | undefined
+  const marTimes = (marHourly?.time as string[] | undefined) ?? []
+  const marIdxByTime = new Map<string, number>()
+  marTimes.forEach((t, idx) => marIdxByTime.set(t, idx))
+  const marNum = (key: string, time: string, fallbackIdx: number): number | null => {
+    const arr = marHourly?.[key] as (number | null)[] | undefined
+    if (!arr) return null
+    const idx = marIdxByTime.get(time) ?? fallbackIdx
+    const v = arr[idx]
+    return typeof v === 'number' && Number.isFinite(v) ? v : null
+  }
+
+  const hourly: SeaWeatherHour[] = []
+  for (let offset = 0; offset < 72 && startIdx + offset < times.length; offset++) {
+    const i = startIdx + offset
+    const time = times[i]
+    const probRaw = wx.hourly.precipitation_probability?.[i]
+    hourly.push({
+      time,
+      tempC: Math.round(wx.hourly.temperature_2m?.[i] ?? 0),
+      windKn: Math.round(wx.hourly.wind_speed_10m?.[i] ?? 0),
+      gustKn: Math.round(wx.hourly.wind_gusts_10m?.[i] ?? 0),
+      windDir: Math.round(wx.hourly.wind_direction_10m?.[i] ?? 0),
+      precipMm: Number(wx.hourly.precipitation?.[i] ?? 0),
+      precipProb: typeof probRaw === 'number' ? Math.round(probRaw) : null,
+      cloudCover: Math.round(wx.hourly.cloud_cover?.[i] ?? 0),
+      weatherCode: Number(wx.hourly.weather_code?.[i] ?? 0),
+      pressureHpa: typeof wx.hourly.pressure_msl?.[i] === 'number' ? Math.round(wx.hourly.pressure_msl[i] * 10) / 10 : null,
+      waveHeightM: marNum('wave_height', time, offset),
+      wavePeriodS: marNum('wave_period', time, offset),
+      waveDir: marNum('wave_direction', time, offset),
+      swellHeightM: marNum('swell_wave_height', time, offset),
+      swellPeriodS: marNum('swell_wave_period', time, offset),
+      swellDir: marNum('swell_wave_direction', time, offset),
+    })
+  }
+
+  const dTimes: string[] = wx.daily?.time ?? []
+  const daily: SeaWeatherDay[] = dTimes.slice(0, 7).map((date, i) => ({
+    date,
+    weatherCode: typeof wx.daily.weather_code?.[i] === 'number' ? wx.daily.weather_code[i] : null,
+    tMin: typeof wx.daily.temperature_2m_min?.[i] === 'number' ? Math.round(wx.daily.temperature_2m_min[i]) : null,
+    tMax: typeof wx.daily.temperature_2m_max?.[i] === 'number' ? Math.round(wx.daily.temperature_2m_max[i]) : null,
+    precipProb: typeof wx.daily.precipitation_probability_max?.[i] === 'number' ? Math.round(wx.daily.precipitation_probability_max[i]) : null,
+    precipMm: typeof wx.daily.precipitation_sum?.[i] === 'number' ? Math.round(wx.daily.precipitation_sum[i] * 10) / 10 : null,
+    windMaxKn: typeof wx.daily.wind_speed_10m_max?.[i] === 'number' ? Math.round(wx.daily.wind_speed_10m_max[i]) : null,
+    gustMaxKn: typeof wx.daily.wind_gusts_10m_max?.[i] === 'number' ? Math.round(wx.daily.wind_gusts_10m_max[i]) : null,
+    windDir: typeof wx.daily.wind_direction_10m_dominant?.[i] === 'number' ? Math.round(wx.daily.wind_direction_10m_dominant[i]) : null,
   }))
 
-  const marCur = mar?.current as Record<string, number> | undefined
+  const marCur = mar?.current as Record<string, number | null> | undefined
+  const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
   return {
     lat,
     lon,
     model,
     fetchedAt: Date.now(),
+    nowLocal: curTimeRaw || hourly[0]?.time,
     current: {
       tempC: Math.round(wx.current?.temperature_2m ?? 0),
       windKn: Math.round(wx.current?.wind_speed_10m ?? 0),
@@ -363,11 +427,16 @@ export async function fetchSeaWeather(
       windDir: Math.round(wx.current?.wind_direction_10m ?? 0),
       weatherCode: Number(wx.current?.weather_code ?? 0),
       pressureHpa: typeof wx.current?.pressure_msl === 'number' ? Math.round(wx.current.pressure_msl * 10) / 10 : null,
-      waveHeightM: marCur?.wave_height ?? null,
-      wavePeriodS: marCur?.wave_period ?? null,
-      waveDir: marCur?.wave_direction ?? null,
+      waveHeightM: numOrNull(marCur?.wave_height),
+      wavePeriodS: numOrNull(marCur?.wave_period),
+      waveDir: numOrNull(marCur?.wave_direction),
+      swellHeightM: numOrNull(marCur?.swell_wave_height),
+      swellPeriodS: numOrNull(marCur?.swell_wave_period),
+      swellDir: numOrNull(marCur?.swell_wave_direction),
+      seaTempC: numOrNull(marCur?.sea_surface_temperature),
     },
     hourly,
+    daily,
   }
 }
 

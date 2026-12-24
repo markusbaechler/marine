@@ -3,10 +3,15 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   CloudRain,
+  Compass,
   ExternalLink,
+  Gauge,
+  MapPin,
   RefreshCw,
+  Route as RouteIcon,
   Thermometer,
   Waves,
   Wind,
@@ -36,11 +41,17 @@ import { computeRefStats, fetchLagoWindHistory, sliceWindow, type WindHistoryRes
 import { fetchLagoStormStatus, METEOSWISS_WARNING_URL, type LagoStormStatus } from '../lib/lagoWarning'
 import { SeaMeteogram } from '../components/SeaMeteogram'
 import { ModelCompareCard } from '../components/ModelCompareCard'
+import { SeaHourlyStripCard, SeaSevenDayCard } from '../components/SeaBriefingCards'
 import {
+  buildSeaHeroVerdict,
+  computeModelComparison,
   computePressureTrend,
-  evaluateSailingStatus,
   fetchMultiModelForecast,
   findBestWeatherWindow,
+  formatModelBenchmark,
+  seaHourWindowBand,
+  seaPressureBadge,
+  summarizeSeaRain,
   type MultiModelData,
 } from '../lib/seaBriefing'
 import {
@@ -66,15 +77,27 @@ import { I18N, type Lang } from '../lib/i18n'
 import type { LatLon, Revier } from '../lib/geo'
 
 type LagoSheet = 'wind' | 'water' | 'pegel' | null
+type SeaSheet = 'models' | 'waves' | 'ocean' | 'spot' | null
+
+const SEA_SPOT_PRESETS: { label: string; lat: number; lon: number }[] = [
+  { label: 'Kieler Förde', lat: 54.3667, lon: 10.15 },
+  { label: 'Palma de Mallorca', lat: 39.55, lon: 2.6333 },
+  { label: 'Split · Adria', lat: 43.5, lon: 16.4333 },
+  { label: 'Elba · Toskana', lat: 42.8167, lon: 10.3167 },
+  { label: 'Zadar · Kornaten', lat: 44.1167, lon: 15.2167 },
+]
 
 interface WeatherScreenProps {
   revier: Revier
   lang: Lang
   seaSpot: LatLon
+  onChangeSeaSpot?: (spot: LatLon) => void
+  gpsFix?: { lat: number; lon: number } | null
   seaModel: SeaWeatherModel
   onSeaModelChange: (m: SeaWeatherModel) => void
   onGoHome?: () => void
   onOpenChartLayer?: (layer: 'wind' | 'radar') => void
+  onOpenRoute?: () => void
   tankSummary?: {
     hasCurrent: boolean
     currentPct: number | null
@@ -89,10 +112,13 @@ export function WeatherScreen({
   revier,
   lang,
   seaSpot,
+  onChangeSeaSpot,
+  gpsFix,
   seaModel,
   onSeaModelChange,
   onGoHome,
   onOpenChartLayer,
+  onOpenRoute,
   tankSummary,
   onOpenBoot,
 }: WeatherScreenProps) {
@@ -119,6 +145,14 @@ export function WeatherScreen({
   const [multiModel, setMultiModel] = useState<MultiModelData | null>(null)
   const [multiLoading, setMultiLoading] = useState(false)
   const [multiError, setMultiError] = useState<string | null>(null)
+  const [seaSheet, setSeaSheet] = useState<SeaSheet>(null)
+  const [spotLatInput, setSpotLatInput] = useState(() => seaSpot.lat.toFixed(4))
+  const [spotLonInput, setSpotLonInput] = useState(() => seaSpot.lon.toFixed(4))
+
+  useEffect(() => {
+    setSpotLatInput(seaSpot.lat.toFixed(4))
+    setSpotLonInput(seaSpot.lon.toFixed(4))
+  }, [seaSpot.lat, seaSpot.lon])
 
   useEffect(() => {
     if (revier !== 'lago') return
@@ -209,6 +243,10 @@ export function WeatherScreen({
   const pressureTrend = useMemo(
     () => computePressureTrend(seaWx?.current.pressureHpa, seaWx?.hourly ?? []),
     [seaWx]
+  )
+  const modelComp = useMemo(
+    () => (multiModel ? computeModelComparison(multiModel, 'wind') : null),
+    [multiModel]
   )
 
   if (revier === 'lago') {
@@ -570,37 +608,37 @@ export function WeatherScreen({
     )
   }
 
-  // MEER-MODUS: Skipper-Briefing (Entscheidungsorientiert)
+  // MEER-MODUS: Einzige vertikale Ansicht im einheitlichen Skipper-Briefing-Stil (ohne Sub-Tabs)
   const de = lang === 'de'
+  const fmtSeaDec = (v: number, digits = 1) => (de ? v.toFixed(digits).replace('.', ',') : v.toFixed(digits))
   const curWindKn = seaWx?.current.windKn ?? null
   const curGustKn = seaWx?.current.gustKn ?? null
   const curDir = seaWx?.current.windDir ?? 0
   const curWaveM = seaWx?.current.waveHeightM ?? null
   const curWaveS = seaWx?.current.wavePeriodS ?? null
+  const curWaveDir = seaWx?.current.waveDir ?? null
+  const curSwellM = seaWx?.current.swellHeightM ?? null
+  const curSwellS = seaWx?.current.swellPeriodS ?? null
+  const curSwellDir = seaWx?.current.swellDir ?? null
+  const curSeaTempC = seaWx?.current.seaTempC ?? null
   const curTempC = seaWx?.current.tempC ?? null
+  const curCode = seaWx?.current.weatherCode ?? seaWx?.hourly[0]?.weatherCode ?? null
+  const seaNowLocal = seaWx?.nowLocal ?? seaWx?.hourly[0]?.time ?? ''
+  const seaTodayDate = seaNowLocal.slice(0, 10)
+  const seaHours24 = (seaWx?.hourly ?? []).slice(0, 24)
 
-  const sailingLevel = evaluateSailingStatus(curWindKn, curGustKn, curWaveM, pressureTrend.fastDrop)
-
-  const seaAmpel =
-    curWindKn == null
-      ? { box: 'border-line bg-surface', badge: 'bg-surface-2 text-muted', label: t.loading }
-      : sailingLevel === 'good'
-        ? {
-            box: 'border-emerald-500/45 bg-emerald-500/8',
-            badge: 'bg-emerald-600 text-white',
-            label: de ? 'Gut · Ruhige Bedingungen' : 'Good · Calm Conditions',
-          }
-        : sailingLevel === 'moderate'
-          ? {
-              box: 'border-amber-500/50 bg-amber-500/10',
-              badge: 'bg-amber-500 text-black',
-              label: de ? 'Mässig · Frischer Wind / Welle' : 'Moderate · Fresh Wind / Wave',
-            }
-          : {
-              box: 'border-red-500/55 bg-red-500/10',
-              badge: 'bg-red-600 text-white',
-              label: de ? 'Vorsicht · Starkwind / Hohe Welle' : 'Caution · Strong Wind / Rough Sea',
-            }
+  const seaSky = pickHeroSky(curCode, seaNowLocal)
+  const seaVerdict = buildSeaHeroVerdict({
+    currentWindKn: curWindKn,
+    currentGustKn: curGustKn,
+    currentWaveM: curWaveM,
+    fastPressureDrop: pressureTrend.fastDrop,
+    hours24: seaHours24,
+    de,
+  })
+  const modelBench = formatModelBenchmark(modelComp, de)
+  const seaRain = summarizeSeaRain(seaHours24, de)
+  const pressBadge = seaPressureBadge(pressureTrend, de)
 
   const fmtDayTime = (iso: string) => {
     const dk = iso.slice(0, 10)
@@ -614,33 +652,59 @@ export function WeatherScreen({
   }
 
   const activeModelLabel = SEA_WEATHER_MODELS.find((m) => m.id === seaModel)?.label ?? seaModel
-  const updatedStr = seaWx
-    ? new Date(seaWx.fetchedAt).toLocaleTimeString(de ? 'de-CH' : 'en-GB', { hour: '2-digit', minute: '2-digit' })
-    : null
+  const matchedPreset = SEA_SPOT_PRESETS.find(
+    (p) => Math.abs(p.lat - seaSpot.lat) < 0.05 && Math.abs(p.lon - seaSpot.lon) < 0.05
+  )
+  const spotCoordsText = `${Math.abs(seaSpot.lat).toFixed(2)}°${seaSpot.lat >= 0 ? 'N' : 'S'} · ${Math.abs(seaSpot.lon).toFixed(2)}°${seaSpot.lon >= 0 ? 'E' : 'W'}`
+
+  const applyManualSpot = () => {
+    if (!onChangeSeaSpot) return
+    const lat = Number(spotLatInput.replace(',', '.'))
+    const lon = Number(spotLonInput.replace(',', '.'))
+    if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -85 && lat <= 85 && lon >= -180 && lon <= 180) {
+      onChangeSeaSpot({ lat, lon })
+      setSeaSheet(null)
+    }
+  }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-4xl">
-      {/* Kopfzeile */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {onGoHome && (
+    <div
+      className="mx-auto max-w-2xl space-y-3.5 px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-3xl"
+      data-testid="sea-briefing-view"
+    >
+      {/* 1. Kompakte, zentrierte Kopfzeile mit Positions-Wahl */}
+      <header className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 py-0.5">
+        {onGoHome ? (
+          <button
+            type="button"
+            onClick={onGoHome}
+            aria-label={de ? 'Zur Startseite' : 'Home'}
+            className="grid size-10 place-items-center rounded-full bg-surface text-ink shadow-xs transition-transform active:scale-95"
+          >
+            <ArrowLeft className="size-[18px]" />
+          </button>
+        ) : (
+          <div />
+        )}
+        <div className="min-w-0 text-center">
+          <h1 className="truncate font-display text-[17px] font-bold leading-tight tracking-tight text-ink">
+            {matchedPreset ? matchedPreset.label : de ? 'Meer' : 'Sea'}
+          </h1>
+          {onChangeSeaSpot ? (
             <button
               type="button"
-              onClick={onGoHome}
-              aria-label={de ? 'Zur Startseite' : 'Home'}
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
+              onClick={() => setSeaSheet('spot')}
+              data-testid="sea-spot-btn"
+              className="mx-auto inline-flex items-center gap-0.5 truncate font-mono-num text-[11px] font-medium leading-tight text-muted transition-colors hover:text-ink"
             >
-              <ArrowLeft className="size-5" />
+              <span>{spotCoordsText}</span>
+              <ChevronDown className="size-3 opacity-70" />
             </button>
-          )}
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
-              {t.beforeDeparture} · {activeModelLabel}
+          ) : (
+            <p className="truncate font-mono-num text-[11px] font-medium leading-tight text-muted">
+              {spotCoordsText}
             </p>
-            <h1 className="truncate font-display text-2xl font-bold leading-tight">
-              Briefing · {seaSpot.lat.toFixed(2)}°N {seaSpot.lon.toFixed(2)}°E
-            </h1>
-          </div>
+          )}
         </div>
         <button
           type="button"
@@ -650,181 +714,500 @@ export function WeatherScreen({
           }}
           disabled={seaLoading}
           aria-label={t.refresh}
-          className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
+          className="grid size-10 place-items-center rounded-full bg-surface text-ink shadow-xs transition-transform active:scale-95"
         >
           <RefreshCw className={`size-4 ${seaLoading ? 'animate-spin' : ''}`} />
         </button>
-      </div>
+      </header>
 
       {seaError && (
-        <div className="rounded-2xl border border-red-500/50 bg-red-500/10 p-3.5 text-sm text-bad">{seaError}</div>
+        <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-bad">{seaError}</div>
       )}
 
-      {/* 1. Segel-Ampel & Bestes Wetterfenster */}
-      <section className={`rounded-3xl border p-4 shadow-xs ${seaAmpel.box}`} data-testid="skipper-hero">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${seaAmpel.badge}`}>
-            {seaAmpel.label}
-          </span>
-          <span className="font-mono-num text-[11px] text-muted">
-            {curTempC != null ? `${curTempC}°C · ` : ''}
-            {updatedStr ? (de ? `Stand ${updatedStr}` : `Updated ${updatedStr}`) : ''}
-          </span>
-        </div>
-
-        {/* 4 kompakte Skipper-KPIs */}
-        <div className="mt-3 grid grid-cols-2 gap-2 font-mono-num sm:grid-cols-4" data-testid="skipper-kpis">
-          <div className="min-w-0 rounded-2xl border border-line/70 bg-surface/90 p-3">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{de ? 'Wind' : 'Wind'}</div>
-            <div className="mt-1 text-2xl font-bold leading-none text-ink">
-              {curWindKn ?? '–'}
-              <span className="ml-0.5 text-[11px] font-normal text-muted">kn</span>
-            </div>
-            <div className="mt-1 flex items-center gap-0.5 whitespace-nowrap text-[11px] text-muted">
-              <span
-                className="inline-block"
-                style={{ transform: `rotate(${(curDir + 180) % 360}deg)` }}
-                aria-hidden="true"
-              >
-                ↑
-              </span>
-              <span>{curWindKn != null ? `${cardinal(curDir)} · ${beaufort(curWindKn)} Bft` : '–'}</span>
+      {/* 2. Kompakter, ausbalancierter Atmospheric Hero */}
+      <section
+        className="lago-hero rounded-3xl px-4 py-3.5 text-white shadow-sm"
+        data-sky={seaSky}
+        data-testid="skipper-hero"
+      >
+        <div className="flex items-center justify-between gap-3">
+          {/* Links: Wetter-Icon + grosse Temperatur + Zustand */}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="text-[2.35rem] leading-none" aria-hidden="true">
+              {curCode != null ? weatherEmoji(curCode) : '🌊'}
+            </span>
+            <div className="min-w-0">
+              <div className="font-mono-num text-[2.4rem] font-bold leading-none tracking-tight tabular-nums">
+                {curTempC != null ? `${curTempC}°` : '–'}
+              </div>
+              <div className="mt-0.5 truncate text-xs font-medium text-white/80">
+                {weatherLabel(curCode, de)}
+              </div>
             </div>
           </div>
 
-          <div className="min-w-0 rounded-2xl border border-line/70 bg-surface/90 p-3">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{t.gusts}</div>
-            <div className="mt-1 text-2xl font-bold leading-none text-ink">
-              {curGustKn ?? '–'}
-              <span className="ml-0.5 text-[11px] font-normal text-muted">kn</span>
-            </div>
-            <div className="mt-1 text-[11px] text-muted">{Math.round(curDir)}°</div>
-          </div>
-
-          <div className="min-w-0 rounded-2xl border border-line/70 bg-surface/90 p-3">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{t.waves}</div>
-            <div className="mt-1 text-2xl font-bold leading-none text-ink">
-              {curWaveM != null ? (de ? curWaveM.toFixed(1).replace('.', ',') : curWaveM.toFixed(1)) : '–'}
-              <span className="ml-0.5 text-[11px] font-normal text-muted">m</span>
-            </div>
-            <div className="mt-1 text-[11px] text-muted">
-              {curWaveS != null ? `${de ? curWaveS.toFixed(1).replace('.', ',') : curWaveS.toFixed(1)} s` : '–'}
-            </div>
-          </div>
-
-          <div
-            className={
-              'min-w-0 rounded-2xl border p-3 ' +
-              (pressureTrend.fastDrop
-                ? 'border-red-500/60 bg-red-500/15'
-                : 'border-line/70 bg-surface/90')
-            }
-          >
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{de ? 'Druck' : 'Press.'}</div>
-            <div className="mt-1 text-2xl font-bold leading-none text-ink">
-              {pressureTrend.currentHpa != null ? Math.round(pressureTrend.currentHpa) : '–'}
+          {/* Rechts: Kompakter Wind-Kompass + Live-Wind + Boeen/Richtung */}
+          <div className="flex shrink-0 items-center gap-2.5 text-right">
+            <div>
+              <div className="flex items-baseline justify-end gap-1 font-mono-num leading-none">
+                <span className="text-[1.75rem] font-bold tabular-nums">
+                  {curWindKn != null ? curWindKn : '–'}
+                </span>
+                <span className="text-xs font-semibold text-white/80">kn</span>
+              </div>
+              <div className="mt-1 whitespace-nowrap font-mono-num text-[11px] font-medium text-white/75">
+                {curGustKn != null ? `${de ? 'Böen' : 'Gusts'} ${curGustKn} kn` : ''}
+                {curWindKn != null ? ` · ${cardinal(curDir)}` : ''}
+              </div>
             </div>
             <div
-              className={
-                'mt-1 whitespace-nowrap text-[11px] font-semibold ' +
-                (pressureTrend.fastDrop ? 'text-red-600' : 'text-muted')
-              }
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-white/25 bg-white/10"
+              aria-hidden="true"
             >
-              {pressureTrend.arrow}{' '}
-              {pressureTrend.delta3h != null
-                ? `${pressureTrend.delta3h > 0 ? '+' : ''}${de ? pressureTrend.delta3h.toFixed(1).replace('.', ',') : pressureTrend.delta3h.toFixed(1)}`
-                : 'hPa'}
+              <WindArrow deg={curWindKn != null ? curDir : null} className="size-5 text-white" />
             </div>
           </div>
         </div>
 
-        {/* Bestes Wetterfenster (72 h) & Boeenspitze */}
-        {seaWx && seaWx.hourly.length > 0 && (
-          <div className="mt-3 space-y-1.5 rounded-2xl border border-line/70 bg-surface/90 p-3 text-xs" data-testid="best-window-box">
-            {seaAnalysis.bestWindow ? (
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                    {de ? 'Bestes Wetterfenster (72 h)' : 'Best Weather Window (72 h)'}
-                  </div>
-                  <div className="font-mono-num font-bold text-ink">
-                    {fmtDayTime(seaAnalysis.bestWindow.startTime)}–{seaAnalysis.bestWindow.endTime.slice(11, 16)} ·{' '}
-                    {seaAnalysis.bestWindow.windMinKn === seaAnalysis.bestWindow.windMaxKn ? seaAnalysis.bestWindow.windMinKn : `${seaAnalysis.bestWindow.windMinKn}–${seaAnalysis.bestWindow.windMaxKn}`} kn
-                    {seaAnalysis.bestWindow.waveMaxM != null
-                      ? ` · ${de ? 'Welle' : 'Wave'} ${de ? seaAnalysis.bestWindow.waveMaxM.toFixed(1).replace('.', ',') : seaAnalysis.bestWindow.waveMaxM.toFixed(1)} m`
-                      : ''}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
-                <div className="font-semibold text-ink">
-                  {de ? 'Kein ruhiges Wetterfenster in den nächsten 72 h.' : 'No calm weather window in the next 72 h.'}
-                </div>
-              </div>
-            )}
+        {/* Ein einzelnes, einheitliches Klartext-Urteil */}
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-2.5">
+          <p className="min-w-0 text-[13px] font-semibold leading-snug text-white" data-testid="sea-hero-verdict">
+            {seaVerdict.text}
+          </p>
+        </div>
 
-            {seaAnalysis.peakSquall && (
-              <div className="flex items-center gap-2 border-t border-line/60 pt-1.5 font-mono-num text-[11px]">
-                <AlertTriangle
-                  className={
-                    'size-3.5 shrink-0 ' +
-                    (seaAnalysis.peakSquall.isAlert ? 'text-amber-500' : 'text-muted')
-                  }
-                />
-                <span className="shrink-0 whitespace-nowrap text-muted">{de ? 'Spitze 72 h:' : '72 h peak:'}</span>
-                <span className="font-bold text-ink">
-                  {fmtDayTime(seaAnalysis.peakSquall.time)} · {de ? 'Böen' : 'Gusts'} {seaAnalysis.peakSquall.gustKn} kn{' '}
-                  {cardinal(seaAnalysis.peakSquall.windDir)}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Karten-Schnellzugriff */}
-        {onOpenChartLayer && (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenChartLayer('wind')}
-              className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface/90 px-3 text-xs font-semibold text-ink"
-            >
-              <Wind className="size-3.5 text-teal" />
-              {de ? 'Windfeld (Karte)' : 'Wind Field (Chart)'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenChartLayer('radar')}
-              className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface/90 px-3 text-xs font-semibold text-ink"
-            >
-              <CloudRain className="size-3.5 text-accent" />
-              {de ? 'Radar' : 'Radar'} {radarFrames.length > 0 ? `(${radarFrames.length})` : ''}
-            </button>
+        {/* 24h Fahrfenster-Leiste */}
+        {seaHours24.length > 0 && (
+          <div className="mt-2.5" data-testid="sea-hero-window-bar">
+            <div className="flex h-2 gap-[2px] overflow-hidden rounded-full">
+              {seaHours24.map((h) => {
+                const band = seaHourWindowBand(h.windKn, h.gustKn, h.waveHeightM)
+                return (
+                  <span
+                    key={h.time}
+                    title={`${h.time.slice(11, 16)}: ${h.windKn} kn (Böen ${h.gustKn})`}
+                    className={`flex-1 first:rounded-l-full last:rounded-r-full lago-window-${band}`}
+                  />
+                )
+              })}
+            </div>
+            <div className="mt-1 flex justify-between font-mono-num text-[10px] font-medium text-white/70">
+              <span>{de ? 'Jetzt' : 'Now'}</span>
+              {seaHours24[6] && <span>{seaHours24[6].time.slice(11, 13)}</span>}
+              {seaHours24[12] && <span>{seaHours24[12].time.slice(11, 13)}</span>}
+              {seaHours24[18] && <span>{seaHours24[18].time.slice(11, 13)}</span>}
+              {seaHours24[23] && <span>{seaHours24[23].time.slice(11, 13)}</span>}
+            </div>
           </div>
         )}
       </section>
 
-      {/* 2. Echtes 72h-Skipper-Meteogramm */}
+      {/* 3. Stündlicher Verlauf (Horizontal-Swipe direkt above the fold + 72h-Kurve) */}
       {seaWx && seaWx.hourly.length > 0 && (
-        <SeaMeteogram hourly={seaWx.hourly} days={seaAnalysis.days} lang={lang} />
+        <SeaHourlyStripCard
+          hourly={seaWx.hourly}
+          days={seaAnalysis.days}
+          nowWindKn={curWindKn}
+          nowDirDeg={curDir}
+          lang={lang}
+        />
       )}
 
-      {/* 3. 6 Wettermodelle im Direktvergleich (Spaghetti-Plot + Vergleichstabelle) */}
-      <ModelCompareCard
-        data={multiModel}
-        loading={multiLoading}
-        error={multiError}
-        activeModel={seaModel}
-        onSelectModel={onSeaModelChange}
-        onRetry={loadMultiModel}
-        lang={lang}
-      />
+      {/* 4. 2x2 Live-Meer-Kacheln (Jetzt + direkte Einordnung -> Bottom Sheet / Radar) */}
+      <section className="grid grid-cols-2 gap-3" data-testid="sea-live-tiles">
+        {/* Kachel 1: Wind & 6-Modell-Einordnung */}
+        <button
+          type="button"
+          onClick={() => setSeaSheet('models')}
+          data-testid="sea-tile-models"
+          className="flex min-h-[7.25rem] flex-col justify-between rounded-3xl bg-surface p-3.5 text-left shadow-xs transition-transform active:scale-[0.98]"
+        >
+          <div className="flex items-center justify-between gap-1 text-muted">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+              <Wind className="size-3.5 text-accent" />
+              {de ? 'Wind & Modelle' : 'Wind & Models'}
+            </span>
+            <ChevronRight className="size-3.5 opacity-60" />
+          </div>
+          <div className="my-1 flex items-baseline gap-1 font-mono-num leading-none text-ink">
+            <span className="text-2xl font-bold tabular-nums">{curWindKn ?? '–'}</span>
+            <span className="text-xs font-medium text-muted">kn</span>
+            {curGustKn != null && (
+              <span className="ml-1 text-[11px] font-medium text-muted">
+                ({de ? 'Böen' : 'G'} {curGustKn})
+              </span>
+            )}
+          </div>
+          <p className="line-clamp-1 text-[11px] font-medium text-muted">
+            {modelBench ?? (multiLoading ? (de ? 'Lade 6 Modelle …' : 'Loading 6 models…') : activeModelLabel)}
+          </p>
+        </button>
 
-      {/* 4. Gezeiten (24 h) */}
-      <TideChart tides={tides} loading={seaLoading} onRefresh={loadSea} />
+        {/* Kachel 2: Welle & Dünung */}
+        <button
+          type="button"
+          onClick={() => setSeaSheet('waves')}
+          data-testid="sea-tile-waves"
+          className="flex min-h-[7.25rem] flex-col justify-between rounded-3xl bg-surface p-3.5 text-left shadow-xs transition-transform active:scale-[0.98]"
+        >
+          <div className="flex items-center justify-between gap-1 text-muted">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+              <Waves className="size-3.5 text-teal" />
+              {de ? 'Welle' : 'Waves'}
+            </span>
+            <ChevronRight className="size-3.5 opacity-60" />
+          </div>
+          <div className="my-1 flex items-baseline gap-1 font-mono-num leading-none text-ink">
+            <span className="text-2xl font-bold tabular-nums">
+              {curWaveM != null ? fmtSeaDec(curWaveM, 1) : '–'}
+            </span>
+            <span className="text-xs font-medium text-muted">m</span>
+          </div>
+          <p className="line-clamp-1 font-mono-num text-[11px] font-medium text-muted">
+            {curWaveS != null
+              ? `${fmtSeaDec(curWaveS, 1)} s${curWaveDir != null ? ` · ${cardinal(curWaveDir)}` : ''}`
+              : de
+                ? '72-h-Verlauf & Fenster'
+                : '72 h chart & window'}
+          </p>
+        </button>
+
+        {/* Kachel 3: Regen & Gewitter -> direkt zum Regenradar auf Karte */}
+        <button
+          type="button"
+          onClick={() => onOpenChartLayer?.('radar')}
+          data-testid="sea-tile-rain"
+          className="flex min-h-[7.25rem] flex-col justify-between rounded-3xl bg-surface p-3.5 text-left shadow-xs transition-transform active:scale-[0.98]"
+        >
+          <div className="flex items-center justify-between gap-1 text-muted">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+              <CloudRain className="size-3.5 text-accent" />
+              {de ? 'Regen' : 'Rain'}
+            </span>
+            <ChevronRight className="size-3.5 opacity-60" />
+          </div>
+          <div className="my-1 truncate text-xl font-bold leading-tight text-ink">
+            {seaRain.title}
+          </div>
+          <div className="flex items-center justify-between gap-1 text-[11px]">
+            <span className="truncate font-medium text-muted">{seaRain.sub}</span>
+            <span className="shrink-0 font-semibold text-accent">
+              Radar{radarFrames.length > 0 ? ` (${radarFrames.length})` : ''}
+            </span>
+          </div>
+        </button>
+
+        {/* Kachel 4: Meer, Druck & Gezeiten */}
+        <button
+          type="button"
+          onClick={() => setSeaSheet('ocean')}
+          data-testid="sea-tile-ocean"
+          className="flex min-h-[7.25rem] flex-col justify-between rounded-3xl bg-surface p-3.5 text-left shadow-xs transition-transform active:scale-[0.98]"
+        >
+          <div className="flex items-center justify-between gap-1 text-muted">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+              <Gauge className="size-3.5 text-accent" />
+              {de ? 'Meer & Druck' : 'Sea & Press.'}
+            </span>
+            <ChevronRight className="size-3.5 opacity-60" />
+          </div>
+          <div className="my-1 flex items-baseline gap-1 font-mono-num leading-none text-ink">
+            <span className="text-2xl font-bold tabular-nums">
+              {pressureTrend.currentHpa != null ? Math.round(pressureTrend.currentHpa) : '–'}
+            </span>
+            <span className="text-xs font-medium text-muted">hPa</span>
+            <span className="ml-0.5 text-xs font-semibold text-muted">{pressureTrend.arrow}</span>
+          </div>
+          <div className="flex items-center justify-between gap-1.5">
+            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold pegel-badge-${pressBadge.tone}`}>
+              {pressBadge.label}
+            </span>
+            {curSeaTempC != null && (
+              <span className="font-mono-num text-[11px] font-medium text-muted">
+                {fmtSeaDec(curSeaTempC, 1)} °C
+              </span>
+            )}
+          </div>
+        </button>
+      </section>
+
+      {/* 5. 7-Tage-Vorschau (identischer Apple-Weather-/MeteoSwiss-Stil) */}
+      {seaWx?.daily && seaWx.daily.length > 0 && (
+        <SeaSevenDayCard
+          daily={seaWx.daily}
+          todayDate={seaTodayDate}
+          unifiedTodayGustKn={seaVerdict.peakGustKn}
+          lang={lang}
+        />
+      )}
+
+      {/* 6. Kompakte Schnellzugriff-Fusszeile (Windfeld auf Karte & Törn planen) */}
+      {(onOpenChartLayer || onOpenRoute) && (
+        <div className="grid grid-cols-2 gap-2.5" data-testid="sea-footer-actions">
+          {onOpenChartLayer && (
+            <button
+              type="button"
+              onClick={() => onOpenChartLayer('wind')}
+              className="flex min-h-12 items-center justify-between gap-2 rounded-3xl bg-surface px-4 py-3 text-left shadow-xs transition-transform active:scale-[0.99]"
+            >
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                <Wind className="size-4 text-teal" />
+                {de ? 'Windfeld' : 'Wind field'}
+              </span>
+              <ChevronRight className="size-4 text-muted" />
+            </button>
+          )}
+          {onOpenRoute && (
+            <button
+              type="button"
+              onClick={onOpenRoute}
+              className="flex min-h-12 items-center justify-between gap-2 rounded-3xl bg-surface px-4 py-3 text-left shadow-xs transition-transform active:scale-[0.99]"
+            >
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                <RouteIcon className="size-4 text-accent" />
+                {de ? 'Törn planen' : 'Plan route'}
+              </span>
+              <ChevronRight className="size-4 text-muted" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Bottom Sheet: 6-Modell-Vergleich */}
+      <BottomSheet
+        open={seaSheet === 'models'}
+        onClose={() => setSeaSheet(null)}
+        title={de ? '6 Wettermodelle im Vergleich' : '6 Weather Models Compared'}
+        subtitle={de ? `Aktives Modell: ${activeModelLabel}` : `Active model: ${activeModelLabel}`}
+      >
+        <ModelCompareCard
+          data={multiModel}
+          loading={multiLoading}
+          error={multiError}
+          activeModel={seaModel}
+          onSelectModel={onSeaModelChange}
+          onRetry={loadMultiModel}
+          lang={lang}
+          embedded
+        />
+      </BottomSheet>
+
+      {/* Bottom Sheet: Welle, Dünung & Bestes Wetterfenster (72 h) */}
+      <BottomSheet
+        open={seaSheet === 'waves'}
+        onClose={() => setSeaSheet(null)}
+        title={de ? 'Welle, Dünung & Fenster' : 'Waves, Swell & Window'}
+        subtitle={de ? '72-Stunden-Übersicht für die Position' : '72-hour marine overview'}
+      >
+        <div className="space-y-3.5">
+          {/* Aktuelle Welle & Dünung */}
+          <div className="grid grid-cols-2 gap-2.5 font-mono-num">
+            <div className="rounded-2xl bg-surface-2 p-3">
+              <div className="text-[11px] font-semibold text-muted">{de ? 'Gesamtwelle' : 'Total wave'}</div>
+              <div className="mt-1 text-xl font-bold text-ink">
+                {curWaveM != null ? `${fmtSeaDec(curWaveM, 1)} m` : '–'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted">
+                {curWaveS != null ? `${fmtSeaDec(curWaveS, 1)} s` : '–'}
+                {curWaveDir != null ? ` · ${cardinal(curWaveDir)} (${Math.round(curWaveDir)}°)` : ''}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-surface-2 p-3">
+              <div className="text-[11px] font-semibold text-muted">{de ? 'Dünung (Swell)' : 'Swell'}</div>
+              <div className="mt-1 text-xl font-bold text-ink">
+                {curSwellM != null ? `${fmtSeaDec(curSwellM, 1)} m` : '–'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted">
+                {curSwellS != null ? `${fmtSeaDec(curSwellS, 1)} s` : '–'}
+                {curSwellDir != null ? ` · ${cardinal(curSwellDir)}` : ''}
+              </div>
+            </div>
+          </div>
+
+          {/* Bestes Wetterfenster & 72h-Spitze */}
+          {seaWx && seaWx.hourly.length > 0 && (
+            <div className="space-y-2 rounded-2xl bg-surface-2 p-3 text-xs" data-testid="best-window-box">
+              {seaAnalysis.bestWindow ? (
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                      {de ? 'Bestes Wetterfenster (72 h)' : 'Best Weather Window (72 h)'}
+                    </div>
+                    <div className="font-mono-num font-bold text-ink">
+                      {fmtDayTime(seaAnalysis.bestWindow.startTime)}–{seaAnalysis.bestWindow.endTime.slice(11, 16)} ·{' '}
+                      {seaAnalysis.bestWindow.windMinKn === seaAnalysis.bestWindow.windMaxKn
+                        ? seaAnalysis.bestWindow.windMinKn
+                        : `${seaAnalysis.bestWindow.windMinKn}–${seaAnalysis.bestWindow.windMaxKn}`}{' '}
+                      kn
+                      {seaAnalysis.bestWindow.waveMaxM != null
+                        ? ` · ${de ? 'Welle' : 'Wave'} ${fmtSeaDec(seaAnalysis.bestWindow.waveMaxM, 1)} m`
+                        : ''}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                  <div className="font-semibold text-ink">
+                    {de ? 'Kein ruhiges Wetterfenster in den nächsten 72 h.' : 'No calm weather window in the next 72 h.'}
+                  </div>
+                </div>
+              )}
+
+              {seaAnalysis.peakSquall && (
+                <div className="flex items-center gap-2 border-t border-line/60 pt-2 font-mono-num text-[11px]">
+                  <AlertTriangle
+                    className={'size-3.5 shrink-0 ' + (seaAnalysis.peakSquall.isAlert ? 'text-amber-500' : 'text-muted')}
+                  />
+                  <span className="shrink-0 text-muted">{de ? 'Spitze 72 h:' : '72 h peak:'}</span>
+                  <span className="font-bold text-ink">
+                    {fmtDayTime(seaAnalysis.peakSquall.time)} · {de ? 'Böen' : 'Gusts'} {seaAnalysis.peakSquall.gustKn} kn{' '}
+                    {cardinal(seaAnalysis.peakSquall.windDir)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 72h Meteogramm */}
+          {seaWx && seaWx.hourly.length > 0 && (
+            <SeaMeteogram hourly={seaWx.hourly} days={seaAnalysis.days} lang={lang} embedded />
+          )}
+        </div>
+      </BottomSheet>
+
+      {/* Bottom Sheet: Meer, Luftdruck & Gezeiten */}
+      <BottomSheet
+        open={seaSheet === 'ocean'}
+        onClose={() => setSeaSheet(null)}
+        title={de ? 'Meer, Druck & Gezeiten' : 'Sea, Pressure & Tides'}
+        subtitle={spotCoordsText}
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2 font-mono-num">
+            <div className="rounded-2xl bg-surface-2 p-3">
+              <div className="text-[11px] font-semibold text-muted">{de ? 'Luftdruck' : 'Pressure'}</div>
+              <div className="mt-1 text-lg font-bold text-ink">
+                {pressureTrend.currentHpa != null ? Math.round(pressureTrend.currentHpa) : '–'}
+                <span className="ml-0.5 text-[10px] font-normal text-muted">hPa</span>
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted">
+                {pressureTrend.arrow}{' '}
+                {pressureTrend.delta3h != null
+                  ? `${pressureTrend.delta3h > 0 ? '+' : ''}${fmtSeaDec(pressureTrend.delta3h, 1)}`
+                  : '3 h'}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-surface-2 p-3">
+              <div className="text-[11px] font-semibold text-muted">{de ? 'Wasser' : 'Sea temp'}</div>
+              <div className="mt-1 text-lg font-bold text-ink">
+                {curSeaTempC != null ? fmtSeaDec(curSeaTempC, 1) : '–'}
+                <span className="ml-0.5 text-[10px] font-normal text-muted">°C</span>
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted">{de ? 'Oberfläche' : 'Surface'}</div>
+            </div>
+            <div className="rounded-2xl bg-surface-2 p-3">
+              <div className="text-[11px] font-semibold text-muted">{de ? 'Wind' : 'Wind'}</div>
+              <div className="mt-1 text-lg font-bold text-ink">
+                {curWindKn != null ? `${beaufort(curWindKn)} Bft` : '–'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted">
+                {curWindKn != null ? `${cardinal(curDir)} · ${Math.round(curDir)}°` : '–'}
+              </div>
+            </div>
+          </div>
+
+          <TideChart tides={tides} loading={seaLoading} onRefresh={loadSea} embedded />
+        </div>
+      </BottomSheet>
+
+      {/* Bottom Sheet: Position wechseln (GPS «Hier» / Revier-Presets / Koordinaten) */}
+      <BottomSheet
+        open={seaSheet === 'spot'}
+        onClose={() => setSeaSheet(null)}
+        title={de ? 'Briefing-Position' : 'Briefing Position'}
+        subtitle={de ? 'Revier wählen oder eigene Koordinaten eingeben' : 'Pick a spot or enter coordinates'}
+      >
+        <div className="space-y-4">
+          {gpsFix && onChangeSeaSpot && (
+            <button
+              type="button"
+              onClick={() => {
+                onChangeSeaSpot({ lat: gpsFix.lat, lon: gpsFix.lon })
+                setSeaSheet(null)
+              }}
+              className="flex w-full items-center justify-between rounded-2xl bg-accent/12 px-4 py-3 text-left text-sm font-semibold text-accent"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Compass className="size-4" />
+                {de ? 'Aktuelle GPS-Position («Hier»)' : 'Use current GPS («Here»)'}
+              </span>
+              <span className="font-mono-num text-xs">
+                {gpsFix.lat.toFixed(2)}°N {gpsFix.lon.toFixed(2)}°E
+              </span>
+            </button>
+          )}
+
+          <div>
+            <div className="mb-2 text-xs font-semibold text-muted">{de ? 'Schnellwahl' : 'Quick spots'}</div>
+            <div className="grid grid-cols-1 gap-1.5">
+              {SEA_SPOT_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => {
+                    onChangeSeaSpot?.({ lat: p.lat, lon: p.lon })
+                    setSeaSheet(null)
+                  }}
+                  className="flex items-center justify-between rounded-2xl bg-surface-2 px-3.5 py-2.5 text-left text-sm font-medium text-ink transition-colors active:scale-[0.99]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <MapPin className="size-3.5 text-accent" />
+                    {p.label}
+                  </span>
+                  <span className="font-mono-num text-xs text-muted">
+                    {p.lat.toFixed(2)}°N · {p.lon.toFixed(2)}°E
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="border-t border-line pt-3">
+            <div className="mb-2 text-xs font-semibold text-muted">{de ? 'Manuelle Koordinaten' : 'Manual coordinates'}</div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[11px] text-muted">
+                Lat (°N)
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={spotLatInput}
+                  onChange={(e) => setSpotLatInput(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-line bg-surface-2 px-3 py-2 font-mono-num text-sm text-ink"
+                />
+              </label>
+              <label className="text-[11px] text-muted">
+                Lon (°E)
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={spotLonInput}
+                  onChange={(e) => setSpotLonInput(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-line bg-surface-2 px-3 py-2 font-mono-num text-sm text-ink"
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              onClick={applyManualSpot}
+              className="mt-2.5 w-full rounded-2xl bg-accent py-2.5 text-sm font-bold text-[var(--accent-fg)]"
+            >
+              {de ? 'Position übernehmen' : 'Apply position'}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   )
 }

@@ -6,6 +6,7 @@ interface TideChartProps {
   loading?: boolean
   onRefresh?: () => void
   compact?: boolean
+  embedded?: boolean
 }
 
 function fmtTime(iso: string): string {
@@ -14,7 +15,7 @@ function fmtTime(iso: string): string {
   return d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
 }
 
-export function TideChart({ tides, loading = false, onRefresh, compact = false }: TideChartProps) {
+export function TideChart({ tides, loading = false, onRefresh, compact = false, embedded = false }: TideChartProps) {
   if (loading && !tides) {
     return (
       <div className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
@@ -91,7 +92,7 @@ export function TideChart({ tides, loading = false, onRefresh, compact = false }
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 space-y-3">
+    <div className={embedded ? "space-y-3" : "rounded-2xl border border-line bg-surface p-4 space-y-3"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">

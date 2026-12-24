@@ -281,10 +281,13 @@ export default function App() {
             revier="sea"
             lang={lang}
             seaSpot={seaSpot}
+            onChangeSeaSpot={setSeaSpot}
+            gpsFix={fix}
             seaModel={seaModel}
             onSeaModelChange={setSeaModel}
             onGoHome={goHome}
             onOpenChartLayer={handleOpenChartLayer}
+            onOpenRoute={() => setMeerTab('toern')}
           />
         )}
 
