@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CloudRain, Map as MapIcon } from 'lucide-react'
+import { CloudRain, Wind } from 'lucide-react'
 import {
   currentHourIndex,
   dayLabel,
@@ -13,13 +13,8 @@ import {
 import { cardinal, weatherEmoji } from '../lib/liveData'
 import type { Lang } from '../lib/i18n'
 
-function SectionTitle({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
-      <span className="grid size-5 place-items-center rounded-full bg-accent text-[11px] font-bold text-[var(--accent-fg)]">{n}</span>
-      {children}
-    </h2>
-  )
+function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{children}</h2>
 }
 
 const verdictTone = {
@@ -49,9 +44,9 @@ export function LagoWindTodayCard({ data, lang }: { data: LagoBriefingData; lang
   const warnY = y(16)
 
   return (
-    <section className="rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="lago-wind-today">
-      <SectionTitle n={2}>{de ? 'Windentwicklung heute' : 'Wind development today'}</SectionTitle>
-      <p className={`mt-2.5 rounded-xl border px-3 py-2 text-sm font-bold ${verdictTone[sum.level]}`} data-testid="lago-wind-headline">
+    <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lago-wind-today">
+      <SectionTitle>{de ? 'Windentwicklung heute' : 'Wind development today'}</SectionTitle>
+      <p className={`mt-2.5 rounded-xl px-3 py-2 text-sm font-bold ${verdictTone[sum.level]}`} data-testid="lago-wind-headline">
         {sum.headline}
       </p>
       <svg viewBox={`0 0 ${W} ${H + 22}`} className="mt-3 block h-auto w-full" role="img" aria-label={de ? 'Mittelwind und Böen heute' : 'Mean wind and gusts today'}>
@@ -124,10 +119,12 @@ export function LagoRainTodayCard({
   data,
   lang,
   onOpenRadar,
+  onOpenWind,
 }: {
   data: LagoBriefingData
   lang: Lang
   onOpenRadar?: () => void
+  onOpenWind?: () => void
 }) {
   const de = lang === 'de'
   const hours = todayHours(data.hourly, data.nowLocal)
@@ -136,9 +133,9 @@ export function LagoRainTodayCard({
   const maxMm = Math.max(1, ...sum.hours.map((h) => h.precipMm ?? 0))
 
   return (
-    <section className="rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="lago-rain-today">
-      <SectionTitle n={3}>{de ? 'Niederschlag & Gewitter heute' : 'Rain & thunderstorms today'}</SectionTitle>
-      <p className={`mt-2.5 rounded-xl border px-3 py-2 text-sm font-bold ${verdictTone[sum.level]}`} data-testid="lago-rain-verdict">
+    <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lago-rain-today">
+      <SectionTitle>{de ? 'Niederschlag & Gewitter heute' : 'Rain & thunderstorms today'}</SectionTitle>
+      <p className={`mt-2.5 rounded-xl px-3 py-2 text-sm font-bold ${verdictTone[sum.level]}`} data-testid="lago-rain-verdict">
         {sum.verdict}
       </p>
       <div className="mt-3 grid gap-[2px]" style={{ gridTemplateColumns: `repeat(${sum.hours.length}, minmax(0, 1fr))` }} data-testid="lago-rain-strip">
@@ -166,17 +163,31 @@ export function LagoRainTodayCard({
           ? `Ab ${hourLabel(sum.hours[0].time)} Uhr · Balken: mm · Zahl: Regenwahrscheinlichkeit % · ⛈ Gewitter`
           : `From ${hourLabel(sum.hours[0].time)} · bars: mm · number: rain probability % · ⛈ thunderstorm`}
       </p>
-      {onOpenRadar && (
-        <button
-          type="button"
-          onClick={onOpenRadar}
-          data-testid="lago-open-radar"
-          className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-sm font-bold text-[var(--accent-fg)] shadow-xs"
-        >
-          <CloudRain className="size-4" />
-          {de ? 'Wo? Regenradar auf See-Karte öffnen' : 'Where? Open rain radar on lake chart'}
-          <MapIcon className="size-4 opacity-80" />
-        </button>
+      {(onOpenRadar || onOpenWind) && (
+        <div className="mt-3 grid grid-cols-1 gap-2 min-[340px]:grid-cols-2">
+          {onOpenRadar && (
+            <button
+              type="button"
+              onClick={onOpenRadar}
+              data-testid="lago-open-radar"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent px-2 text-[12.5px] font-bold text-[var(--accent-fg)] shadow-xs"
+            >
+              <CloudRain className="size-4 shrink-0" />
+              <span className="whitespace-nowrap">{de ? 'Regenradar auf Karte' : 'Rain radar on chart'}</span>
+            </button>
+          )}
+          {onOpenWind && (
+            <button
+              type="button"
+              onClick={onOpenWind}
+              data-testid="lago-open-wind"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-2 text-[12.5px] font-bold text-ink"
+            >
+              <Wind className="size-4 shrink-0 text-teal" />
+              <span className="whitespace-nowrap">{de ? 'Windfeld auf Karte' : 'Wind field on chart'}</span>
+            </button>
+          )}
+        </div>
       )}
     </section>
   )
@@ -190,16 +201,16 @@ export function LagoDailyForecastCard({ data, lang }: { data: LagoBriefingData; 
   const usesFallback = data.daily.some((d) => d.source === 'best-match')
   const fmt = (v: number | null) => (v == null ? '–' : de ? String(Math.round(v * 10) / 10).replace('.', ',') : String(Math.round(v * 10) / 10))
   return (
-    <section className="rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="lago-daily-forecast">
-      <SectionTitle n={4}>
+    <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lago-daily-forecast">
+      <SectionTitle>
         {de ? `Prognose nächste Tage (${data.daily.length} Tage)` : `Forecast next days (${data.daily.length} days)`}
       </SectionTitle>
-      <div className="mt-2 grid grid-cols-[3.2rem_1fr_auto] gap-x-2 border-b border-line pb-1 text-[10px] font-bold uppercase tracking-wider text-muted">
+      <div className="mt-2 grid grid-cols-[3.2rem_1fr_auto] gap-x-2 border-b border-line/60 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted">
         <span>{de ? 'Tag' : 'Day'}</span>
         <span>{de ? 'Wetter · Temp.' : 'Weather · temp.'}</span>
         <span className="text-right">{de ? 'Wind/Böen · Regen' : 'Wind/gusts · rain'}</span>
       </div>
-      <ul className="divide-y divide-line">
+      <ul className="divide-y divide-line/60">
         {data.daily.map((d) => (
           <li key={d.date} className="grid grid-cols-[3.2rem_1fr_auto] items-center gap-x-2 py-2" data-testid="lago-daily-row">
             <div className="min-w-0">

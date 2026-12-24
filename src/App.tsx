@@ -226,7 +226,7 @@ export default function App() {
   ]
 
   const lagoNav: { id: LagoTab; label: string; icon: typeof Anchor; badge?: number }[] = [
-    { id: 'abfahrt', label: lang === 'de' ? 'Abfahrt' : 'Start', icon: CloudSun },
+    { id: 'abfahrt', label: 'Briefing', icon: CloudSun },
     { id: 'seekarte', label: lang === 'de' ? 'See-Karte' : 'Chart', icon: MapIcon },
     { id: 'logbuch', label: lang === 'de' ? 'Logbuch' : 'Logbook', icon: BookOpen, badge: entries.length || undefined },
     { id: 'boot', label: lang === 'de' ? 'Boot' : 'Boat', icon: Wrench },

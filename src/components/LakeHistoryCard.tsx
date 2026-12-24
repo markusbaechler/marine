@@ -656,7 +656,7 @@ export function LakeHistoryCard({ lang }: { lang: Lang }) {
   const de = lang === 'de'
   const [tab, setTab] = useState<Tab>('pegel')
   return (
-    <section className="rounded-2xl border border-line bg-surface p-3.5 shadow-xs" data-testid="lake-history">
+    <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lake-history">
       <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="tablist">
         <button
           type="button"

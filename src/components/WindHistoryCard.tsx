@@ -124,7 +124,7 @@ export function WindHistoryCard({ lang }: { lang: Lang }) {
     (on ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface text-ink')
 
   return (
-    <section className="rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="lago-wind-history">
+    <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lago-wind-history">
       <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
         <History className="size-4 text-accent" />
         {de ? 'Gemessener Wind (Referenz)' : 'Measured wind (reference)'}
@@ -157,28 +157,28 @@ export function WindHistoryCard({ lang }: { lang: Lang }) {
       {data && (
         <>
           <div className="mt-3 grid grid-cols-2 gap-2" data-testid="wind-history-kpis">
-            <div className="rounded-2xl border border-line bg-surface-2 p-2.5">
+            <div className="rounded-2xl bg-surface-2 p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{de ? 'Max Böen' : 'Max gust'}</div>
               <div className="mt-0.5 font-mono-num text-lg font-bold leading-tight" data-testid="wind-history-max-gust">
                 {fmtKn(stats.maxGust, de)} <span className="text-[11px] font-normal text-muted">kn</span>
               </div>
               <div className="font-mono-num text-[11px] text-muted">{stats.maxGustAt != null ? formatLocal(stats.maxGustAt) : '–'}</div>
             </div>
-            <div className="rounded-2xl border border-line bg-surface-2 p-2.5">
+            <div className="rounded-2xl bg-surface-2 p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{de ? 'Max Mittelwind' : 'Max mean wind'}</div>
               <div className="mt-0.5 font-mono-num text-lg font-bold leading-tight" data-testid="wind-history-max-mean">
                 {fmtKn(stats.maxMean, de)} <span className="text-[11px] font-normal text-muted">kn</span>
               </div>
               <div className="font-mono-num text-[11px] text-muted">{stats.maxMeanAt != null ? formatLocal(stats.maxMeanAt) : '–'}</div>
             </div>
-            <div className="rounded-2xl border border-line bg-surface-2 p-2.5">
+            <div className="rounded-2xl bg-surface-2 p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{de ? 'Schnitt' : 'Average'}</div>
               <div className="mt-0.5 font-mono-num text-lg font-bold leading-tight" data-testid="wind-history-avg">
                 {fmtKn(stats.avgMean, de)} <span className="text-[11px] font-normal text-muted">kn</span>
               </div>
               <div className="text-[11px] text-muted">{de ? `Mittelwind · ${stats.count} h` : `Mean wind · ${stats.count} h`}</div>
             </div>
-            <div className="rounded-2xl border border-line bg-surface-2 p-2.5">
+            <div className="rounded-2xl bg-surface-2 p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{de ? 'Aktuell vs. Referenz' : 'Now vs. reference'}</div>
               <div className="mt-0.5 font-mono-num text-lg font-bold leading-tight" data-testid="wind-history-current">
                 {fmtKn(current?.mean ?? null, de)} <span className="text-[11px] font-normal text-muted">kn</span>

@@ -327,3 +327,16 @@ body,
 [data-mode="night"] .text-red-600,
 [data-mode="night"] .text-red-700,
 [data-mode="night"] .text-sky-600 { color: #e53935; }
+
+/* Zustands-Pille im Lago-Briefing (Gute Bedingungen / Vorsicht / Warnung) */
+.cond-pill { border: 1px solid transparent; }
+.cond-pill-good { background: #059669; color: #ffffff; }
+.cond-pill-warn { background: #f59e0b; color: #1c1200; }
+.cond-pill-bad { background: #dc2626; color: #ffffff; }
+[data-mode="night"] .cond-pill-good,
+[data-mode="night"] .cond-pill-warn,
+[data-mode="night"] .cond-pill-bad {
+  background: #2a0000;
+  color: #ff6b6b;
+  border-color: #6a0f0f;
+}

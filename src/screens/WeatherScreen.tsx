@@ -35,14 +35,12 @@ import {
   cardinal,
   fetchLake,
   fetchLakeConditions,
-  fetchLakeForecast,
   fetchRainViewerFrames,
   fetchSeaWeather,
   fetchTides,
   fetchWind,
   weatherEmoji,
   type LakeCondition,
-  type LakeForecast,
   type LakeNow,
   type RadarFrame,
   type SeaWeatherData,
@@ -53,6 +51,16 @@ import {
 import { getWaterTemp } from '../lib/waterTemp'
 import { I18N, type Lang } from '../lib/i18n'
 import type { LatLon, Revier } from '../lib/geo'
+
+type LagoSegment = 'heute' | 'rueckblick' | 'tage' | 'seeboot'
+const SEGMENT_KEY = 'marine:lago-briefing-segment'
+function readSegment(): LagoSegment {
+  try {
+    const v = localStorage.getItem(SEGMENT_KEY)
+    if (v === 'heute' || v === 'rueckblick' || v === 'tage' || v === 'seeboot') return v
+  } catch {}
+  return 'heute'
+}
 
 interface WeatherScreenProps {
   revier: Revier
@@ -89,11 +97,18 @@ export function WeatherScreen({
   const [lake, setLake] = useState<LakeNow | null>(null)
   const [waterTemp, setWaterTemp] = useState<{ value: number; source: 'alplakes-live' | 'alplakes' } | null>(null)
   const [lakeConds, setLakeConds] = useState<LakeCondition[]>([])
-  const [lakeForecast, setLakeForecast] = useState<LakeForecast | null>(null)
   const [lagoLoading, setLagoLoading] = useState(false)
   const [stormStatus, setStormStatus] = useState<LagoStormStatus | null>(null)
   const [briefing, setBriefing] = useState<LagoBriefingData | null>(null)
   const [lagoError, setLagoError] = useState<string | null>(null)
+  const [segment, setSegment] = useState<LagoSegment>(readSegment)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SEGMENT_KEY, segment)
+    } catch {}
+  }, [segment])
+
 
   // Sea state
   const [seaWx, setSeaWx] = useState<SeaWeatherData | null>(null)
@@ -118,12 +133,11 @@ export function WeatherScreen({
     setLagoLoading(true)
     setLagoError(null)
     try {
-      const [w, l, wt, conds, fc, br] = await Promise.allSettled([
+      const [w, l, wt, conds, br] = await Promise.allSettled([
         fetchWind(LOCARNO),
         fetchLake(LOCARNO),
         getWaterTemp(),
         fetchLakeConditions(),
-        fetchLakeForecast(),
         fetchLagoBriefing(),
       ])
       if (br.status === 'fulfilled') setBriefing(br.value)
@@ -131,8 +145,7 @@ export function WeatherScreen({
       if (l.status === 'fulfilled') setLake(l.value)
       if (wt.status === 'fulfilled') setWaterTemp(wt.value)
       if (conds.status === 'fulfilled') setLakeConds(conds.value)
-      if (fc.status === 'fulfilled') setLakeForecast(fc.value)
-      if (w.status === 'rejected' && fc.status === 'rejected') {
+      if (w.status === 'rejected' && br.status === 'rejected') {
         setLagoError('Wetterdaten konnten nicht geladen werden.')
       }
     } finally {
@@ -189,39 +202,41 @@ export function WeatherScreen({
   )
 
   if (revier === 'lago') {
-    const levelColor =
+    const deLago = lang === 'de'
+    const condPill =
       lagoWind?.level === 'bad'
-        ? 'border-bad/60'
+        ? 'cond-pill cond-pill-bad'
         : lagoWind?.level === 'warn'
-          ? 'border-warn/60'
-          : 'border-line'
-
-    const badgeColor =
-      lagoWind?.level === 'bad'
-        ? 'bg-red-600 text-white'
-        : lagoWind?.level === 'warn'
-          ? 'bg-amber-500 text-black'
-          : 'bg-emerald-600 text-white'
+          ? 'cond-pill cond-pill-warn'
+          : 'cond-pill cond-pill-good'
+    const tempC = briefing?.current.tempC
+    const condText = briefing?.current.weatherCode != null ? weatherLabel(briefing.current.weatherCode, deLago) : null
+    const segments: [LagoSegment, string][] = [
+      ['heute', deLago ? 'Heute' : 'Today'],
+      ['rueckblick', deLago ? 'Rückblick' : 'History'],
+      ['tage', deLago ? '7 Tage' : '7 days'],
+      ['seeboot', deLago ? 'See & Boot' : 'Lake & boat'],
+    ]
 
     return (
       <div className="mx-auto max-w-2xl space-y-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-4xl">
-        {/* Clean Native Top Header */}
+        {/* Kopfzeile */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             {onGoHome && (
               <button
                 type="button"
                 onClick={onGoHome}
-                aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
-                className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
+                aria-label={deLago ? 'Zur Startseite' : 'Home'}
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-xs"
               >
                 <ArrowLeft className="size-5" />
               </button>
             )}
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Regal 2750 · Ascona</p>
-              <h1 className="truncate font-display text-2xl font-bold leading-tight">
-                {lang === 'de' ? 'Abfahrt' : 'Departure'}
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Lago Maggiore · Regal 2750</p>
+              <h1 className="truncate font-display text-[1.75rem] font-bold leading-tight" data-testid="lago-briefing-title">
+                Briefing
               </h1>
             </div>
           </div>
@@ -230,274 +245,238 @@ export function WeatherScreen({
             onClick={loadLago}
             disabled={lagoLoading}
             aria-label={t.refresh}
-            className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-xs"
           >
             <RefreshCw className={`size-4 ${lagoLoading ? 'animate-spin' : ''}`} />
           </button>
         </div>
 
         {lagoError && (
-          <div className="rounded-2xl border border-red-500/50 bg-red-500/10 p-3.5 text-sm text-bad">{lagoError}</div>
+          <div className="tone-bad rounded-2xl border p-3.5 text-sm font-semibold">{lagoError}</div>
         )}
 
-        {/* Hero Wind-Ampel */}
-        <div className={`rounded-3xl border bg-surface p-5 shadow-xs ${levelColor}`} data-testid="lago-now-card">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
-                <span className="grid size-5 place-items-center rounded-full bg-accent text-[11px] font-bold text-[var(--accent-fg)]">1</span>
-                {lang === 'de' ? 'Seewetter aktuell (heute)' : 'Current lake weather (today)'}
-              </p>
-              <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${badgeColor}`}>
-                {lagoWind?.headline ?? t.loading}
-              </span>
-              {briefing?.current.tempC != null && (
-                <p className="mt-2 font-mono-num text-sm font-bold text-ink" data-testid="lago-now-weather">
-                  <span aria-hidden="true">{briefing.current.weatherCode != null ? weatherEmoji(briefing.current.weatherCode) + ' ' : ''}</span>
-                  {briefing.current.tempC} °C · {weatherLabel(briefing.current.weatherCode, lang === 'de')}
+        {/* Hero: aktuelles Seewetter + kompakter MeteoSwiss-Sturmstatus */}
+        <section className="overflow-hidden rounded-[1.75rem] bg-surface shadow-xs" data-testid="lago-now-card">
+          <div className="px-5 pb-4 pt-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-1 font-mono-num leading-none text-ink">
+                  <span className="text-[3.25rem] font-semibold tabular-nums tracking-tight">{lagoWind ? lagoWind.windKn : '–'}</span>
+                  <span className="text-lg font-medium text-muted">kn</span>
+                </div>
+                <p className="mt-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                  {deLago ? 'Wind aktuell' : 'Current wind'}
                 </p>
-              )}
-              <p className="mt-1 text-sm font-medium text-ink">{lagoWind?.subline}</p>
-              {lagoWind?.localContext && <p className="mt-1 text-xs text-muted">{lagoWind.localContext}</p>}
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${condPill}`} data-testid="lago-condition-pill">
+                  {lagoWind?.headline ?? t.loading}
+                </span>
+                {tempC != null && (
+                  <div className="flex items-center gap-1.5 font-mono-num text-ink" data-testid="lago-now-weather">
+                    <span className="text-xl leading-none" aria-hidden="true">
+                      {briefing?.current.weatherCode != null ? weatherEmoji(briefing.current.weatherCode) : ''}
+                    </span>
+                    <span className="text-2xl font-semibold tabular-nums leading-none">{tempC}<span className="ml-0.5 text-sm font-medium text-muted">°C</span></span>
+                  </div>
+                )}
+              </div>
             </div>
             {lagoWind && (
-              <div className="shrink-0 text-right font-mono-num">
-                <div className="text-4xl font-bold leading-none">
-                  {lagoWind.windKn} <span className="text-base font-normal text-muted">kn</span>
-                </div>
-                <div className="mt-1 text-xs text-muted">
-                  Böen {lagoWind.gustKn} kn · {lagoWind.cardinal}
-                </div>
-              </div>
+              <p className="mt-3 text-[0.95rem] font-medium text-ink">
+                {deLago ? 'Böen' : 'Gusts'} {lagoWind.gustKn} kn · {lagoWind.cardinal}
+                {condText ? ` · ${condText}` : ''}
+              </p>
+            )}
+            {(lagoWind?.subline || lagoWind?.localContext) && (
+              <p className="mt-0.5 text-xs text-muted">
+                {[lagoWind?.subline, lagoWind?.localContext].filter(Boolean).join(' · ')}
+              </p>
             )}
           </div>
-          <p className="mt-3 text-[11px] text-muted">
-            MeteoSwiss ICON-CH2 · Schwellen Motorboot: Mittelwind 16/22 kn · Böen 22/32 kn
-          </p>
-        </div>
 
-        {/* Sturmwarnung Lago Maggiore (MeteoSwiss SMN OTL/MAG + ICON-CH2 + offizieller Link) */}
-        {stormStatus && (
-          <div
-            data-testid="lago-storm-banner"
-            className={
-              'flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs shadow-xs ' +
-              (stormStatus.level === 'storm'
-                ? 'tone-bad'
-                : stormStatus.level === 'strong_wind'
-                  ? 'tone-warn'
-                  : 'tone-good')
-            }
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-bold">
-                {stormStatus.level === 'none' ? (
-                  <ShieldCheck className="size-4 shrink-0" />
-                ) : (
-                  <AlertTriangle className="size-4 shrink-0" />
-                )}
-                <span>
-                  {stormStatus.level === 'storm'
-                    ? lang === 'de'
-                      ? 'Sturm-Indikator (90/min Schwelle)'
-                      : 'Storm indicator (90/min threshold)'
-                    : stormStatus.level === 'strong_wind'
-                      ? lang === 'de'
-                        ? 'Starkwind-Indikator (40/min Schwelle)'
-                        : 'Strong-wind indicator (40/min threshold)'
-                      : lang === 'de'
-                        ? 'Keine Starkwind-/Sturm-Anzeichen'
-                        : 'No strong-wind or storm signs'}
-                </span>
-              </div>
-              <p className="mt-0.5 text-[11px] font-medium">
-                {stormStatus.peakGustKn != null && stormStatus.peakStation
-                  ? `${stormStatus.peakStation}: Böen ${stormStatus.peakGustKn} kn`
-                  : ''}
-                {stormStatus.peakGustKn != null && stormStatus.forecastGustKn != null ? ' · ' : ''}
-                {stormStatus.forecastGustKn != null ? `ICON-CH2: ${stormStatus.forecastGustKn} kn` : ''}
-                {' · '}
-                {stormStatus.sourceLabel}
-              </p>
-            </div>
-            <a
-              href={stormStatus.officialUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold text-ink"
+          {/* Sturmwarnung Lago Maggiore (MeteoSwiss SMN OTL/MAG + ICON-CH2 + offizieller Link) */}
+          {stormStatus && (
+            <div
+              data-testid="lago-storm-banner"
+              className={
+                'flex items-center gap-2.5 border-t border-line/60 px-5 py-2.5 text-xs ' +
+                (stormStatus.level === 'storm' ? 'tone-bad' : stormStatus.level === 'strong_wind' ? 'tone-warn' : 'tone-good')
+              }
             >
-              MeteoSwiss
-              <ExternalLink className="size-3" />
-            </a>
-          </div>
-        )}
-
-        {/* 2. Windentwicklung heute */}
-        {briefing && <LagoWindTodayCard data={briefing} lang={lang} />}
-
-        {/* Gemessener Wind der letzten 72 h / 7 T / 30 T (MeteoSwiss SMN) als Referenz */}
-        <WindHistoryCard lang={lang} />
-
-        {/* 3. Niederschlag & Gewitter heute + Sprung zum Regenradar */}
-        {briefing && (
-          <LagoRainTodayCard
-            data={briefing}
-            lang={lang}
-            onOpenRadar={onOpenChartLayer ? () => onOpenChartLayer('radar') : undefined}
-          />
-        )}
-
-        {/* 4. Prognose naechste Tage */}
-        {briefing && <LagoDailyForecastCard data={briefing} lang={lang} />}
-
-        {/* 5. See & Boot: Pegel, Wasser, Tank, Verlauf, Fahrt eintragen */}
-        <h2 className="flex items-center gap-2 px-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted" data-testid="lago-see-boot">
-          <span className="grid size-5 place-items-center rounded-full bg-accent text-[11px] font-bold text-[var(--accent-fg)]">5</span>
-          {lang === 'de' ? 'See & Boot' : 'Lake & boat'}
-        </h2>
-
-        {/* 3 Key Departure KPIs: BAFU Pegel, Alplakes Wassertemp, Tank */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-xs">
-            <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted">
-              <Waves className="size-3.5 text-accent" /> Pegel
-            </div>
-            <div className="mt-1.5 font-mono-num text-xl font-bold leading-tight">
-              {lake?.levelMasl != null ? lake.levelMasl.toFixed(2) : '–'}
-              <span className="ml-0.5 text-[11px] font-normal text-muted">m</span>
-            </div>
-            <p className="mt-0.5 truncate text-[10px] text-muted">
-              BAFU 2022
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-xs">
-            <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted">
-              <Thermometer className="size-3.5 text-teal" /> Wasser
-            </div>
-            <div className="mt-1.5 font-mono-num text-xl font-bold leading-tight">
-              {waterTemp ? `${lang === 'de' ? waterTemp.value.toFixed(1).replace('.', ',') : waterTemp.value.toFixed(1)}°` : '–'}
-            </div>
-            <p className="mt-0.5 truncate text-[10px] text-muted">
-              {waterTemp ? (waterTemp.source === 'alplakes-live' ? 'Alplakes Live' : 'Alplakes') : '–'}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-xs">
-            <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted">
-              <Fuel className="size-3.5 text-accent" /> Tank
-            </div>
-            <div className="mt-1.5 font-mono-num text-xl font-bold leading-tight">
-              {tankSummary?.hasCurrent && tankSummary.currentPct != null
-                ? `${Math.round(tankSummary.currentPct)}%`
-                : '–'}
-            </div>
-            <p className="mt-0.5 truncate text-[10px] text-muted">
-              {tankSummary?.hasCurrent && tankSummary.currentLiters != null
-                ? `${Math.round(tankSummary.currentLiters)} L`
-                : 'Bordbuch'}
-            </p>
-          </div>
-        </div>
-
-        {/* Verlauf: Seepegel (30/90/360 Tage) und Wassertemperatur (Vorjahr vs. aktuelles Jahr) */}
-        <LakeHistoryCard lang={lang} />
-
-        {/* Prominent Full-Width Thumb-Zone CTA: + Fahrt eintragen */}
-        {onNewTrip && (
-          <button
-            type="button"
-            onClick={onNewTrip}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 text-base font-bold shadow-md transition-transform active:scale-[0.99]"
-          >
-            <Plus className="size-5" />
-            {lang === 'de' ? 'Fahrt eintragen' : 'Log New Trip'}
-          </button>
-        )}
-
-        {/* Quick Chart Layer Shortcuts */}
-        {onOpenChartLayer && (
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => onOpenChartLayer('wind')}
-              className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-3 text-xs font-semibold text-ink shadow-xs"
-            >
-              <Wind className="size-4 text-teal" />
-              Windfeld auf Karte
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenChartLayer('radar')}
-              className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-3 text-xs font-semibold text-ink shadow-xs"
-            >
-              <CloudRain className="size-4 text-accent" />
-              Regenradar auf Karte
-            </button>
-          </div>
-        )}
-
-        {/* Stündlich & 3 Tage */}
-        {lakeForecast && (
-          <div className="space-y-4">
-            <div className="rounded-3xl border border-line bg-surface p-4 shadow-xs">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{t.forecastHourly}</h3>
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                {lakeForecast.hourly.map((h) => (
-                  <div
-                    key={h.time}
-                    className="flex min-w-[74px] flex-col items-center rounded-2xl border border-line bg-surface-2 p-2.5 text-center font-mono-num text-xs"
+              {stormStatus.level === 'none' ? (
+                <ShieldCheck className="size-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="size-4 shrink-0" />
+              )}
+              <div className="min-w-0 flex-1 leading-snug">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 font-bold">
+                    {stormStatus.level === 'storm'
+                      ? deLago
+                        ? 'Sturm-Indikator'
+                        : 'Storm indicator'
+                      : stormStatus.level === 'strong_wind'
+                        ? deLago
+                          ? 'Starkwind-Indikator'
+                          : 'Strong-wind indicator'
+                        : deLago
+                          ? 'Keine Sturm-Anzeichen'
+                          : 'No storm signs'}
+                  </div>
+                  <a
+                    href={stormStatus.officialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-surface/80 px-2.5 text-[11px] font-bold"
                   >
-                    <span className="text-muted">{h.time.slice(11, 16)}</span>
-                    <span className="my-1 text-lg">{weatherEmoji(h.weatherCode)}</span>
-                    <span className="font-bold">{h.tempC}°</span>
-                    <span className="text-muted">{h.windKn}/{h.gustKn}</span>
-                    <span className="text-[10px] text-teal">{h.precipProb}%</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-3xl border border-line bg-surface p-4 shadow-xs">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{t.forecastDaily}</h3>
-              <div className="mt-3 space-y-2">
-                {lakeForecast.daily.map((d) => (
-                  <div
-                    key={d.date}
-                    className="flex items-center justify-between rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5 text-sm"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span>{weatherEmoji(d.weatherCode)}</span>
-                      <span className="font-medium">{d.date}</span>
-                    </div>
-                    <div className="font-mono-num text-xs text-muted">
-                      {d.tMin}° / <strong className="text-ink">{d.tMax}°</strong> · {d.windMaxKn}/{d.gustMaxKn} kn
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Seeweiter Wetterbericht (6 Punkte) */}
-        {lakeConds.length > 0 && (
-          <div className="rounded-3xl border border-line bg-surface p-4 shadow-xs">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{t.lakeWideWeather}</h3>
-            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {lakeConds.map((c) => (
-                <div key={c.name} className="rounded-2xl border border-line bg-surface-2 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold">{c.name}</span>
-                    <span>{weatherEmoji(c.weatherCode)}</span>
-                  </div>
-                  <div className="mt-1 font-mono-num text-lg font-bold">{c.tempC}°C</div>
-                  <div className="font-mono-num text-xs text-muted">
-                    {c.windKn} kn (Böen {c.gustKn}) {cardinal(c.dirDeg)}
-                  </div>
+                    MeteoSwiss
+                    <ExternalLink className="size-3" />
+                  </a>
                 </div>
-              ))}
+                <div className="font-medium opacity-90">
+                  {stormStatus.peakGustKn != null && stormStatus.peakStation
+                    ? `${stormStatus.peakStation} ${deLago ? 'Böen' : 'gusts'} ${stormStatus.peakGustKn} kn`
+                    : ''}
+                  {stormStatus.forecastGustKn != null ? `${stormStatus.peakGustKn != null && stormStatus.peakStation ? ' · ' : ''}ICON-CH2 ${stormStatus.forecastGustKn} kn` : ''}
+                </div>
+              </div>
             </div>
+          )}
+        </section>
+
+        {/* 4 Segmente: Heute · Rückblick · 7 Tage · See & Boot */}
+        <div
+          className="grid grid-cols-4 gap-1 rounded-2xl bg-surface-2 p-1"
+          role="tablist"
+          aria-label={deLago ? 'Briefing-Bereiche' : 'Briefing sections'}
+          data-testid="lago-briefing-segments"
+        >
+          {segments.map(([id, label]) => {
+            const on = segment === id
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                data-testid={'lago-segment-' + id}
+                onClick={() => setSegment(id)}
+                className={
+                  'min-h-11 min-w-0 whitespace-nowrap rounded-xl px-1 text-[12px] font-bold transition-colors min-[390px]:text-[13px] ' +
+                  (on ? 'bg-surface text-ink shadow-sm' : 'text-muted')
+                }
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Heute */}
+        {segment === 'heute' && (
+          <div className="space-y-4" role="tabpanel" data-testid="lago-panel-heute">
+            {briefing && <LagoWindTodayCard data={briefing} lang={lang} />}
+            {briefing && (
+              <LagoRainTodayCard
+                data={briefing}
+                lang={lang}
+                onOpenRadar={onOpenChartLayer ? () => onOpenChartLayer('radar') : undefined}
+                onOpenWind={onOpenChartLayer ? () => onOpenChartLayer('wind') : undefined}
+              />
+            )}
+            {!briefing && (
+              <p className="px-1 text-xs text-muted">{lagoLoading ? t.loading : deLago ? 'Prognose derzeit nicht verfügbar.' : 'Forecast unavailable.'}</p>
+            )}
+          </div>
+        )}
+
+        {/* Rückblick: gemessener Wind 72 h / 7 T / 30 T */}
+        {segment === 'rueckblick' && (
+          <div className="space-y-4" role="tabpanel" data-testid="lago-panel-rueckblick">
+            <WindHistoryCard lang={lang} />
+          </div>
+        )}
+
+        {/* 7 Tage */}
+        {segment === 'tage' && (
+          <div className="space-y-4" role="tabpanel" data-testid="lago-panel-tage">
+            {briefing && <LagoDailyForecastCard data={briefing} lang={lang} />}
+          </div>
+        )}
+
+        {/* See & Boot: Pegel, Wasser, Tank, Fahrt eintragen, Verlauf, ganzer See */}
+        {segment === 'seeboot' && (
+          <div className="space-y-4" role="tabpanel" data-testid="lago-see-boot">
+            <div className="grid grid-cols-3 divide-x divide-line/60 rounded-3xl bg-surface py-3.5 shadow-xs">
+              <div className="min-w-0 px-3.5">
+                <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  <Waves className="size-3.5 text-accent" /> Pegel
+                </div>
+                <div className="mt-1 font-mono-num text-xl font-semibold tabular-nums leading-tight">
+                  {lake?.levelMasl != null ? lake.levelMasl.toFixed(2) : '–'}
+                  <span className="ml-0.5 text-[11px] font-normal text-muted">m</span>
+                </div>
+                <p className="mt-0.5 truncate text-[10px] text-muted">BAFU 2022</p>
+              </div>
+              <div className="min-w-0 px-3.5">
+                <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  <Thermometer className="size-3.5 text-teal" /> Wasser
+                </div>
+                <div className="mt-1 font-mono-num text-xl font-semibold tabular-nums leading-tight">
+                  {waterTemp ? `${deLago ? waterTemp.value.toFixed(1).replace('.', ',') : waterTemp.value.toFixed(1)}°` : '–'}
+                </div>
+                <p className="mt-0.5 truncate text-[10px] text-muted">
+                  {waterTemp ? (waterTemp.source === 'alplakes-live' ? 'Alplakes Live' : 'Alplakes') : '–'}
+                </p>
+              </div>
+              <div className="min-w-0 px-3.5">
+                <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  <Fuel className="size-3.5 text-accent" /> Tank
+                </div>
+                <div className="mt-1 font-mono-num text-xl font-semibold tabular-nums leading-tight">
+                  {tankSummary?.hasCurrent && tankSummary.currentPct != null ? `${Math.round(tankSummary.currentPct)}%` : '–'}
+                </div>
+                <p className="mt-0.5 truncate text-[10px] text-muted">
+                  {tankSummary?.hasCurrent && tankSummary.currentLiters != null ? `${Math.round(tankSummary.currentLiters)} L` : 'Bordbuch'}
+                </p>
+              </div>
+            </div>
+
+            {onNewTrip && (
+              <button
+                type="button"
+                onClick={onNewTrip}
+                className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 text-base font-bold text-[var(--accent-fg)] shadow-sm transition-transform active:scale-[0.99]"
+              >
+                <Plus className="size-5" />
+                {deLago ? 'Fahrt eintragen' : 'Log New Trip'}
+              </button>
+            )}
+
+            {/* Verlauf: Seepegel (30/90/360 Tage) und Wassertemperatur (Vorjahr vs. aktuelles Jahr) */}
+            <LakeHistoryCard lang={lang} />
+
+            {/* Seeweiter Wetterbericht (6 Punkte) */}
+            {lakeConds.length > 0 && (
+              <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lago-whole-lake">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{t.lakeWideWeather}</h3>
+                <div className="mt-3 grid grid-cols-2 gap-x-4 sm:grid-cols-3">
+                  {lakeConds.map((c) => (
+                    <div key={c.name} className="min-w-0 border-t border-line/60 py-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold">{c.name}</span>
+                        <span aria-hidden="true">{weatherEmoji(c.weatherCode)}</span>
+                      </div>
+                      <div className="mt-0.5 font-mono-num text-lg font-semibold tabular-nums">{c.tempC}°</div>
+                      <div className="truncate font-mono-num text-xs text-muted">
+                        {c.windKn} kn ({deLago ? 'Böen' : 'gusts'} {c.gustKn}) {cardinal(c.dirDeg)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
       </div>

@@ -271,8 +271,8 @@ export function HomeLauncher({
                 </h2>
                 <p className="mt-0.5 text-xs font-medium text-muted">
                   {lang === 'de'
-                    ? 'Eigenes Boot · Abfahrt · See-Karte · Bordbuch'
-                    : 'Own Boat · Departure · Lake Chart · Logbook'}
+                    ? 'Eigenes Boot · Briefing · See-Karte · Bordbuch'
+                    : 'Own Boat · Briefing · Lake Chart · Logbook'}
                 </p>
               </div>
             </div>
