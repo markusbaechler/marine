@@ -67,7 +67,7 @@ export function WindHistoryCard({ lang }: { lang: Lang }) {
   // SVG
   const W = 360
   const H = 150
-  const left = 22
+  const left = 28
   const right = 6
   const top = 8
   const bottom = 124
@@ -197,7 +197,7 @@ export function WindHistoryCard({ lang }: { lang: Lang }) {
               return (
                 <g key={f}>
                   <line x1={left} x2={W - right} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth={0.8} />
-                  <text x={left - 3} y={y(v) + 3} fontSize={8.5} textAnchor="end" fill="var(--muted)">
+                  <text x={left - 6} y={y(v) + 3} fontSize={8.5} textAnchor="end" fill="var(--muted)">
                     {v}
                   </text>
                 </g>

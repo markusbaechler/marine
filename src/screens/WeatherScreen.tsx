@@ -17,8 +17,8 @@ import { TideChart } from '../components/TideChart'
 import { LakeHistoryCard } from '../components/LakeHistoryCard'
 import { LagoDailyForecastCard, LagoRainTodayCard, LagoWindTodayCard } from '../components/LagoBriefingCards'
 import { WindHistoryCard } from '../components/WindHistoryCard'
-import { fetchLagoBriefing, weatherLabel, type LagoBriefingData } from '../lib/lagoBriefing'
-import { fetchLagoStormStatus, type LagoStormStatus } from '../lib/lagoWarning'
+import { computeSkipperOutlook, fetchLagoBriefing, weatherLabel, type LagoBriefingData } from '../lib/lagoBriefing'
+import { fetchLagoStormStatus, METEOSWISS_WARNING_URL, type LagoStormStatus } from '../lib/lagoWarning'
 import { SeaMeteogram } from '../components/SeaMeteogram'
 import { ModelCompareCard } from '../components/ModelCompareCard'
 import {
@@ -203,14 +203,20 @@ export function WeatherScreen({
 
   if (revier === 'lago') {
     const deLago = lang === 'de'
-    const condPill =
-      lagoWind?.level === 'bad'
-        ? 'cond-pill cond-pill-bad'
-        : lagoWind?.level === 'warn'
-          ? 'cond-pill cond-pill-warn'
-          : 'cond-pill cond-pill-good'
     const tempC = briefing?.current.tempC
     const condText = briefing?.current.weatherCode != null ? weatherLabel(briefing.current.weatherCode, deLago) : null
+    const outlook = briefing
+      ? computeSkipperOutlook({
+          hourly: briefing.hourly,
+          nowLocal: briefing.nowLocal,
+          nowWindKn: lagoWind?.windKn ?? briefing.current.windKn,
+          nowGustKn: lagoWind?.gustKn ?? briefing.current.gustKn,
+          stationGustKn: stormStatus?.peakGustKn ?? null,
+          stationLabel: stormStatus?.peakStation ?? null,
+          thunderNow: Boolean(lagoWind?.thunder),
+          de: deLago,
+        })
+      : null
     const segments: [LagoSegment, string][] = [
       ['heute', deLago ? 'Heute' : 'Today'],
       ['rueckblick', deLago ? 'Rückblick' : 'History'],
@@ -255,99 +261,101 @@ export function WeatherScreen({
           <div className="tone-bad rounded-2xl border p-3.5 text-sm font-semibold">{lagoError}</div>
         )}
 
-        {/* Hero: aktuelles Seewetter + kompakter MeteoSwiss-Sturmstatus */}
-        <section className="overflow-hidden rounded-[1.75rem] bg-surface shadow-xs" data-testid="lago-now-card">
-          <div className="px-5 pb-4 pt-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-baseline gap-1 font-mono-num leading-none text-ink">
-                  <span className="text-[3.25rem] font-semibold tabular-nums tracking-tight">{lagoWind ? lagoWind.windKn : '–'}</span>
-                  <span className="text-lg font-medium text-muted">kn</span>
+        {/* Hero: atmosphaerische Seekarte mit aktuellem Wind, Skipper-Fenster und MeteoSwiss-Status */}
+        <section className="lago-hero overflow-hidden rounded-3xl shadow-sm" data-testid="lago-now-card" data-tone={outlook?.tone ?? 'good'}>
+          <div className="px-5 pb-4 pt-4">
+            <div className="flex items-center justify-between gap-3">
+              <span
+                className={'hero-pill hero-pill-' + (outlook?.tone ?? 'good') + ' inline-flex min-w-0 items-center rounded-full px-3 py-1 text-xs font-bold'}
+                data-testid="lago-condition-pill"
+              >
+                {outlook?.pill ?? lagoWind?.headline ?? t.loading}
+              </span>
+              {tempC != null && (
+                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap" data-testid="lago-now-weather">
+                  <span className="text-lg leading-none" aria-hidden="true">
+                    {briefing?.current.weatherCode != null ? weatherEmoji(briefing.current.weatherCode) : ''}
+                  </span>
+                  <span className="font-mono-num text-lg font-semibold tabular-nums leading-none">
+                    {tempC}
+                    <span className="ml-0.5 text-xs font-medium lago-hero-soft">°C</span>
+                  </span>
+                  {condText && <span className="hidden text-xs lago-hero-soft min-[360px]:inline">· {condText}</span>}
                 </div>
-                <p className="mt-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
-                  {deLago ? 'Wind aktuell' : 'Current wind'}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-2">
-                <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${condPill}`} data-testid="lago-condition-pill">
-                  {lagoWind?.headline ?? t.loading}
-                </span>
-                {tempC != null && (
-                  <div className="flex items-center gap-1.5 font-mono-num text-ink" data-testid="lago-now-weather">
-                    <span className="text-xl leading-none" aria-hidden="true">
-                      {briefing?.current.weatherCode != null ? weatherEmoji(briefing.current.weatherCode) : ''}
-                    </span>
-                    <span className="text-2xl font-semibold tabular-nums leading-none">{tempC}<span className="ml-0.5 text-sm font-medium text-muted">°C</span></span>
-                  </div>
-                )}
-              </div>
+              )}
             </div>
-            {lagoWind && (
-              <p className="mt-3 text-[0.95rem] font-medium text-ink">
-                {deLago ? 'Böen' : 'Gusts'} {lagoWind.gustKn} kn · {lagoWind.cardinal}
-                {condText ? ` · ${condText}` : ''}
-              </p>
-            )}
-            {(lagoWind?.subline || lagoWind?.localContext) && (
-              <p className="mt-0.5 text-xs text-muted">
-                {[lagoWind?.subline, lagoWind?.localContext].filter(Boolean).join(' · ')}
+
+            <div className="mt-4 flex items-end gap-3">
+              <div className="flex items-baseline gap-1.5 font-mono-num leading-none">
+                <span className="text-5xl font-semibold tabular-nums tracking-tight">{lagoWind ? lagoWind.windKn : '–'}</span>
+                <span className="text-lg font-medium lago-hero-soft">kn</span>
+              </div>
+              {lagoWind && (
+                <p className="mb-1 text-sm font-medium lago-hero-soft">
+                  {deLago ? 'Böen' : 'Gusts'} {lagoWind.gustKn} kn · {lagoWind.cardinal}
+                </p>
+              )}
+            </div>
+            <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider lago-hero-faint">{deLago ? 'Wind aktuell' : 'Current wind'}</p>
+
+            {outlook && (
+              <p className="mt-3 text-[0.95rem] font-semibold leading-snug" data-testid="lago-skipper-window">
+                {outlook.windowLine}
               </p>
             )}
           </div>
 
-          {/* Sturmwarnung Lago Maggiore (MeteoSwiss SMN OTL/MAG + ICON-CH2 + offizieller Link) */}
-          {stormStatus && (
+          {/* MeteoSwiss-Status: bewertet den Hoechstwert heute / naechste 24 h (ICON-CH2) + SMN-Messung */}
+          {(stormStatus || outlook) && (
             <div
               data-testid="lago-storm-banner"
-              className={
-                'flex items-center gap-2.5 border-t border-line/60 px-5 py-2.5 text-xs ' +
-                (stormStatus.level === 'storm' ? 'tone-bad' : stormStatus.level === 'strong_wind' ? 'tone-warn' : 'tone-good')
-              }
+              className="lago-hero-status flex items-center gap-2.5 border-t px-5 py-2.5 text-xs"
             >
-              {stormStatus.level === 'none' ? (
+              {(outlook?.stormLevel ?? 'calm') === 'calm' ? (
                 <ShieldCheck className="size-4 shrink-0" />
               ) : (
-                <AlertTriangle className="size-4 shrink-0" />
+                <AlertTriangle className="size-4 shrink-0 lago-hero-alert" />
               )}
               <div className="min-w-0 flex-1 leading-snug">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 font-bold">
-                    {stormStatus.level === 'storm'
+                <div className="font-bold">
+                  {outlook
+                    ? outlook.stormTitle
+                    : stormStatus?.level === 'storm'
                       ? deLago
                         ? 'Sturm-Indikator'
                         : 'Storm indicator'
-                      : stormStatus.level === 'strong_wind'
+                      : stormStatus?.level === 'strong_wind'
                         ? deLago
                           ? 'Starkwind-Indikator'
                           : 'Strong-wind indicator'
                         : deLago
                           ? 'Keine Sturm-Anzeichen'
                           : 'No storm signs'}
-                  </div>
-                  <a
-                    href={stormStatus.officialUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-surface/80 px-2.5 text-[11px] font-bold"
-                  >
-                    MeteoSwiss
-                    <ExternalLink className="size-3" />
-                  </a>
                 </div>
-                <div className="font-medium opacity-90">
-                  {stormStatus.peakGustKn != null && stormStatus.peakStation
-                    ? `${stormStatus.peakStation} ${deLago ? 'Böen' : 'gusts'} ${stormStatus.peakGustKn} kn`
-                    : ''}
-                  {stormStatus.forecastGustKn != null ? `${stormStatus.peakGustKn != null && stormStatus.peakStation ? ' · ' : ''}ICON-CH2 ${stormStatus.forecastGustKn} kn` : ''}
+                <div className="font-medium lago-hero-soft">
+                  {outlook
+                    ? outlook.stormDetail
+                    : stormStatus?.peakGustKn != null && stormStatus.peakStation
+                      ? stormStatus.peakStation + ' ' + (deLago ? 'Böen ' : 'gusts ') + stormStatus.peakGustKn + ' kn'
+                      : ''}
                 </div>
               </div>
+              <a
+                href={stormStatus?.officialUrl ?? METEOSWISS_WARNING_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="lago-hero-link inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold"
+              >
+                MeteoSwiss
+                <ExternalLink className="size-3" />
+              </a>
             </div>
           )}
         </section>
 
         {/* 4 Segmente: Heute · Rückblick · 7 Tage · See & Boot */}
         <div
-          className="grid grid-cols-4 gap-1 rounded-2xl bg-surface-2 p-1"
+          className="grid grid-cols-4 gap-1 rounded-2xl border border-line bg-surface-2/90 p-1"
           role="tablist"
           aria-label={deLago ? 'Briefing-Bereiche' : 'Briefing sections'}
           data-testid="lago-briefing-segments"
@@ -364,7 +372,7 @@ export function WeatherScreen({
                 onClick={() => setSegment(id)}
                 className={
                   'min-h-11 min-w-0 whitespace-nowrap rounded-xl px-1 text-[12px] font-bold transition-colors min-[390px]:text-[13px] ' +
-                  (on ? 'bg-surface text-ink shadow-sm' : 'text-muted')
+                  (on ? 'bg-surface text-ink shadow-sm ring-1 ring-black/5' : 'text-muted')
                 }
               >
                 {label}

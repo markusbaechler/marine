@@ -340,3 +340,44 @@ body,
   color: #ff6b6b;
   border-color: #6a0f0f;
 }
+
+/* Lago-Briefing Hero: atmosphaerische Seekarte */
+.lago-hero {
+  background: linear-gradient(155deg, #0d253f 0%, #153a5b 55%, #1b4965 100%);
+  color: #f4f8fb;
+}
+.lago-hero-soft { color: rgba(232, 241, 248, 0.82); }
+.lago-hero-faint { color: rgba(232, 241, 248, 0.62); }
+.lago-hero-status { border-color: rgba(255, 255, 255, 0.15); }
+.lago-hero-link { background: rgba(255, 255, 255, 0.12); color: #f4f8fb; }
+.hero-pill { border: 1px solid transparent; }
+.hero-pill-good { background: #10b981; color: #04231a; }
+.hero-pill-warn { background: #fbbf24; color: #2a1a00; }
+.hero-pill-bad { background: #f87171; color: #2a0606; }
+.lago-hero-alert { color: #fcd34d; }
+.lago-hero[data-tone="bad"] .lago-hero-alert { color: #fca5a5; }
+
+[data-mode="night"] .lago-hero {
+  background: #140404;
+  color: #ff6b6b;
+  border: 1px solid #3a0808;
+}
+[data-mode="night"] .lago-hero-soft { color: #fecaca; opacity: 0.85; }
+[data-mode="night"] .lago-hero-faint { color: #e53935; }
+[data-mode="night"] .lago-hero-status { border-color: #3a0808; }
+[data-mode="night"] .lago-hero-link { background: #240404; color: #ff6b6b; }
+[data-mode="night"] .hero-pill-good,
+[data-mode="night"] .hero-pill-warn,
+[data-mode="night"] .hero-pill-bad {
+  background: #2a0000;
+  color: #ff6b6b;
+  border-color: #6a0f0f;
+}
+[data-mode="night"] .lago-hero-alert { color: #ff6b6b; }
+
+/* Statuspunkt vor Kernaussagen (statt pastellfarbener Kaesten) */
+.status-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 9999px; flex: none; }
+.status-dot-good { background: var(--good); }
+.status-dot-warn { background: var(--warn); }
+.status-dot-bad { background: var(--bad); }
+.status-dot-info { background: var(--accent); }

@@ -182,7 +182,7 @@ export function currentHourIndex(hours: BriefingHour[], nowLocal: string): numbe
 
 export interface WindTodaySummary {
   headline: string
-  level: 'calm' | 'fresh' | 'strong'
+  level: 'calm' | 'fresh' | 'strong' | 'storm'
   peakWindKn: number | null
   peakGustKn: number | null
   peakTime: string | null
@@ -210,21 +210,21 @@ export function summarizeWindToday(hours: BriefingHour[], nowLocal: string, de =
   const peakTime = hourLabel(peak.time)
   const peakDir = peak.windDir != null ? cardinal(peak.windDir) : null
   const startWind = Math.round(rest[0].windKn ?? 0)
-  const level: WindTodaySummary['level'] =
-    peakWind >= 22 || peakGust >= 32 ? 'strong' : peakWind >= 16 || peakGust >= 22 ? 'fresh' : 'calm'
-  const rising = peakWind - startWind >= 5 && peakWind >= 11 && peak !== rest[0]
+  const sev = hourSeverity(peakWind, peakGust)
+  const level: WindTodaySummary['level'] = sev === 'storm' ? 'storm' : sev === 'strong' ? 'strong' : (peakWind - startWind >= 5 && peakWind >= 11 && peak !== rest[0]) || (peakGust >= 22 && peakWind >= 11) ? 'fresh' : 'calm'
   const later = rest.indexOf(peak) > 0
   const dirTxt = peakDir ? ` (${peakDir})` : ''
   let headline: string
   if (de) {
-    if (level === 'strong') headline = `Starkwind heute: bis ${peakWind} kn (Böen ${peakGust} kn) um ${peakTime} Uhr${dirTxt}`
-    else if (rising) headline = `Auffrischend${later ? ' im Tagesverlauf' : ''} bis ${peakWind} kn um ${peakTime} Uhr (Böen ${peakGust} kn)${dirTxt}`
-    else if (level === 'fresh') headline = `Frischer Wind heute, bis ${peakWind} kn um ${peakTime} Uhr (Böen ${peakGust} kn)${dirTxt}`
+    if (level === 'storm') headline = `Sturm heute: Böen bis ${peakGust} kn um ${peakTime} Uhr${dirTxt} · Mittelwind bis ${peakWind} kn`
+    else if (level === 'strong') headline = `Starkwind heute: bis ${peakWind} kn (Böen ${peakGust} kn) um ${peakTime} Uhr${dirTxt}`
+    else if (level === 'fresh') headline = `Auffrischend${later ? ' im Tagesverlauf' : ''} bis ${peakWind} kn um ${peakTime} Uhr (Böen ${peakGust} kn)${dirTxt}`
     else if (peakWind <= 10) headline = `Heute ruhig, Maximum ${peakWind} kn um ${peakTime} Uhr${dirTxt}`
     else headline = `Heute leichter Wind, Maximum ${peakWind} kn um ${peakTime} Uhr (Böen ${peakGust} kn)${dirTxt}`
   } else {
-    if (level === 'strong') headline = `Strong wind today: up to ${peakWind} kn (gusts ${peakGust} kn) at ${peakTime}${dirTxt}`
-    else if (rising) headline = `Freshening to ${peakWind} kn at ${peakTime} (gusts ${peakGust} kn)${dirTxt}`
+    if (level === 'storm') headline = `Storm today: gusts up to ${peakGust} kn at ${peakTime}${dirTxt} · mean wind up to ${peakWind} kn`
+    else if (level === 'strong') headline = `Strong wind today: up to ${peakWind} kn (gusts ${peakGust} kn) at ${peakTime}${dirTxt}`
+    else if (level === 'fresh') headline = `Freshening to ${peakWind} kn at ${peakTime} (gusts ${peakGust} kn)${dirTxt}`
     else headline = `Max ${peakWind} kn at ${peakTime} (gusts ${peakGust} kn)${dirTxt}`
   }
   return { headline, level, peakWindKn: peakWind, peakGustKn: peakGust, peakTime, peakDir }
@@ -382,4 +382,191 @@ export function weatherLabel(code: Num, de = true): string {
   if (typeof code !== 'number') return '–'
   const hit = (de ? WMO_DE : WMO_EN).find(([codes]) => codes.includes(code))
   return hit ? hit[1] : de ? 'Wechselhaft' : 'Changeable'
+}
+
+/* ---------------------------------------------------------------------------
+ * Einheitlicher Skipper-Ausblick fuer heute:
+ * Hero-Pille, Skipper-Fenster, MeteoSwiss-Streifen und "Windentwicklung heute"
+ * werden alle aus derselben Bewertung abgeleitet (aktuell + Rest des Tages / naechste 24 h).
+ * ------------------------------------------------------------------------- */
+
+export type OutlookLevel = 'calm' | 'strong' | 'storm'
+
+/** Starkwind: Mittelwind >= 16 kn oder Boeen >= 25 kn */
+export const OUTLOOK_STRONG_WIND = 16
+export const OUTLOOK_STRONG_GUST = 25
+/** Sturm: Boeen >= 33 kn */
+export const OUTLOOK_STORM_GUST = 33
+/** "Jetzt ruhig" nur, wenn die aktuellen Boeen unter 22 kn liegen */
+export const OUTLOOK_NOW_CALM_GUST = 22
+
+export function hourSeverity(windKn: number | null, gustKn: number | null): OutlookLevel {
+  const w = windKn ?? 0
+  const g = gustKn ?? 0
+  if (g >= OUTLOOK_STORM_GUST) return 'storm'
+  if (w >= OUTLOOK_STRONG_WIND || g >= OUTLOOK_STRONG_GUST) return 'strong'
+  return 'calm'
+}
+
+const LEVEL_RANK: Record<OutlookLevel, number> = { calm: 0, strong: 1, storm: 2 }
+const maxLevel = (a: OutlookLevel, b: OutlookLevel): OutlookLevel => (LEVEL_RANK[b] > LEVEL_RANK[a] ? b : a)
+
+function addHoursLocal(time: string, hours: number): string {
+  const d = new Date(time.slice(0, 16) + ':00Z')
+  d.setUTCHours(d.getUTCHours() + hours)
+  return d.toISOString().slice(0, 16)
+}
+
+function daypart(time: string, today: string, de: boolean): string {
+  const h = Number(time.slice(11, 13))
+  const tomorrow = time.slice(0, 10) !== today
+  if (de) {
+    if (tomorrow) return h < 6 ? 'nachts' : h < 11 ? 'morgen früh' : h < 14 ? 'morgen Mittag' : h < 18 ? 'morgen Nachmittag' : 'morgen Abend'
+    return h < 6 ? 'nachts' : h < 11 ? 'am Morgen' : h < 14 ? 'am Mittag' : h < 18 ? 'am Nachmittag' : 'abends'
+  }
+  if (tomorrow) return h < 6 ? 'overnight' : h < 11 ? 'tomorrow morning' : h < 14 ? 'tomorrow midday' : h < 18 ? 'tomorrow afternoon' : 'tomorrow evening'
+  return h < 6 ? 'overnight' : h < 11 ? 'in the morning' : h < 14 ? 'at midday' : h < 18 ? 'in the afternoon' : 'this evening'
+}
+
+function daypartCap(time: string, today: string, de: boolean): string {
+  const d = daypart(time, today, de)
+  if (!de) return d.charAt(0).toUpperCase() + d.slice(1)
+  if (d === 'abends') return 'Abends'
+  if (d === 'nachts') return 'Nachts'
+  if (d.startsWith('morgen ')) return 'Morgen ' + d.slice(7)
+  return d.charAt(0).toUpperCase() + d.slice(1)
+}
+
+export interface SkipperOutlookInput {
+  hourly: BriefingHour[]
+  nowLocal: string
+  /** aktueller Wind (Messung/aktuell); faellt auf die aktuelle Modellstunde zurueck */
+  nowWindKn: number | null
+  nowGustKn: number | null
+  /** aktuell an einer SMN-Station (MAG/OTL) gemessene Boeen */
+  stationGustKn?: number | null
+  stationLabel?: string | null
+  thunderNow?: boolean
+  de?: boolean
+}
+
+export interface SkipperOutlook {
+  tone: 'good' | 'warn' | 'bad'
+  nowLevel: OutlookLevel
+  laterLevel: OutlookLevel
+  pill: string
+  windowLine: string
+  stormLevel: OutlookLevel
+  stormTitle: string
+  stormDetail: string
+  peakGustKn: number | null
+  peakGustTime: string | null
+  peakWindKn: number | null
+  firstStrongTime: string | null
+}
+
+export function computeSkipperOutlook(input: SkipperOutlookInput): SkipperOutlook {
+  const de = input.de ?? true
+  const today = input.nowLocal.slice(0, 10)
+  const nowHour = input.nowLocal.slice(0, 13) + ':00'
+  const horizon = addHoursLocal(nowHour, 24)
+  const hours = input.hourly.filter((h) => h.time >= nowHour && h.time <= horizon)
+  const curModel = input.hourly.find((h) => h.time === nowHour) ?? null
+
+  const nowWind = input.nowWindKn ?? curModel?.windKn ?? null
+  const nowGust = input.nowGustKn ?? curModel?.gustKn ?? null
+  const stationGust = input.stationGustKn ?? null
+  const gustNow = Math.max(nowGust ?? 0, stationGust ?? 0)
+
+  let nowLevel: OutlookLevel = 'calm'
+  if (gustNow >= OUTLOOK_STORM_GUST) nowLevel = 'storm'
+  else if ((nowWind ?? 0) >= OUTLOOK_STRONG_WIND || gustNow >= OUTLOOK_NOW_CALM_GUST || input.thunderNow) nowLevel = 'strong'
+
+  const later = hours.filter((h) => h.time > nowHour)
+  let laterLevel: OutlookLevel = 'calm'
+  let firstStrong: BriefingHour | null = null
+  for (const h of later) {
+    const sev = hourSeverity(h.windKn, h.gustKn)
+    laterLevel = maxLevel(laterLevel, sev)
+    if (!firstStrong && sev !== 'calm') firstStrong = h
+  }
+
+  let peakGust: number | null = null
+  let peakGustAt: string | null = null
+  let peakWind: number | null = null
+  let peakGustHour: BriefingHour | null = null
+  for (const h of hours) {
+    if (h.gustKn != null && (peakGust == null || h.gustKn > peakGust)) {
+      peakGust = h.gustKn
+      peakGustAt = h.time
+      peakGustHour = h
+    }
+    if (h.windKn != null && (peakWind == null || h.windKn > peakWind)) peakWind = h.windKn
+  }
+  const peakGustKn = peakGust != null ? Math.round(peakGust) : null
+  const peakWindKn = peakWind != null ? Math.round(peakWind) : null
+  const peakGustTime = peakGustAt ? hourLabel(peakGustAt) : null
+
+  const stormLevel = maxLevel(nowLevel, laterLevel)
+  const tone: SkipperOutlook['tone'] = nowLevel === 'storm' ? 'bad' : stormLevel !== 'calm' ? 'warn' : 'good'
+  const word = (lvl: OutlookLevel) => (lvl === 'storm' ? (de ? 'Sturm' : 'storm') : de ? 'Starkwind' : 'strong wind')
+  const thunderOnly =
+    Boolean(input.thunderNow) && (nowWind ?? 0) < OUTLOOK_STRONG_WIND && gustNow < OUTLOOK_NOW_CALM_GUST
+
+  let pill: string
+  if (nowLevel === 'storm') pill = de ? 'Sturm jetzt' : 'Storm now'
+  else if (nowLevel === 'strong') pill = thunderOnly ? (de ? 'Gewitter' : 'Thunderstorm') : de ? 'Starkwind jetzt' : 'Strong wind now'
+  else if (laterLevel !== 'calm') pill = de ? 'Jetzt ruhig · Später ' + word(laterLevel) : 'Calm now · ' + word(laterLevel) + ' later'
+  else pill = de ? 'Gute Bedingungen' : 'Good conditions'
+
+  const peakDir = peakGustHour?.windDir != null ? cardinal(peakGustHour.windDir) : null
+  const dirTxt = peakDir ? ' (' + peakDir + ')' : ''
+  let windowLine: string
+  if (nowLevel !== 'calm') {
+    const base = de
+      ? 'Aktuell ' + Math.round(nowWind ?? 0) + ' kn · Böen ' + Math.round(gustNow) + ' kn'
+      : 'Now ' + Math.round(nowWind ?? 0) + ' kn · gusts ' + Math.round(gustNow) + ' kn'
+    windowLine = peakGustKn != null && peakGustKn > gustNow + 2 ? base + (de ? ' · später Böen bis ' : ' · later gusts up to ') + peakGustKn + ' kn' : base
+  } else if (laterLevel !== 'calm' && firstStrong) {
+    const until = hourLabel(firstStrong.time)
+    const part = daypartCap(peakGustAt ?? firstStrong.time, today, de)
+    windowLine = de
+      ? 'Ruhig bis ' + until + ' Uhr · ' + part + ' Böen bis ' + (peakGustKn ?? '–') + ' kn' + dirTxt
+      : 'Calm until ' + until + ' · ' + part.toLowerCase() + ' gusts up to ' + (peakGustKn ?? '–') + ' kn' + dirTxt
+  } else {
+    windowLine = de
+      ? 'Ganzer Tag ruhig' + (peakGustKn != null ? ' · Böen bis ' + peakGustKn + ' kn' : '')
+      : 'Calm all day' + (peakGustKn != null ? ' · gusts up to ' + peakGustKn + ' kn' : '')
+  }
+
+  let stormTitle: string
+  if (nowLevel === 'storm') stormTitle = de ? 'Sturm-Anzeichen aktuell' : 'Storm signs now'
+  else if (nowLevel === 'strong') stormTitle = de ? 'Starkwind-Anzeichen aktuell' : 'Strong-wind signs now'
+  else if (laterLevel !== 'calm') {
+    const part = daypart(peakGustAt ?? firstStrong?.time ?? nowHour, today, de)
+    stormTitle = (laterLevel === 'storm' ? (de ? 'Sturm-Anzeichen ' : 'Storm signs ') : de ? 'Starkwind-Anzeichen ' : 'Strong-wind signs ') + part
+  } else stormTitle = de ? 'Keine Sturm-Anzeichen' : 'No storm signs'
+
+  const detail: string[] = []
+  if (stationGust != null && input.stationLabel) {
+    detail.push(input.stationLabel + (de ? ' aktuell Böen ' : ' now gusts ') + Math.round(stationGust) + ' kn')
+  }
+  if (peakGustKn != null) {
+    detail.push('ICON-CH2 ' + (de ? 'bis ' : 'up to ') + peakGustKn + ' kn' + (peakGustTime ? ' (' + peakGustTime + ')' : ''))
+  }
+
+  return {
+    tone,
+    nowLevel,
+    laterLevel,
+    pill,
+    windowLine,
+    stormLevel,
+    stormTitle,
+    stormDetail: detail.join(' · '),
+    peakGustKn,
+    peakGustTime,
+    peakWindKn,
+    firstStrongTime: firstStrong ? hourLabel(firstStrong.time) : null,
+  }
 }

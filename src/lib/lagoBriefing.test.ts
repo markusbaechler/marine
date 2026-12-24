@@ -62,8 +62,8 @@ describe('Lago-Briefing: Windentwicklung heute', () => {
   it('erkennt auffrischenden Wind am Nachmittag', () => {
     const hours = [...Array(24)].map((_, h) => hour(h, h >= 14 ? { windKn: 19, gustKn: 27, windDir: 180 } : { windKn: 4 }))
     const s = summarizeWindToday(hours, '2026-12-24T08:00')
-    expect(s.level).toBe('fresh')
-    expect(s.headline).toContain('Auffrischend')
+    expect(s.level).toBe('strong')
+    expect(s.headline).toContain('Starkwind heute')
     expect(s.headline).toContain('19 kn')
     expect(s.headline).toContain('Böen 27 kn')
   })
@@ -74,8 +74,14 @@ describe('Lago-Briefing: Windentwicklung heute', () => {
     expect(s.peakWindKn).toBe(5)
   })
   it('warnt bei Starkwind', () => {
-    const hours = [...Array(24)].map((_, h) => hour(h, h === 16 ? { windKn: 24, gustKn: 40 } : {}))
+    const hours = [...Array(24)].map((_, h) => hour(h, h === 16 ? { windKn: 18, gustKn: 28 } : {}))
     expect(summarizeWindToday(hours, '2026-12-24T07:00').level).toBe('strong')
+  })
+  it('warnt bei Sturm ab Boeen 33 kn', () => {
+    const hours = [...Array(24)].map((_, h) => hour(h, h === 16 ? { windKn: 24, gustKn: 40 } : {}))
+    const s = summarizeWindToday(hours, '2026-12-24T07:00')
+    expect(s.level).toBe('storm')
+    expect(s.headline).toContain('Sturm heute')
   })
 })
 
