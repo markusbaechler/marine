@@ -1430,8 +1430,8 @@ export function ChartScreen({
     setMeasurePts([])
     setPanel(null)
     setSelectedWpId(null)
-    if (revier === 'sea') setEditRouteMode(true)
-    else setEditRouteMode(false)
+    // Routenbearbeitung nach dem Uebernehmen auch auf dem Lago Maggiore oeffnen
+    setEditRouteMode(true)
     setAutoToast(
       lang === 'de'
         ? `Messung als Route übernommen (${pts.length} Wegpunkte)`
@@ -2384,7 +2384,7 @@ export function ChartScreen({
 
   // Live-Nav-HUD: sichtbar, sobald GPS aktiv ist (auch während «GPS sucht…»)
   const navHudVisible = gpsEnabled || fix != null
-  const dockVisible = navHudVisible || waypoints.length >= 1
+  const dockVisible = navHudVisible || waypoints.length >= 1 || revier === 'lago'
   const activeTargetIndex = Math.min(navIndex, Math.max(0, waypoints.length - 1))
   const targetLeg = legToWaypoint(ownPos, waypoints, activeTargetIndex)
   const cogDeg = fix?.heading != null && Number.isFinite(fix.heading) ? ((fix.heading % 360) + 360) % 360 : null
@@ -2564,7 +2564,7 @@ export function ChartScreen({
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="truncate text-xs font-bold text-ink">{lang === 'de' ? 'Törn bearbeiten' : 'Edit route'}</div>
                 <div className="truncate font-mono-num text-[11px] text-muted">
-                  {waypoints.length} WP · {routeDistanceNm(waypoints).toFixed(1)} nm
+                  {waypoints.length} WP · {formatLegDistance(routeDistanceNm(waypoints), revier === 'lago')}
                 </div>
               </div>
               <button
@@ -2774,11 +2774,11 @@ export function ChartScreen({
                 → {navMetrics.target.name} ({navIndex + 1}/{waypoints.length})
               </div>
               <div>
-                {navMetrics.dNm.toFixed(2)} sm · {Math.round(navMetrics.brg)}° · ETA {navMetrics.etaWp.toTimeString().slice(0, 5)}
+                {formatLegDistance(navMetrics.dNm, revier === 'lago')} · {Math.round(navMetrics.brg)}° · ETA {navMetrics.etaWp.toTimeString().slice(0, 5)}
               </div>
             </div>
             <div className="shrink-0 text-right text-[11px] text-muted">
-              XTE {Math.abs(navMetrics.xte).toFixed(2)} sm
+              XTE {formatLegDistance(Math.abs(navMetrics.xte), revier === 'lago')}
             </div>
           </div>
         )}
@@ -2922,6 +2922,17 @@ export function ChartScreen({
           data-testid="instrument-bar"
         >
           <div className="flex h-[0.95rem] items-center justify-center" data-testid="steering-cue">
+            {revier === 'lago' && waypoints.length === 0 && (anchor.watching || trip.recording) && (
+              <button
+                type="button"
+                onClick={statusPill.onClick}
+                data-testid="hud-status-pill"
+                className="mr-2 inline-flex items-center gap-1 text-[10px] font-semibold leading-none text-ink"
+              >
+                {statusPill.icon}
+                <span>{statusPill.label}</span>
+              </button>
+            )}
             {steer ? (
               steer.side === 'on' ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-none text-good">✓ {lang === 'de' ? 'Auf Kurs' : 'On course'}</span>
@@ -2940,9 +2951,7 @@ export function ChartScreen({
                   ? cogDeg == null
                     ? lang === 'de' ? 'Steuerhilfe ab Fahrt' : 'Steering cue once moving'
                     : ''
-                  : revier === 'sea'
-                    ? lang === 'de' ? 'Route planen: «Route» unten rechts' : 'Plan a route: «Route» bottom right'
-                    : ''}
+                  : lang === 'de' ? 'Route planen: «Route» unten rechts' : 'Plan a route: «Route» bottom right'}
               </span>
             )}
           </div>
@@ -2977,7 +2986,7 @@ export function ChartScreen({
             </button>
             <button
               type="button"
-              onClick={() => (waypoints.length ? setPanel('route') : revier === 'sea' ? startEditRoute() : undefined)}
+              onClick={() => (waypoints.length ? setPanel('route') : startEditRoute())}
               className="flex min-w-0 flex-col items-center justify-center px-1 text-center"
               data-testid="hud-brg"
             >
@@ -3009,21 +3018,11 @@ export function ChartScreen({
                 </span>
                 <span className="font-mono-num text-[9px] leading-tight text-muted">{lang === 'de' ? 'Distanz' : 'Distance'}</span>
               </button>
-            ) : revier === 'sea' ? (
+            ) : (
               <button type="button" onClick={startEditRoute} className="flex min-w-0 flex-col items-center justify-center px-1 text-center" data-testid="hud-route-add">
                 <span className="text-[9px] font-bold uppercase tracking-wider text-muted">{lang === 'de' ? 'Ziel' : 'Target'}</span>
                 <span className="inline-flex items-center gap-1 text-sm font-bold text-accent">
                   <Plus className="size-4" /> Route
-                </span>
-              </button>
-            ) : (
-              <button type="button" onClick={statusPill.onClick} className="flex min-w-0 flex-col items-center justify-center px-1 text-center">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-muted">
-                  {anchor.watching ? (lang === 'de' ? 'Anker' : 'Anchor') : trip.recording ? 'Track' : 'Position'}
-                </span>
-                <span className="inline-flex max-w-full items-center gap-1 font-mono-num text-[11px] font-semibold leading-tight">
-                  {statusPill.icon}
-                  <span className="truncate">{statusPill.label}</span>
                 </span>
               </button>
             )}
@@ -3215,7 +3214,7 @@ export function ChartScreen({
         </div>
       )}
 
-      {/* Bottom-Right Thumb Cluster: Ankerwache + GPS/Position (+ Route auf Meer) + Ebenen */}
+      {/* Bottom-Right Thumb Cluster: Ankerwache + GPS/Position + Route + Ebenen */}
       <div className={'absolute right-3 z-20 flex flex-col gap-2.5 ' + (dockVisible ? 'bottom-[5.1rem]' : 'bottom-4')}>
         <button
           type="button"
@@ -3277,10 +3276,9 @@ export function ChartScreen({
           )}
         </button>
 
-        {revier === 'sea' && (
-          <button
-            type="button"
-            onClick={() => (editRouteMode ? finishEditRoute() : startEditRoute())}
+        <button
+          type="button"
+          onClick={() => (editRouteMode ? finishEditRoute() : startEditRoute())}
             aria-label={lang === 'de' ? 'Route bearbeiten' : 'Edit route'}
             aria-pressed={editRouteMode}
             data-testid="route-edit-toggle"
@@ -3294,8 +3292,7 @@ export function ChartScreen({
                 {waypoints.length}
               </span>
             )}
-          </button>
-        )}
+        </button>
         <button
           type="button"
           onClick={() => setPanel((p) => (p === 'layers' ? null : 'layers'))}
