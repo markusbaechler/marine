@@ -61,9 +61,9 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(() => readStr<Lang>('marine:lang', 'de'))
   const [coordFmt, setCoordFmt] = useState<CoordFmt>(() => readStr<CoordFmt>('marine:coordFmt', 'dm'))
   const [seaModel, setSeaModel] = useState<SeaWeatherModel>(() => readStr<SeaWeatherModel>('marine:seaModel', 'best_match'))
-  const [seaSpot, setSeaSpot] = useState<LatLon>({ lat: 54.3667, lon: 10.15 })
+  const [seaSpot, setSeaSpot] = useState<LatLon>({ lat: 42.814, lon: 10.331 })
 
-  const chartViewRef = useRef<{ lat: number; lon: number; zoom: number }>({ lat: 54.3667, lon: 10.15, zoom: 10.2 })
+  const chartViewRef = useRef<{ lat: number; lon: number; zoom: number }>({ lat: 42.814, lon: 10.331, zoom: 10.2 })
 
   const [gpsEnabled, setGpsEnabled] = useState(false)
   // Auto-GPS: Beim Betreten von «Meer» GPS automatisch starten (nur HTTPS/Secure Context).

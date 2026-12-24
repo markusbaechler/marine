@@ -36,11 +36,12 @@ interface BeforeInstallPromptEvent extends Event {
 const PWA_DISMISS_KEY = 'marine:pwa-dismissed-v1'
 
 const SEA_SPOT_NAMES: { label: string; lat: number; lon: number }[] = [
-  { label: 'Kieler Förde', lat: 54.3667, lon: 10.15 },
-  { label: 'Palma de Mallorca', lat: 39.55, lon: 2.6333 },
-  { label: 'Split · Adria', lat: 43.5, lon: 16.4333 },
-  { label: 'Elba · Toskana', lat: 42.8167, lon: 10.3167 },
+  { label: 'Elba · Mittelmeer', lat: 42.814, lon: 10.331 },
+  { label: 'Palma · Balearen', lat: 39.55, lon: 2.63 },
+  { label: 'Korsika · Bonifacio', lat: 41.387, lon: 9.159 },
+  { label: 'Split · Adria', lat: 43.508, lon: 16.44 },
   { label: 'Zadar · Kornaten', lat: 44.1167, lon: 15.2167 },
+  { label: 'Kieler Förde', lat: 54.3667, lon: 10.15 },
 ]
 
 function fmtCoord(v: number, pos: string, neg: string): string {
@@ -59,110 +60,6 @@ function BrandMark() {
         <path d="M3.6 12 10.1 10.1 12 12 10.1 13.9Z" fill="currentColor" opacity="0.75" />
       </svg>
     </span>
-  )
-}
-
-/** Lago: stilisierte alpine Bergsilhouetten über ruhigen Seekonturen */
-function LagoArt() {
-  return (
-    <svg
-      className="pointer-events-none absolute inset-0 h-full w-full"
-      viewBox="0 0 400 300"
-      preserveAspectRatio="xMaxYMid slice"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="home-lago-ridge" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.22" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M120 190 L168 118 L186 140 L226 78 L252 112 L268 96 L310 150 L332 132 L400 186 L400 300 L120 300Z"
-        fill="url(#home-lago-ridge)"
-        opacity="0.55"
-      />
-      <path
-        d="M170 205 L214 150 L236 172 L268 128 L300 168 L318 156 L360 196 L400 172 L400 300 L170 300Z"
-        fill="#ffffff"
-        opacity="0.07"
-      />
-      <path
-        d="M226 78 L236 92 L229 90 L222 98 L218 92Z M268 128 L276 138 L270 136 L264 142Z"
-        fill="#ffffff"
-        opacity="0.22"
-      />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <path
-          key={i}
-          d={`M-10 ${214 + i * 15} C 60 ${206 + i * 15}, 120 ${222 + i * 15}, 200 ${214 + i * 15} S 340 ${206 + i * 15}, 410 ${214 + i * 15}`}
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth={i === 0 ? 1.2 : 0.8}
-          opacity={0.2 - i * 0.028}
-        />
-      ))}
-    </svg>
-  )
-}
-
-/** Meer: Kompassrose, Karten-Gitternetz und Dünungsbögen */
-function MeerArt() {
-  const cx = 312
-  const cy = 118
-  return (
-    <svg
-      className="pointer-events-none absolute inset-0 h-full w-full"
-      viewBox="0 0 400 300"
-      preserveAspectRatio="xMaxYMid slice"
-      aria-hidden="true"
-    >
-      {/* Gitternetz */}
-      {[40, 90, 140, 190, 240, 290].map((y) => (
-        <line key={`h${y}`} x1="0" x2="400" y1={y} y2={y} stroke="#ffffff" strokeWidth="0.6" opacity="0.07" />
-      ))}
-      {[20, 80, 140, 200, 260, 320, 380].map((x) => (
-        <line key={`v${x}`} x1={x} x2={x} y1="0" y2="300" stroke="#ffffff" strokeWidth="0.6" opacity="0.07" />
-      ))}
-      {/* Kompassrose */}
-      <g stroke="#ffffff" fill="none">
-        <circle cx={cx} cy={cy} r="78" strokeWidth="0.9" opacity="0.2" />
-        <circle cx={cx} cy={cy} r="66" strokeWidth="0.6" opacity="0.14" />
-        <circle cx={cx} cy={cy} r="30" strokeWidth="0.7" opacity="0.16" />
-        {Array.from({ length: 32 }, (_, i) => {
-          const a = (i * Math.PI) / 16
-          const r1 = i % 4 === 0 ? 68 : i % 2 === 0 ? 71 : 74
-          return (
-            <line
-              key={i}
-              x1={cx + Math.sin(a) * r1}
-              y1={cy - Math.cos(a) * r1}
-              x2={cx + Math.sin(a) * 78}
-              y2={cy - Math.cos(a) * 78}
-              strokeWidth="0.7"
-              opacity="0.22"
-            />
-          )
-        })}
-      </g>
-      <g fill="#ffffff">
-        <path d={`M${cx} ${cy - 60} L${cx + 7} ${cy - 7} L${cx} ${cy} L${cx - 7} ${cy - 7}Z`} opacity="0.3" />
-        <path d={`M${cx} ${cy + 60} L${cx - 7} ${cy + 7} L${cx} ${cy} L${cx + 7} ${cy + 7}Z`} opacity="0.16" />
-        <path d={`M${cx + 60} ${cy} L${cx + 7} ${cy + 7} L${cx} ${cy} L${cx + 7} ${cy - 7}Z`} opacity="0.22" />
-        <path d={`M${cx - 60} ${cy} L${cx - 7} ${cy - 7} L${cx} ${cy} L${cx - 7} ${cy + 7}Z`} opacity="0.22" />
-      </g>
-      {/* Dünungsbögen */}
-      {[0, 1, 2, 3, 4].map((i) => (
-        <path
-          key={i}
-          d={`M-10 ${222 + i * 16} C 50 ${212 + i * 16}, 110 ${232 + i * 16}, 170 ${222 + i * 16} S 290 ${212 + i * 16}, 410 ${222 + i * 16}`}
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth={i === 0 ? 1.2 : 0.8}
-          opacity={0.2 - i * 0.032}
-        />
-      ))}
-    </svg>
   )
 }
 
@@ -318,9 +215,16 @@ export function HomeLauncher({
           type="button"
           onClick={onEnterLago}
           data-testid="home-card-lago"
-          className="home-card home-card-lago group relative flex min-h-[15rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[28px] p-5 text-left transition-transform active:scale-[0.985]"
+          className="home-card home-card-photo group relative flex min-h-[15rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[28px] p-5 text-left transition-transform active:scale-[0.985]"
         >
-          <LagoArt />
+          <img
+            src={import.meta.env.BASE_URL + 'images/card-lago.webp'}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            className="home-photo absolute inset-0 h-full w-full object-cover object-[62%_38%]"
+          />
+          <span className="home-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="relative flex items-start justify-between gap-3">
             <span className="home-eyebrow text-[11px] font-semibold uppercase tracking-[0.18em]">
               {de ? 'Eigenes Boot · Ascona' : 'Own Boat · Ascona'}
@@ -360,9 +264,16 @@ export function HomeLauncher({
           type="button"
           onClick={onEnterMeer}
           data-testid="home-card-meer"
-          className="home-card home-card-meer group relative flex min-h-[15rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[28px] p-5 text-left transition-transform active:scale-[0.985]"
+          className="home-card home-card-photo group relative flex min-h-[15rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[28px] p-5 text-left transition-transform active:scale-[0.985]"
         >
-          <MeerArt />
+          <img
+            src={import.meta.env.BASE_URL + 'images/card-meer.webp'}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            className="home-photo absolute inset-0 h-full w-full object-cover object-[62%_40%]"
+          />
+          <span className="home-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="relative flex items-start justify-between gap-3">
             <span className="home-eyebrow text-[11px] font-semibold uppercase tracking-[0.18em]">
               {de ? 'Navigation & Törn' : 'Navigation & Passage'}

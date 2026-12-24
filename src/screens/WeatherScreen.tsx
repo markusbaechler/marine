@@ -78,11 +78,12 @@ type LagoSheet = 'wind' | 'water' | 'pegel' | null
 type SeaSheet = 'models' | 'waves' | 'ocean' | 'spot' | null
 
 const SEA_SPOT_PRESETS: { label: string; lat: number; lon: number }[] = [
-  { label: 'Kieler Förde', lat: 54.3667, lon: 10.15 },
-  { label: 'Palma de Mallorca', lat: 39.55, lon: 2.6333 },
-  { label: 'Split · Adria', lat: 43.5, lon: 16.4333 },
-  { label: 'Elba · Toskana', lat: 42.8167, lon: 10.3167 },
+  { label: 'Elba · Mittelmeer', lat: 42.814, lon: 10.331 },
+  { label: 'Palma · Balearen', lat: 39.55, lon: 2.63 },
+  { label: 'Korsika · Bonifacio', lat: 41.387, lon: 9.159 },
+  { label: 'Split · Adria', lat: 43.508, lon: 16.44 },
   { label: 'Zadar · Kornaten', lat: 44.1167, lon: 15.2167 },
+  { label: 'Kieler Förde', lat: 54.3667, lon: 10.15 },
 ]
 
 interface WeatherScreenProps {

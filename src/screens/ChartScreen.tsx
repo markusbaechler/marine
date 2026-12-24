@@ -160,7 +160,8 @@ function loadSeascapeStyle(safety: number): Promise<maplibregl.StyleSpecificatio
 }
 const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'route-legs', 'approach', 'cog-vector', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']
 
-const KIEL_START: LatLon = { lat: 54.3667, lon: 10.15 }
+/** Standard-Start Meer: Elba · Mittelmeer */
+const SEA_START: LatLon = { lat: 42.814, lon: 10.331 }
 const LAGO_START: LatLon = { lat: 46.08, lon: 8.71 }
 
 type ToolPanel = null | 'layers' | 'nav' | 'measure' | 'route' | 'tides' | 'anchor' | 'search' | 'navsettings'
@@ -326,7 +327,7 @@ export function ChartScreen({
   onChartViewChangeRef.current = onChartViewChange
 
   const [mapReady, setMapReady] = useState(false)
-  const [center, setCenter] = useState<LatLon>(revier === 'lago' ? LAGO_START : KIEL_START)
+  const [center, setCenter] = useState<LatLon>(revier === 'lago' ? LAGO_START : SEA_START)
   const [follow, setFollow] = useState(false)
   const autoCenteredRef = useRef(false)
   // Lago: Nutzer hat die Lago-Karte selbst verschoben/gesucht oder bewusst per GPS/«Hier» positioniert
@@ -343,7 +344,7 @@ export function ChartScreen({
   const revierRef = useRef<Revier>(revier)
   revierRef.current = revier
   const revierViewsRef = useRef<Record<Revier, { center: [number, number]; zoom: number }>>({
-    sea: { center: [KIEL_START.lon, KIEL_START.lat], zoom: 10.2 },
+    sea: { center: [SEA_START.lon, SEA_START.lat], zoom: 10.2 },
     lago: { center: [LAGO_START.lon, LAGO_START.lat], zoom: 10.6 },
   })
 
@@ -559,7 +560,7 @@ export function ChartScreen({
   // Initialize MapLibre
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return
-    const start = revier === 'lago' ? LAGO_START : KIEL_START
+    const start = revier === 'lago' ? LAGO_START : SEA_START
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: SEAMAP_STYLE,
