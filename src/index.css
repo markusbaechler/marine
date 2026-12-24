@@ -595,8 +595,8 @@ body,
   z-index: -1;
   background: linear-gradient(
     180deg,
-    rgba(4, 14, 28, 0.62) 0%,
-    rgba(4, 14, 28, 0.22) 22%,
+    rgba(4, 14, 28, 0.66) 0%,
+    rgba(4, 14, 28, 0.3) 20%,
     rgba(4, 14, 28, 0.02) 44%,
     rgba(4, 14, 28, 0.55) 68%,
     rgba(3, 10, 22, 0.9) 100%
@@ -629,4 +629,8 @@ body,
   background: #7a0000;
   mix-blend-mode: color;
   pointer-events: none;
+}
+[data-mode="night"] .home-photo-lago {
+  filter: grayscale(1) brightness(0.78) contrast(1.15);
+  opacity: 0.85;
 }

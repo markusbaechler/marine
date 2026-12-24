@@ -222,7 +222,7 @@ export function HomeLauncher({
             alt=""
             aria-hidden="true"
             decoding="async"
-            className="home-photo absolute inset-0 h-full w-full object-cover object-[62%_38%]"
+            className="home-photo home-photo-lago absolute inset-0 h-full w-full object-cover object-center"
           />
           <span className="home-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="relative flex items-start justify-between gap-3">
