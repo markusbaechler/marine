@@ -429,3 +429,162 @@ body,
 .pegel-badge-good { background: var(--good-bg); color: var(--good-ink); }
 .pegel-badge-warn { background: var(--warn-bg); color: var(--warn-ink); }
 .pegel-badge-bad { background: var(--bad-bg); color: var(--bad-ink); }
+
+/* ===== Home-Launcher (v28): atmosphärische Welt-Karten ===== */
+.home-screen {
+  background:
+    radial-gradient(120% 60% at 50% -10%, #ffffff 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, #e9f0f6 0%, #dde8f0 100%);
+}
+[data-mode="dusk"] .home-screen {
+  background:
+    radial-gradient(120% 60% at 50% -10%, #10283c 0%, rgba(16, 40, 60, 0) 60%),
+    linear-gradient(180deg, #07131f 0%, #040d16 100%);
+}
+[data-mode="night"] .home-screen {
+  background: #000000;
+}
+
+.home-brand-mark {
+  background: linear-gradient(145deg, #0f4c81, #0b7b82);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 6px rgba(15, 76, 129, 0.25);
+}
+[data-mode="dusk"] .home-brand-mark {
+  background: linear-gradient(145deg, #163a5a, #0f5f66);
+  color: #e4eef5;
+}
+[data-mode="night"] .home-brand-mark {
+  background: #180000;
+  color: #e53935;
+  box-shadow: inset 0 0 0 1px #4a0a0a;
+}
+
+.home-top-btn {
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+[data-mode="dusk"] .home-top-btn {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+[data-mode="night"] .home-top-btn {
+  background: #0c0000;
+  box-shadow: inset 0 0 0 1px #3a0808;
+}
+
+.home-card {
+  color: #ffffff;
+  isolation: isolate;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 18px 40px -18px rgba(6, 30, 52, 0.55),
+    0 2px 6px rgba(6, 30, 52, 0.12);
+}
+.home-card-lago {
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(64, 196, 180, 0.42) 0%, rgba(64, 196, 180, 0) 60%),
+    radial-gradient(70% 60% at 0% 100%, rgba(10, 60, 90, 0.55) 0%, rgba(10, 60, 90, 0) 70%),
+    linear-gradient(155deg, #0f6b6e 0%, #0d4f6e 38%, #0a2f52 72%, #071f3c 100%);
+}
+.home-card-meer {
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(74, 120, 220, 0.38) 0%, rgba(74, 120, 220, 0) 60%),
+    radial-gradient(70% 60% at 0% 100%, rgba(20, 30, 90, 0.6) 0%, rgba(20, 30, 90, 0) 70%),
+    linear-gradient(155deg, #1d2f6e 0%, #15245a 40%, #0c1740 75%, #070e2a 100%);
+}
+[data-mode="dusk"] .home-card-lago {
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(43, 150, 150, 0.28) 0%, rgba(43, 150, 150, 0) 60%),
+    linear-gradient(155deg, #0b464c 0%, #0a3a52 45%, #071f38 100%);
+}
+[data-mode="dusk"] .home-card-meer {
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(70, 100, 190, 0.28) 0%, rgba(70, 100, 190, 0) 60%),
+    linear-gradient(155deg, #17265a 0%, #101c48 45%, #080f2c 100%);
+}
+[data-mode="night"] .home-card {
+  color: #e53935;
+  box-shadow: inset 0 0 0 1px #3a0808, 0 0 0 1px #1a0000;
+}
+[data-mode="night"] .home-card-lago,
+[data-mode="night"] .home-card-meer {
+  background: linear-gradient(160deg, #140000 0%, #0a0000 60%, #050000 100%);
+}
+[data-mode="night"] .home-card svg [stroke="#ffffff"] { stroke: #c62828; }
+[data-mode="night"] .home-card svg [fill="#ffffff"] { fill: #c62828; }
+[data-mode="night"] .home-card svg stop { stop-color: #c62828; }
+
+.home-eyebrow { color: rgba(255, 255, 255, 0.72); }
+.home-sub { color: rgba(255, 255, 255, 0.78); }
+[data-mode="night"] .home-eyebrow { color: #a62828; }
+[data-mode="night"] .home-sub { color: #b71c1c; }
+
+.home-chev {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+[data-mode="night"] .home-chev {
+  background: #1c0000;
+  color: #e53935;
+  box-shadow: inset 0 0 0 1px #4a0a0a;
+}
+
+.home-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.375rem 0.65rem;
+  background: rgba(4, 16, 30, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+[data-mode="night"] .home-pill {
+  background: #160000;
+  color: #e53935;
+  box-shadow: inset 0 0 0 1px #3a0808;
+}
+[data-mode="night"] .home-pill .bg-white\/70 { background: #8a1414; }
+
+.home-dot-muted { background: rgba(255, 255, 255, 0.4); }
+.home-dot-good { background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2); }
+.home-dot-warn { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.2); }
+.home-dot-bad { background: #f87171; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.22); }
+[data-mode="night"] .home-dot-muted { background: #5a0a0a; }
+[data-mode="night"] .home-dot-good { background: #a82424; box-shadow: none; }
+[data-mode="night"] .home-dot-warn { background: #d32f2f; box-shadow: none; }
+[data-mode="night"] .home-dot-bad { background: #ff3b30; box-shadow: none; }
+
+.home-pwa {
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+[data-mode="dusk"] .home-pwa {
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+[data-mode="night"] .home-pwa {
+  background: #080000;
+  box-shadow: inset 0 0 0 1px #2a0505;
+}
+
+/* Kurze Bildschirme: etwas kompakter, damit beide Karten ohne Scrollen passen */
+@media (max-height: 720px) {
+  .home-card { min-height: 12rem; padding: 1rem; }
+}
+
