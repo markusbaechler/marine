@@ -27,6 +27,8 @@ import {
   Sunrise,
   Moon,
   Waves,
+  Globe,
+  Map as MapIcon,
   Wind,
   CloudRain,
   X,
@@ -118,15 +120,14 @@ import type { LogbookPrefill } from './LogbuchScreen'
 
 const SEAMAP_STYLE = 'https://tiles.openwaters.io/seamap/style.json'
 
-export type ChartStyle = 'ocean' | 'satellite' | 'vector'
-const BASE_STYLE_KEY = 'marine:chart-style:'
+export type { ChartStyle } from '../lib/chartStyle'
+import { CHART_STYLE_KEY as BASE_STYLE_KEY, normalizeChartStyle, type ChartStyle } from '../lib/chartStyle'
 function readChartStyle(revier: string): ChartStyle {
+  let v: string | null = null
   try {
-    const v = localStorage.getItem(BASE_STYLE_KEY + revier)
-    if (v === 'ocean' || v === 'satellite' || v === 'vector') return v
+    v = localStorage.getItem(BASE_STYLE_KEY + revier)
   } catch {}
-  // Meer startet auf der Ozean-Bathymetrie, Lago auf der bisherigen Vektorkarte
-  return revier === 'sea' ? 'ocean' : 'vector'
+  return normalizeChartStyle(v, revier)
 }
 
 // Reihenfolge = Zeichenreihenfolge: OSM unten, Esri-Bathymetrie darueber (nur weit draussen sichtbar), dann Seezeichen
@@ -588,6 +589,8 @@ export function ChartScreen({
       map.addSource('bm-satellite', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 15, attribution: 'Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2021)' })
       map.addSource('bm-sat-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri' })
       map.addSource('bm-seamarks', { type: 'raster', tiles: ['https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: 'OpenSeaMap' })
+      // Normale Landkarte: OpenStreetMap Standard (frei, ohne API-Key)
+      map.addSource('bm-land', { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap-Mitwirkende' })
       for (const id of RASTER_BASEMAP_LAYERS) {
         map.addLayer({
           id,
@@ -602,6 +605,10 @@ export function ChartScreen({
           },
         })
       }
+      map.addLayer(
+        { id: 'bm-land', type: 'raster', source: 'bm-land', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 180 } },
+        'bm-seamarks',
+      )
 
       // Open Waters Seascape (Standard-Seekarte im Meer): OSM + Tiefenschattierung, Tiefenlinien, Lotungen; Sicherheitstiefe spaeter per Paint
       try {
@@ -1478,7 +1485,7 @@ export function ChartScreen({
     })
   }, [mapReady, ownPos, waypoints, navIndex])
 
-  // Basiskarte umschalten (Ozean / Satellit / Vektor)
+  // Basiskarte umschalten (Ozean / Satellit / Landkarte / Vektor)
   useEffect(() => {
     const map = mapRef.current
     if (!map || !mapReady) return
@@ -1493,6 +1500,7 @@ export function ChartScreen({
       'bm-satellite': chartStyle === 'satellite',
       'bm-esri': chartStyle === 'satellite',
       'bm-sat-ref': chartStyle === 'satellite',
+      'bm-land': chartStyle === 'land',
       'bm-seamarks': raster && layers.seamarks,
     }
     for (const [id, on] of Object.entries(vis)) {
@@ -2421,6 +2429,15 @@ export function ChartScreen({
         data-center-lon={mapRef.current ? mapRef.current.getCenter().lng.toFixed(5) : undefined}
         data-zoom={mapRef.current ? mapRef.current.getZoom().toFixed(2) : undefined}
       />
+      {/* Quellenangabe der Basiskarte (OSM-Nutzungsbedingungen verlangen sichtbare Attribution) */}
+      {(chartStyle === 'land' || chartStyle === 'satellite') && (
+        <div
+          data-testid="basemap-attribution"
+          className={'pointer-events-none absolute left-0 z-[4] rounded-tr-md bg-white/80 px-1.5 py-0.5 text-[9px] leading-none text-slate-700 ' + (dockVisible ? 'bottom-[4.6rem]' : 'bottom-0')}
+        >
+          {chartStyle === 'land' ? '© OpenStreetMap-Mitwirkende' : 'Esri, Maxar, EOX · Sentinel-2'}
+        </div>
+      )}
       <canvas ref={precipCanvasRef} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
       <canvas ref={windCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
 
@@ -3300,34 +3317,44 @@ export function ChartScreen({
             {/* Seekarten-Stil: 1-Tap-Chips */}
             <div>
               <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
-                {lang === 'de' ? 'Seekarte' : 'Chart style'}
+                {lang === 'de' ? 'Basiskarte' : 'Basemap'}
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface-2 p-1" role="radiogroup" aria-label={lang === 'de' ? 'Seekarten-Stil' : 'Chart style'} data-testid="chart-style-chips">
+              <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-line bg-surface-2 p-1.5" role="radiogroup" aria-label={lang === 'de' ? 'Basiskarte' : 'Basemap'} data-testid="chart-style-chips">
                 {(
                   [
-                    ['ocean', lang === 'de' ? 'Seekarte' : 'Chart', 'Seascape'],
-                    ['satellite', lang === 'de' ? 'Satellit' : 'Satellite', lang === 'de' ? '+ Seezeichen' : '+ seamarks'],
-                    ['vector', 'Vektor', 'Open Waters'],
-                  ] as [ChartStyle, string, string][]
-                ).map(([id, title, sub]) => (
+                    ['ocean', lang === 'de' ? 'Seekarte' : 'Chart', 'Seascape', Waves],
+                    ['vector', 'Vektor', 'Open Waters', Layers],
+                    ['satellite', lang === 'de' ? 'Satellitenbild' : 'Satellite', 'Esri · Sentinel-2', Globe],
+                    ['land', lang === 'de' ? 'Landkarte' : 'Standard map', 'OpenStreetMap', MapIcon],
+                  ] as [ChartStyle, string, string, typeof Waves][]
+                ).map(([id, title, sub, Icon]) => (
                   <button
                     key={id}
                     type="button"
                     role="radio"
                     aria-checked={chartStyle === id}
+                    data-testid={'chart-style-' + id}
                     onClick={() => setChartStyle(id)}
-                    className={'flex min-h-12 flex-col items-center justify-center rounded-xl px-1 text-center ' + (chartStyle === id ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface')}
+                    className={'flex min-h-12 items-center gap-2.5 rounded-xl px-3 text-left ' + (chartStyle === id ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface')}
                   >
-                    <span className="text-xs font-bold leading-tight">{title}</span>
-                    <span className={'text-[10px] leading-tight ' + (chartStyle === id ? 'opacity-80' : 'text-muted')}>{sub}</span>
+                    <Icon className="size-5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-bold leading-tight">{title}</span>
+                      <span className={'block truncate text-[11px] leading-tight ' + (chartStyle === id ? 'opacity-80' : 'text-muted')}>{sub}</span>
+                    </span>
                   </button>
                 ))}
               </div>
-              {chartStyle !== 'vector' && (
-                <p className="mt-1 text-[10px] text-muted">
-                  {chartStyle === 'ocean' ? '© Open Waters Seascape · OpenStreetMap · OpenSeaMap' : 'Esri World Imagery · Sentinel-2 cloudless (EOX) · Esri · OpenSeaMap'}
-                </p>
-              )}
+              <p className="mt-1 text-[10px] text-muted" data-testid="chart-style-attribution">
+                {chartStyle === 'ocean'
+                  ? '© Open Waters Seascape · OpenStreetMap · OpenSeaMap'
+                  : chartStyle === 'satellite'
+                    ? 'Esri World Imagery · Sentinel-2 cloudless (EOX) · Esri'
+                    : chartStyle === 'land'
+                      ? '© OpenStreetMap-Mitwirkende'
+                      : '© Open Waters · OpenStreetMap · OpenSeaMap'}
+                {(chartStyle === 'satellite' || chartStyle === 'land') && layers.seamarks ? ' · OpenSeaMap' : ''}
+              </p>
             </div>
 
             {chartStyle === 'ocean' && (
