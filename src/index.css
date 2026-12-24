@@ -381,3 +381,51 @@ body,
 .status-dot-warn { background: var(--warn); }
 .status-dot-bad { background: var(--bad); }
 .status-dot-info { background: var(--accent); }
+
+/* Lago-Briefing v26: adaptiver Himmels-Gradient, 24h-Fahrfenster, Wind-Pillen & Temp-Balken */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+.lago-hero[data-sky="clear"] {
+  background: linear-gradient(155deg, #0b3366 0%, #15558e 55%, #2274aa 100%);
+}
+.lago-hero[data-sky="partly"] {
+  background: linear-gradient(155deg, #0f3b6a 0%, #1b5a8a 55%, #2a739c 100%);
+}
+.lago-hero[data-sky="overcast"] {
+  background: linear-gradient(155deg, #1d354d 0%, #2c4c6b 55%, #3d6382 100%);
+}
+.lago-hero[data-sky="night"] {
+  background: linear-gradient(155deg, #0b1630 0%, #16284d 55%, #1e3a5f 100%);
+}
+[data-mode="night"] .lago-hero[data-sky="clear"],
+[data-mode="night"] .lago-hero[data-sky="partly"],
+[data-mode="night"] .lago-hero[data-sky="overcast"],
+[data-mode="night"] .lago-hero[data-sky="night"] {
+  background: #140404;
+}
+
+.lago-window-calm { background: #34d399; }
+.lago-window-fresh { background: #fbbf24; }
+.lago-window-strong { background: #fb7185; }
+[data-mode="night"] .lago-window-calm { background: #5a1212; }
+[data-mode="night"] .lago-window-fresh { background: #b91c1c; }
+[data-mode="night"] .lago-window-strong { background: #ff4d4d; }
+
+.lago-wind-fresh { color: var(--warn); }
+.lago-wind-strong { color: var(--bad); }
+
+.lago-rain-prob { color: #0284c7; }
+[data-mode="dusk"] .lago-rain-prob { color: #38bdf8; }
+[data-mode="night"] .lago-rain-prob { color: #ff6b6b; }
+
+.lago-temp-bar { background: linear-gradient(90deg, #38bdf8 0%, #fbbf24 100%); }
+[data-mode="night"] .lago-temp-bar { background: linear-gradient(90deg, #6a0f0f 0%, #ff5252 100%); }
+
+.wind-pill-calm { background: var(--surface-2); color: var(--muted); }
+.wind-pill-warn { background: var(--warn-bg); color: var(--warn-ink); }
+.wind-pill-bad { background: var(--bad-bg); color: var(--bad-ink); }
+
+.pegel-badge-good { background: var(--good-bg); color: var(--good-ink); }
+.pegel-badge-warn { background: var(--warn-bg); color: var(--warn-ink); }
+.pegel-badge-bad { background: var(--bad-bg); color: var(--bad-ink); }

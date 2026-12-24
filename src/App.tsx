@@ -338,6 +338,7 @@ export default function App() {
             onOpenChartLayer={handleOpenChartLayer}
             tankSummary={tankSummary}
             onNewTrip={handleNewTripFromAbfahrt}
+            onOpenBoot={() => setLagoTab('boot')}
           />
         )}
 

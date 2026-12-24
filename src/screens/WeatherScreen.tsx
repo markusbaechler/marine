@@ -2,22 +2,37 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
-  ExternalLink,
-  ShieldCheck,
   CheckCircle2,
+  ChevronRight,
   CloudRain,
-  Fuel,
-  Plus,
+  ExternalLink,
   RefreshCw,
   Thermometer,
   Waves,
   Wind,
+  Wrench,
 } from 'lucide-react'
+import { BottomSheet } from '../components/BottomSheet'
 import { TideChart } from '../components/TideChart'
 import { LakeHistoryCard } from '../components/LakeHistoryCard'
-import { LagoDailyForecastCard, LagoRainTodayCard, LagoWindTodayCard } from '../components/LagoBriefingCards'
+import { LagoHourlyStripCard, LagoSevenDayCard, WindArrow } from '../components/LagoBriefingCards'
 import { WindHistoryCard } from '../components/WindHistoryCard'
-import { computeSkipperOutlook, fetchLagoBriefing, weatherLabel, type LagoBriefingData } from '../lib/lagoBriefing'
+import {
+  buildHeroVerdict,
+  fetchLagoBriefing,
+  formatWindBenchmark,
+  hourLabel,
+  hourWindowBand,
+  next24Hours,
+  pegelStatusBadge,
+  pickHeroSky,
+  summarizeRainToday,
+  todayHours,
+  weatherLabel,
+  type LagoBriefingData,
+} from '../lib/lagoBriefing'
+import { compareYoy, loadWaterTempHistory, pickComparisonYears, toYoySeries } from '../lib/lakeHistory'
+import { computeRefStats, fetchLagoWindHistory, sliceWindow, type WindHistoryResult } from '../lib/windHistory'
 import { fetchLagoStormStatus, METEOSWISS_WARNING_URL, type LagoStormStatus } from '../lib/lagoWarning'
 import { SeaMeteogram } from '../components/SeaMeteogram'
 import { ModelCompareCard } from '../components/ModelCompareCard'
@@ -34,13 +49,11 @@ import {
   beaufort,
   cardinal,
   fetchLake,
-  fetchLakeConditions,
   fetchRainViewerFrames,
   fetchSeaWeather,
   fetchTides,
   fetchWind,
   weatherEmoji,
-  type LakeCondition,
   type LakeNow,
   type RadarFrame,
   type SeaWeatherData,
@@ -52,15 +65,7 @@ import { getWaterTemp } from '../lib/waterTemp'
 import { I18N, type Lang } from '../lib/i18n'
 import type { LatLon, Revier } from '../lib/geo'
 
-type LagoSegment = 'heute' | 'rueckblick' | 'tage' | 'seeboot'
-const SEGMENT_KEY = 'marine:lago-briefing-segment'
-function readSegment(): LagoSegment {
-  try {
-    const v = localStorage.getItem(SEGMENT_KEY)
-    if (v === 'heute' || v === 'rueckblick' || v === 'tage' || v === 'seeboot') return v
-  } catch {}
-  return 'heute'
-}
+type LagoSheet = 'wind' | 'water' | 'pegel' | null
 
 interface WeatherScreenProps {
   revier: Revier
@@ -77,6 +82,7 @@ interface WeatherScreenProps {
     currentHours: number | null
   } | null
   onNewTrip?: () => void
+  onOpenBoot?: () => void
 }
 
 export function WeatherScreen({
@@ -88,7 +94,7 @@ export function WeatherScreen({
   onGoHome,
   onOpenChartLayer,
   tankSummary,
-  onNewTrip,
+  onOpenBoot,
 }: WeatherScreenProps) {
   const t = I18N[lang]
 
@@ -96,19 +102,13 @@ export function WeatherScreen({
   const [lagoWind, setLagoWind] = useState<WindNow | null>(null)
   const [lake, setLake] = useState<LakeNow | null>(null)
   const [waterTemp, setWaterTemp] = useState<{ value: number; source: 'alplakes-live' | 'alplakes' } | null>(null)
-  const [lakeConds, setLakeConds] = useState<LakeCondition[]>([])
+  const [wtDelta, setWtDelta] = useState<number | null>(null)
+  const [windHist, setWindHist] = useState<WindHistoryResult | null>(null)
   const [lagoLoading, setLagoLoading] = useState(false)
   const [stormStatus, setStormStatus] = useState<LagoStormStatus | null>(null)
   const [briefing, setBriefing] = useState<LagoBriefingData | null>(null)
   const [lagoError, setLagoError] = useState<string | null>(null)
-  const [segment, setSegment] = useState<LagoSegment>(readSegment)
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(SEGMENT_KEY, segment)
-    } catch {}
-  }, [segment])
-
+  const [lagoSheet, setLagoSheet] = useState<LagoSheet>(null)
 
   // Sea state
   const [seaWx, setSeaWx] = useState<SeaWeatherData | null>(null)
@@ -133,18 +133,28 @@ export function WeatherScreen({
     setLagoLoading(true)
     setLagoError(null)
     try {
-      const [w, l, wt, conds, br] = await Promise.allSettled([
+      const [w, l, wt, br, wh, wth] = await Promise.allSettled([
         fetchWind(LOCARNO),
         fetchLake(LOCARNO),
         getWaterTemp(),
-        fetchLakeConditions(),
         fetchLagoBriefing(),
+        fetchLagoWindHistory(),
+        loadWaterTempHistory(),
       ])
       if (br.status === 'fulfilled') setBriefing(br.value)
       if (w.status === 'fulfilled') setLagoWind(w.value)
       if (l.status === 'fulfilled') setLake(l.value)
       if (wt.status === 'fulfilled') setWaterTemp(wt.value)
-      if (conds.status === 'fulfilled') setLakeConds(conds.value)
+      if (wh.status === 'fulfilled') setWindHist(wh.value)
+      if (wth.status === 'fulfilled') {
+        const yrs = pickComparisonYears(wth.value.data.years)
+        if (yrs) {
+          const cur = toYoySeries(yrs.current, wth.value.data.years[String(yrs.current)] ?? [])
+          const prev = toYoySeries(yrs.previous, wth.value.data.years[String(yrs.previous)] ?? [])
+          const cmp = compareYoy(cur, prev)
+          setWtDelta(cmp?.delta ?? null)
+        }
+      }
       if (w.status === 'rejected' && br.status === 'rejected') {
         setLagoError('Wetterdaten konnten nicht geladen werden.')
       }
@@ -203,290 +213,359 @@ export function WeatherScreen({
 
   if (revier === 'lago') {
     const deLago = lang === 'de'
-    const tempC = briefing?.current.tempC
-    const condText = briefing?.current.weatherCode != null ? weatherLabel(briefing.current.weatherCode, deLago) : null
-    const outlook = briefing
-      ? computeSkipperOutlook({
-          hourly: briefing.hourly,
-          nowLocal: briefing.nowLocal,
-          nowWindKn: lagoWind?.windKn ?? briefing.current.windKn,
-          nowGustKn: lagoWind?.gustKn ?? briefing.current.gustKn,
-          stationGustKn: stormStatus?.peakGustKn ?? null,
-          stationLabel: stormStatus?.peakStation ?? null,
-          thunderNow: Boolean(lagoWind?.thunder),
-          de: deLago,
-        })
-      : null
-    const segments: [LagoSegment, string][] = [
-      ['heute', deLago ? 'Heute' : 'Today'],
-      ['rueckblick', deLago ? 'Rückblick' : 'History'],
-      ['tage', deLago ? '7 Tage' : '7 days'],
-      ['seeboot', deLago ? 'See & Boot' : 'Lake & boat'],
-    ]
+    const hours24 = briefing ? next24Hours(briefing.hourly, briefing.nowLocal) : []
+    const nowTempC = briefing?.current.tempC ?? (hours24[0]?.tempC != null ? Math.round(hours24[0].tempC) : null)
+    const nowCode = briefing?.current.weatherCode ?? hours24[0]?.weatherCode ?? null
+    const condText = nowCode != null ? weatherLabel(nowCode, deLago) : null
+    const nowWindKn = lagoWind?.windKn ?? (briefing?.current.windKn != null ? Math.round(briefing.current.windKn) : null)
+    const nowGustKn = lagoWind?.gustKn ?? (briefing?.current.gustKn != null ? Math.round(briefing.current.gustKn) : null)
+    const nowDirDeg = lagoWind?.directionDeg ?? briefing?.current.windDir ?? hours24[0]?.windDir ?? null
+    const nowDirCard = nowDirDeg != null ? cardinal(nowDirDeg) : lagoWind?.cardinal ?? null
+
+    const heroSky = pickHeroSky(nowCode, briefing?.nowLocal ?? '2026-12-24T12:00')
+    const heroVerdict = buildHeroVerdict({
+      hours24,
+      nowWindKn,
+      nowGustKn,
+      stationGustKn: stormStatus?.peakGustKn ?? null,
+      thunderNow: Boolean(lagoWind?.thunder),
+      de: deLago,
+    })
+
+    // 24h Fahrfenster-Ticks (Index 0 = Jetzt, dann +6, +12, +18, +23)
+    const tickIndices = hours24.length >= 24 ? [0, 6, 12, 18, 23] : hours24.length ? [0, hours24.length - 1] : []
+
+    // Kachel 1: Wind-Einordnung aus 7-Tage-Referenz (Magadino)
+    const magSeries = windHist?.stations.MAG ?? windHist?.stations.OTL ?? null
+    const avg7d = magSeries ? computeRefStats(sliceWindow(magSeries.hourly, '7d')).avgMean : null
+    const max72h = magSeries ? computeRefStats(sliceWindow(magSeries.hourly, '72h')).maxGust : null
+    const windBench = formatWindBenchmark(nowWindKn, avg7d, max72h, deLago)
+
+    // Kachel 2: Regen & Gewitter heute
+    const todayHrs = briefing ? todayHours(briefing.hourly, briefing.nowLocal) : []
+    const rainSum = todayHrs.length && briefing ? summarizeRainToday(todayHrs, briefing.nowLocal, deLago) : null
+    const rainTitle = !rainSum
+      ? '–'
+      : rainSum.level === 'thunder'
+        ? deLago ? 'Gewitter' : 'Storms'
+        : rainSum.firstRainTime
+          ? rainSum.firstRainTime === hourLabel(rainSum.hours[0]?.time ?? '')
+            ? deLago ? 'Aktuell Regen' : 'Raining now'
+            : deLago ? `Ab ${rainSum.firstRainTime}` : `From ${rainSum.firstRainTime}`
+          : deLago ? 'Trocken' : 'Dry'
+    const rainSub = !rainSum
+      ? deLago ? 'Wird geladen…' : 'Loading…'
+      : rainSum.thunderWindow
+        ? deLago ? `Gewitter ${rainSum.thunderWindow}` : `Storm ${rainSum.thunderWindow}`
+        : deLago ? 'Kein Gewitterrisiko' : 'No storm risk'
+
+    // Kachel 3: Wassertemperatur + YoY-Delta
+    const fmtDec = (v: number, digits = 1) => (deLago ? v.toFixed(digits).replace('.', ',') : v.toFixed(digits))
+    const wtDeltaTxt =
+      wtDelta != null
+        ? `${wtDelta > 0 ? '+' : wtDelta < 0 ? '−' : '±'}${fmtDec(Math.abs(wtDelta), 1)} °C ${deLago ? 'vs. Vorjahr' : 'vs. last yr'}`
+        : deLago ? '1 m Tiefe · Verlauf' : '1 m depth · history'
+
+    // Kachel 4: Seepegel + Status-Badge
+    const pegelBadge = pegelStatusBadge(lake?.levelMasl ?? null, deLago)
 
     return (
-      <div className="mx-auto max-w-2xl space-y-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-4xl">
-        {/* Kopfzeile */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {onGoHome && (
-              <button
-                type="button"
-                onClick={onGoHome}
-                aria-label={deLago ? 'Zur Startseite' : 'Home'}
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-xs"
-              >
-                <ArrowLeft className="size-5" />
-              </button>
-            )}
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Lago Maggiore · Regal 2750</p>
-              <h1 className="truncate font-display text-[1.75rem] font-bold leading-tight" data-testid="lago-briefing-title">
-                Briefing
-              </h1>
-            </div>
+      <div className="mx-auto max-w-2xl space-y-3.5 px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-4xl">
+        {/* Kompakte Kopfzeile: Zurueck | Lago Maggiore / Ascona · Regal 2750 | Refresh */}
+        <header className="flex items-center justify-between gap-2 py-0.5">
+          {onGoHome ? (
+            <button
+              type="button"
+              onClick={onGoHome}
+              aria-label={deLago ? 'Zur Startseite' : 'Home'}
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-xs"
+            >
+              <ArrowLeft className="size-4.5" />
+            </button>
+          ) : (
+            <span className="size-10 shrink-0" />
+          )}
+          <div className="min-w-0 text-center">
+            <h1 className="truncate text-base font-bold tracking-tight text-ink leading-tight" data-testid="lago-briefing-title">
+              Lago Maggiore
+            </h1>
+            <p className="truncate text-[11px] font-medium text-muted leading-tight">
+              Ascona · Regal 2750
+            </p>
           </div>
           <button
             type="button"
             onClick={loadLago}
             disabled={lagoLoading}
             aria-label={t.refresh}
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-xs"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-xs"
           >
             <RefreshCw className={`size-4 ${lagoLoading ? 'animate-spin' : ''}`} />
           </button>
-        </div>
+        </header>
 
         {lagoError && (
-          <div className="tone-bad rounded-2xl border p-3.5 text-sm font-semibold">{lagoError}</div>
+          <div className="tone-bad rounded-2xl border p-3 text-sm font-semibold">{lagoError}</div>
         )}
 
-        {/* Hero: atmosphaerische Seekarte mit aktuellem Wind, Skipper-Fenster und MeteoSwiss-Status */}
-        <section className="lago-hero overflow-hidden rounded-3xl shadow-sm" data-testid="lago-now-card" data-tone={outlook?.tone ?? 'good'}>
-          <div className="px-5 pb-4 pt-4">
-            <div className="flex items-center justify-between gap-3">
-              <span
-                className={'hero-pill hero-pill-' + (outlook?.tone ?? 'good') + ' inline-flex min-w-0 items-center rounded-full px-3 py-1 text-xs font-bold'}
-                data-testid="lago-condition-pill"
-              >
-                {outlook?.pill ?? lagoWind?.headline ?? t.loading}
+        {/* Kompakter atmosphaerischer Hero (~225-240px): 2-Spalten-Top + 1 Klartext-Fazit + 24h-Fahrfenster */}
+        <section
+          className="lago-hero overflow-hidden rounded-3xl px-4 pb-3.5 pt-4 shadow-sm"
+          data-testid="lago-now-card"
+          data-sky={heroSky}
+          data-tone={heroVerdict.severity === 'storm' ? 'bad' : heroVerdict.severity === 'strong' ? 'warn' : 'good'}
+        >
+          {/* Ausgewogene 2-Spalten-Spitze: links Wetter + Temp, rechts Wind-Kompass + Live-Wind */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="text-[2.1rem] leading-none" aria-hidden="true">
+                {nowCode != null ? weatherEmoji(nowCode) : '☀️'}
               </span>
-              {tempC != null && (
-                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap" data-testid="lago-now-weather">
-                  <span className="text-lg leading-none" aria-hidden="true">
-                    {briefing?.current.weatherCode != null ? weatherEmoji(briefing.current.weatherCode) : ''}
-                  </span>
-                  <span className="font-mono-num text-lg font-semibold tabular-nums leading-none">
-                    {tempC}
-                    <span className="ml-0.5 text-xs font-medium lago-hero-soft">°C</span>
-                  </span>
-                  {condText && <span className="hidden text-xs lago-hero-soft min-[360px]:inline">· {condText}</span>}
+              <div className="min-w-0">
+                <div className="font-mono-num text-[2.6rem] font-semibold tabular-nums tracking-tight leading-none" data-testid="lago-now-weather">
+                  {nowTempC != null ? `${nowTempC}°` : '–'}
                 </div>
-              )}
-            </div>
-
-            <div className="mt-4 flex items-end gap-3">
-              <div className="flex items-baseline gap-1.5 font-mono-num leading-none">
-                <span className="text-5xl font-semibold tabular-nums tracking-tight">{lagoWind ? lagoWind.windKn : '–'}</span>
-                <span className="text-lg font-medium lago-hero-soft">kn</span>
-              </div>
-              {lagoWind && (
-                <p className="mb-1 text-sm font-medium lago-hero-soft">
-                  {deLago ? 'Böen' : 'Gusts'} {lagoWind.gustKn} kn · {lagoWind.cardinal}
+                <p className="mt-1 truncate text-xs font-medium lago-hero-soft">
+                  {condText ?? (lagoLoading ? t.loading : '–')}
                 </p>
-              )}
+              </div>
             </div>
-            <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider lago-hero-faint">{deLago ? 'Wind aktuell' : 'Current wind'}</p>
 
-            {outlook && (
-              <p className="mt-3 text-[0.95rem] font-semibold leading-snug" data-testid="lago-skipper-window">
-                {outlook.windowLine}
+            <div className="flex shrink-0 flex-col items-end">
+              <div className="flex items-center gap-2">
+                <div
+                  className="grid size-8 place-items-center rounded-full border border-white/20 bg-white/10"
+                  aria-hidden="true"
+                >
+                  <WindArrow deg={nowDirDeg} className="size-4" />
+                </div>
+                <div className="flex items-baseline gap-1 font-mono-num leading-none">
+                  <span className="text-[1.9rem] font-semibold tabular-nums tracking-tight">
+                    {nowWindKn != null ? nowWindKn : '–'}
+                  </span>
+                  <span className="text-xs font-medium lago-hero-soft">kn</span>
+                </div>
+              </div>
+              <p className="mt-1 text-xs font-medium lago-hero-soft">
+                {nowGustKn != null ? `${deLago ? 'Böen' : 'Gusts'} ${nowGustKn} kn` : '–'}
+                {nowDirCard ? ` · ${nowDirCard}` : ''}
               </p>
-            )}
+            </div>
           </div>
 
-          {/* MeteoSwiss-Status: bewertet den Hoechstwert heute / naechste 24 h (ICON-CH2) + SMN-Messung */}
-          {(stormStatus || outlook) && (
-            <div
-              data-testid="lago-storm-banner"
-              className="lago-hero-status flex items-center gap-2.5 border-t px-5 py-2.5 text-xs"
-            >
-              {(outlook?.stormLevel ?? 'calm') === 'calm' ? (
-                <ShieldCheck className="size-4 shrink-0" />
-              ) : (
-                <AlertTriangle className="size-4 shrink-0 lago-hero-alert" />
-              )}
-              <div className="min-w-0 flex-1 leading-snug">
-                <div className="font-bold">
-                  {outlook
-                    ? outlook.stormTitle
-                    : stormStatus?.level === 'storm'
-                      ? deLago
-                        ? 'Sturm-Indikator'
-                        : 'Storm indicator'
-                      : stormStatus?.level === 'strong_wind'
-                        ? deLago
-                          ? 'Starkwind-Indikator'
-                          : 'Strong-wind indicator'
-                        : deLago
-                          ? 'Keine Sturm-Anzeichen'
-                          : 'No storm signs'}
-                </div>
-                <div className="font-medium lago-hero-soft">
-                  {outlook
-                    ? outlook.stormDetail
-                    : stormStatus?.peakGustKn != null && stormStatus.peakStation
-                      ? stormStatus.peakStation + ' ' + (deLago ? 'Böen ' : 'gusts ') + stormStatus.peakGustKn + ' kn'
-                      : ''}
-                </div>
-              </div>
+          {/* 1 Klartext-Fazit (nie doppelt, kein Modell-Jargon) + MeteoSwiss-Link nur bei Sturmsignal */}
+          <div className="mt-3.5 flex items-center justify-between gap-2 border-t lago-hero-status pt-2.5">
+            <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug" data-testid="lago-skipper-window">
+              {heroVerdict.verdict}
+            </p>
+            {heroVerdict.hasStormSignal && (
               <a
                 href={stormStatus?.officialUrl ?? METEOSWISS_WARNING_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="lago-hero-link inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold"
+                data-testid="lago-meteoswiss-pill"
+                className="lago-hero-link inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold"
               >
                 MeteoSwiss
                 <ExternalLink className="size-3" />
               </a>
+            )}
+          </div>
+
+          {/* Visuelle 24h-Fahrfenster-Leiste direkt im Hero */}
+          {hours24.length > 0 && (
+            <div className="mt-2.5" data-testid="lago-window-bar">
+              <div className="grid gap-[2px]" style={{ gridTemplateColumns: `repeat(${hours24.length}, minmax(0, 1fr))` }}>
+                {hours24.map((h) => {
+                  const band = hourWindowBand(h.windKn, h.gustKn)
+                  return (
+                    <span
+                      key={h.time}
+                      title={`${h.time.slice(11, 16)}: ${Math.round(h.windKn ?? 0)} kn`}
+                      className={`h-2 rounded-full lago-window-${band}`}
+                    />
+                  )
+                })}
+              </div>
+              <div className="mt-1 flex items-center justify-between font-mono-num text-[10px] font-medium lago-hero-faint">
+                {tickIndices.map((idx) => (
+                  <span key={idx}>
+                    {idx === 0 ? (deLago ? 'Jetzt' : 'Now') : hours24[idx]?.time.slice(11, 13)}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </section>
 
-        {/* 4 Segmente: Heute · Rückblick · 7 Tage · See & Boot */}
-        <div
-          className="grid grid-cols-4 gap-1 rounded-2xl border border-line bg-surface-2/90 p-1"
-          role="tablist"
-          aria-label={deLago ? 'Briefing-Bereiche' : 'Briefing sections'}
-          data-testid="lago-briefing-segments"
-        >
-          {segments.map(([id, label]) => {
-            const on = segment === id
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                data-testid={'lago-segment-' + id}
-                onClick={() => setSegment(id)}
-                className={
-                  'min-h-11 min-w-0 whitespace-nowrap rounded-xl px-1 text-[12px] font-bold transition-colors min-[390px]:text-[13px] ' +
-                  (on ? 'bg-surface text-ink shadow-sm ring-1 ring-black/5' : 'text-muted')
-                }
-              >
-                {label}
-              </button>
-            )
-          })}
+        {/* Stündlicher Verlauf (Horizontal-Swipe-Streifen — direkt above the fold) */}
+        <LagoHourlyStripCard hours24={hours24} nowWindKn={nowWindKn} nowDirDeg={nowDirDeg} lang={lang} />
+
+        {/* 2×2 Live-See-Kacheln: Jetzt + direkte Einordnung, Tipp oeffnet Detail-Sheet oder Radar */}
+        <div className="grid grid-cols-2 gap-3" data-testid="lago-live-tiles">
+          {/* Kachel 1: Wind & Einordnung -> Wind-Rueckblick Sheet */}
+          <button
+            type="button"
+            onClick={() => setLagoSheet('wind')}
+            data-testid="lago-tile-wind"
+            className="flex min-h-[7.25rem] flex-col justify-between rounded-3xl bg-surface p-3.5 text-left shadow-xs transition-transform active:scale-[0.98]"
+          >
+            <div className="flex items-center justify-between gap-1 text-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <Wind className="size-3.5 text-accent" />
+                {deLago ? 'Wind' : 'Wind'}
+              </span>
+              <ChevronRight className="size-3.5 opacity-60" />
+            </div>
+            <div className="my-1 flex items-baseline gap-1 font-mono-num leading-none text-ink">
+              <span className="text-2xl font-bold tabular-nums">{nowWindKn != null ? nowWindKn : '–'}</span>
+              <span className="text-xs font-medium text-muted">kn</span>
+              {nowGustKn != null && (
+                <span className="ml-1 text-[11px] font-medium text-muted">
+                  ({deLago ? 'Böen' : 'G'} {nowGustKn})
+                </span>
+              )}
+            </div>
+            <p className="line-clamp-1 text-[11px] font-medium text-muted">
+              {windBench ?? (deLago ? 'Rückblick 72 h · 7 T · 30 T' : 'History 72 h · 7 d · 30 d')}
+            </p>
+          </button>
+
+          {/* Kachel 2: Regen & Gewitter -> direkt zum Regenradar auf See-Karte */}
+          <button
+            type="button"
+            onClick={() => onOpenChartLayer?.('radar')}
+            data-testid="lago-tile-rain"
+            className="flex min-h-[7.25rem] flex-col justify-between rounded-3xl bg-surface p-3.5 text-left shadow-xs transition-transform active:scale-[0.98]"
+          >
+            <div className="flex items-center justify-between gap-1 text-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <CloudRain className="size-3.5 text-accent" />
+                {deLago ? 'Regen' : 'Rain'}
+              </span>
+              <ChevronRight className="size-3.5 opacity-60" />
+            </div>
+            <div className="my-1 truncate text-xl font-bold leading-tight text-ink">
+              {rainTitle}
+            </div>
+            <div className="flex items-center justify-between gap-1 text-[11px]">
+              <span className="truncate font-medium text-muted">{rainSub}</span>
+              <span className="shrink-0 font-semibold text-accent">{deLago ? 'Radar' : 'Radar'}</span>
+            </div>
+          </button>
+
+          {/* Kachel 3: Wassertemperatur -> Alplakes YoY Sheet */}
+          <button
+            type="button"
+            onClick={() => setLagoSheet('water')}
+            data-testid="lago-tile-water"
+            className="flex min-h-[7.25rem] flex-col justify-between rounded-3xl bg-surface p-3.5 text-left shadow-xs transition-transform active:scale-[0.98]"
+          >
+            <div className="flex items-center justify-between gap-1 text-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <Thermometer className="size-3.5 text-teal" />
+                {deLago ? 'Wasser' : 'Water'}
+              </span>
+              <ChevronRight className="size-3.5 opacity-60" />
+            </div>
+            <div className="my-1 flex items-baseline gap-0.5 font-mono-num leading-none text-ink">
+              <span className="text-2xl font-bold tabular-nums">
+                {waterTemp ? fmtDec(waterTemp.value, 1) : '–'}
+              </span>
+              <span className="text-xs font-medium text-muted">°C</span>
+            </div>
+            <p className="line-clamp-1 text-[11px] font-medium text-muted">{wtDeltaTxt}</p>
+          </button>
+
+          {/* Kachel 4: Seepegel -> BAFU 30/90/360 T Sheet */}
+          <button
+            type="button"
+            onClick={() => setLagoSheet('pegel')}
+            data-testid="lago-tile-pegel"
+            className="flex min-h-[7.25rem] flex-col justify-between rounded-3xl bg-surface p-3.5 text-left shadow-xs transition-transform active:scale-[0.98]"
+          >
+            <div className="flex items-center justify-between gap-1 text-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <Waves className="size-3.5 text-accent" />
+                {deLago ? 'Seepegel' : 'Lake level'}
+              </span>
+              <ChevronRight className="size-3.5 opacity-60" />
+            </div>
+            <div className="my-1 flex items-baseline gap-0.5 font-mono-num leading-none text-ink">
+              <span className="text-2xl font-bold tabular-nums">
+                {lake?.levelMasl != null ? fmtDec(lake.levelMasl, 2) : '–'}
+              </span>
+              <span className="text-xs font-medium text-muted">m</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {pegelBadge ? (
+                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold pegel-badge-${pegelBadge.tone}`}>
+                  {pegelBadge.label}
+                </span>
+              ) : (
+                <span className="text-[11px] text-muted">BAFU 2022</span>
+              )}
+            </div>
+          </button>
         </div>
 
-        {/* Heute */}
-        {segment === 'heute' && (
-          <div className="space-y-4" role="tabpanel" data-testid="lago-panel-heute">
-            {briefing && <LagoWindTodayCard data={briefing} lang={lang} />}
-            {briefing && (
-              <LagoRainTodayCard
-                data={briefing}
-                lang={lang}
-                onOpenRadar={onOpenChartLayer ? () => onOpenChartLayer('radar') : undefined}
-                onOpenWind={onOpenChartLayer ? () => onOpenChartLayer('wind') : undefined}
-              />
-            )}
-            {!briefing && (
-              <p className="px-1 text-xs text-muted">{lagoLoading ? t.loading : deLago ? 'Prognose derzeit nicht verfügbar.' : 'Forecast unavailable.'}</p>
-            )}
-          </div>
+        {/* 7-Tage-Vorschau (Apple-Weather-Stil, einheitliche Heute-Boee) */}
+        {briefing && (
+          <LagoSevenDayCard
+            data={briefing}
+            unifiedTodayGustKn={heroVerdict.peakGustKn}
+            lang={lang}
+          />
         )}
 
-        {/* Rückblick: gemessener Wind 72 h / 7 T / 30 T */}
-        {segment === 'rueckblick' && (
-          <div className="space-y-4" role="tabpanel" data-testid="lago-panel-rueckblick">
-            <WindHistoryCard lang={lang} />
-          </div>
+        {/* Kompakte 1-Zeilen-Boot-Fusszeile -> Boot-Tab */}
+        {onOpenBoot && (
+          <button
+            type="button"
+            onClick={onOpenBoot}
+            data-testid="lago-boot-footer"
+            className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 text-left shadow-xs transition-transform active:scale-[0.99]"
+          >
+            <span className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink">
+              <Wrench className="size-4 shrink-0 text-accent" />
+              <span className="truncate">
+                Regal 2750 ·{' '}
+                {tankSummary?.hasCurrent && tankSummary.currentPct != null
+                  ? `Tank ${Math.round(tankSummary.currentPct)} % & Service`
+                  : deLago ? 'Tank & Service' : 'Fuel & Service'}
+              </span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted" />
+          </button>
         )}
 
-        {/* 7 Tage */}
-        {segment === 'tage' && (
-          <div className="space-y-4" role="tabpanel" data-testid="lago-panel-tage">
-            {briefing && <LagoDailyForecastCard data={briefing} lang={lang} />}
-          </div>
-        )}
+        {/* Slide-up Detail-Sheets fuer Rueckblick & Verlauf */}
+        <BottomSheet
+          open={lagoSheet === 'wind'}
+          onClose={() => setLagoSheet(null)}
+          title={deLago ? 'Wind-Rückblick' : 'Wind history'}
+          subtitle={deLago ? 'Gemessener Wind · MeteoSwiss SMN' : 'Measured wind · MeteoSwiss SMN'}
+        >
+          <WindHistoryCard lang={lang} embedded initialData={windHist} />
+        </BottomSheet>
 
-        {/* See & Boot: Pegel, Wasser, Tank, Fahrt eintragen, Verlauf, ganzer See */}
-        {segment === 'seeboot' && (
-          <div className="space-y-4" role="tabpanel" data-testid="lago-see-boot">
-            <div className="grid grid-cols-3 divide-x divide-line/60 rounded-3xl bg-surface py-3.5 shadow-xs">
-              <div className="min-w-0 px-3.5">
-                <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
-                  <Waves className="size-3.5 text-accent" /> Pegel
-                </div>
-                <div className="mt-1 font-mono-num text-xl font-semibold tabular-nums leading-tight">
-                  {lake?.levelMasl != null ? lake.levelMasl.toFixed(2) : '–'}
-                  <span className="ml-0.5 text-[11px] font-normal text-muted">m</span>
-                </div>
-                <p className="mt-0.5 truncate text-[10px] text-muted">BAFU 2022</p>
-              </div>
-              <div className="min-w-0 px-3.5">
-                <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
-                  <Thermometer className="size-3.5 text-teal" /> Wasser
-                </div>
-                <div className="mt-1 font-mono-num text-xl font-semibold tabular-nums leading-tight">
-                  {waterTemp ? `${deLago ? waterTemp.value.toFixed(1).replace('.', ',') : waterTemp.value.toFixed(1)}°` : '–'}
-                </div>
-                <p className="mt-0.5 truncate text-[10px] text-muted">
-                  {waterTemp ? (waterTemp.source === 'alplakes-live' ? 'Alplakes Live' : 'Alplakes') : '–'}
-                </p>
-              </div>
-              <div className="min-w-0 px-3.5">
-                <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
-                  <Fuel className="size-3.5 text-accent" /> Tank
-                </div>
-                <div className="mt-1 font-mono-num text-xl font-semibold tabular-nums leading-tight">
-                  {tankSummary?.hasCurrent && tankSummary.currentPct != null ? `${Math.round(tankSummary.currentPct)}%` : '–'}
-                </div>
-                <p className="mt-0.5 truncate text-[10px] text-muted">
-                  {tankSummary?.hasCurrent && tankSummary.currentLiters != null ? `${Math.round(tankSummary.currentLiters)} L` : 'Bordbuch'}
-                </p>
-              </div>
-            </div>
+        <BottomSheet
+          open={lagoSheet === 'water'}
+          onClose={() => setLagoSheet(null)}
+          title={deLago ? 'Wassertemperatur' : 'Water temperature'}
+          subtitle={deLago ? 'Jahresvergleich · Eawag Alplakes (1 m Tiefe)' : 'Year-over-year · Eawag Alplakes (1 m)'}
+        >
+          <LakeHistoryCard lang={lang} initialTab="temp" singleTab embedded />
+        </BottomSheet>
 
-            {onNewTrip && (
-              <button
-                type="button"
-                onClick={onNewTrip}
-                className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 text-base font-bold text-[var(--accent-fg)] shadow-sm transition-transform active:scale-[0.99]"
-              >
-                <Plus className="size-5" />
-                {deLago ? 'Fahrt eintragen' : 'Log New Trip'}
-              </button>
-            )}
-
-            {/* Verlauf: Seepegel (30/90/360 Tage) und Wassertemperatur (Vorjahr vs. aktuelles Jahr) */}
-            <LakeHistoryCard lang={lang} />
-
-            {/* Seeweiter Wetterbericht (6 Punkte) */}
-            {lakeConds.length > 0 && (
-              <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lago-whole-lake">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{t.lakeWideWeather}</h3>
-                <div className="mt-3 grid grid-cols-2 gap-x-4 sm:grid-cols-3">
-                  {lakeConds.map((c) => (
-                    <div key={c.name} className="min-w-0 border-t border-line/60 py-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-semibold">{c.name}</span>
-                        <span aria-hidden="true">{weatherEmoji(c.weatherCode)}</span>
-                      </div>
-                      <div className="mt-0.5 font-mono-num text-lg font-semibold tabular-nums">{c.tempC}°</div>
-                      <div className="truncate font-mono-num text-xs text-muted">
-                        {c.windKn} kn ({deLago ? 'Böen' : 'gusts'} {c.gustKn}) {cardinal(c.dirDeg)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-          </div>
-        )}
+        <BottomSheet
+          open={lagoSheet === 'pegel'}
+          onClose={() => setLagoSheet(null)}
+          title={deLago ? 'Seepegel' : 'Lake level'}
+          subtitle={deLago ? 'Verlauf 30 / 90 / 360 T · BAFU Station 2022 Locarno' : '30 / 90 / 360 d · FOEN Station 2022 Locarno'}
+        >
+          <LakeHistoryCard lang={lang} initialTab="pegel" singleTab embedded />
+        </BottomSheet>
       </div>
     )
   }

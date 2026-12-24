@@ -652,11 +652,23 @@ function nearestByX(series: YoyPoint[], x: number): YoyPoint | null {
   return best && Math.abs(best.x - x) <= 2 ? best : null
 }
 
-export function LakeHistoryCard({ lang }: { lang: Lang }) {
+export function LakeHistoryCard({
+  lang,
+  initialTab = 'pegel',
+  singleTab = false,
+  embedded = false,
+}: {
+  lang: Lang
+  initialTab?: Tab
+  singleTab?: boolean
+  embedded?: boolean
+}) {
   const de = lang === 'de'
-  const [tab, setTab] = useState<Tab>('pegel')
+  const [tab, setTab] = useState<Tab>(initialTab)
+  const activeTab = singleTab ? initialTab : tab
   return (
-    <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lake-history">
+    <section className={embedded ? '' : 'rounded-3xl bg-surface p-4 shadow-xs'} data-testid="lake-history">
+      {!singleTab && (
       <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="tablist">
         <button
           type="button"
@@ -685,7 +697,8 @@ export function LakeHistoryCard({ lang }: { lang: Lang }) {
           <Thermometer className="size-3.5 text-teal" /> {de ? 'Wassertemperatur' : 'Water temperature'}
         </button>
       </div>
-      {tab === 'pegel' ? <PegelChart lang={lang} /> : <TempChart lang={lang} />}
+      )}
+      {activeTab === 'pegel' ? <PegelChart lang={lang} /> : <TempChart lang={lang} />}
     </section>
   )
 }

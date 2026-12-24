@@ -570,3 +570,169 @@ export function computeSkipperOutlook(input: SkipperOutlookInput): SkipperOutloo
     firstStrongTime: firstStrong ? hourLabel(firstStrong.time) : null,
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Neue einheitliche Lago-Briefing-Helfer (v26):
+ * 24-Stunden-Fahrfenster, Klartext-Fazit ohne Modell-Jargon,
+ * einheitliche Spitzenboee (Hero = 7-Tage Heute), Seepegel- & Wind-Einordnung.
+ * ------------------------------------------------------------------------- */
+
+export type WindowBand = 'calm' | 'fresh' | 'strong'
+export type HeroSky = 'clear' | 'partly' | 'overcast' | 'night'
+
+/** Naechste 24 Stunden ab der aktuellen Stunde (inkl. Jetzt) */
+export function next24Hours(hourly: BriefingHour[], nowLocal: string): BriefingHour[] {
+  const nowHour = nowLocal.slice(0, 13) + ':00'
+  const idx = hourly.findIndex((h) => h.time >= nowHour)
+  if (idx < 0) return hourly.slice(-24)
+  return hourly.slice(idx, idx + 24)
+}
+
+/**
+ * Farbband fuer die 24h-Fahrfenster-Leiste:
+ * calm (gruen) < 12 kn, fresh (amber) 12-19 kn, strong (rot/korall) >= 20 kn (oder Boeen >= 25 kn)
+ */
+export function hourWindowBand(windKn: number | null, gustKn: number | null): WindowBand {
+  const w = windKn ?? 0
+  const g = gustKn ?? 0
+  if (w >= 20 || g >= 25) return 'strong'
+  if (w >= 12 || g >= 20) return 'fresh'
+  return 'calm'
+}
+
+/** Adaptiver Himmels-/See-Farbton fuer den Hero im Hell-/Daemmerungsmodus */
+export function pickHeroSky(weatherCode: number | null, nowLocal: string): HeroSky {
+  const h = Number(nowLocal.slice(11, 13))
+  if (Number.isFinite(h) && (h < 6 || h >= 20)) return 'night'
+  if (weatherCode == null || weatherCode <= 1) return 'clear'
+  if (weatherCode === 2) return 'partly'
+  return 'overcast'
+}
+
+export interface LagoHeroVerdict {
+  verdict: string
+  hasStormSignal: boolean
+  peakGustKn: number | null
+  severity: 'calm' | 'fresh' | 'strong' | 'storm'
+}
+
+/**
+ * Ein einziger, klarer Skipper-Satz fuer den Hero — ohne Modell-Jargon (kein ICON-CH2, kein Magadino).
+ * Liefert gleichzeitig die eine einheitliche Spitzenboee (peakGustKn), die auch fuer Heute in der
+ * 7-Tage-Vorschau genutzt wird, damit nirgends widerspruechliche Zahlen stehen.
+ */
+export function buildHeroVerdict(input: {
+  hours24: BriefingHour[]
+  nowWindKn: number | null
+  nowGustKn: number | null
+  stationGustKn?: number | null
+  thunderNow?: boolean
+  de?: boolean
+}): LagoHeroVerdict {
+  const de = input.de ?? true
+  const hours = input.hours24
+  const nowWind = input.nowWindKn ?? hours[0]?.windKn ?? 0
+  const nowGust = Math.max(input.nowGustKn ?? hours[0]?.gustKn ?? 0, input.stationGustKn ?? 0)
+
+  let peakGustRaw = nowGust
+  for (const h of hours) {
+    if ((h.gustKn ?? 0) > peakGustRaw) peakGustRaw = h.gustKn ?? 0
+  }
+  const peakGustKn = hours.length || input.nowGustKn != null ? Math.round(peakGustRaw) : null
+
+  const nowStrong = nowWind >= 16 || nowGust >= 25 || Boolean(input.thunderNow)
+  const nowStorm = nowGust >= 33
+
+  const later = hours.slice(1)
+  const firstFreshIdx = later.findIndex((h) => hourWindowBand(h.windKn, h.gustKn) !== 'calm')
+  const firstStrongIdx = later.findIndex((h) => (h.windKn ?? 0) >= 16 || (h.gustKn ?? 0) >= 25)
+  const firstStormIdx = later.findIndex((h) => (h.gustKn ?? 0) >= 33)
+
+  const hasStormSignal =
+    nowStrong ||
+    firstStrongIdx >= 0 ||
+    (peakGustKn != null && peakGustKn >= 25) ||
+    Boolean(input.thunderNow)
+
+  const severity: LagoHeroVerdict['severity'] =
+    nowStorm || firstStormIdx >= 0 || (peakGustKn != null && peakGustKn >= 33)
+      ? 'storm'
+      : nowStrong || firstStrongIdx >= 0
+        ? 'strong'
+        : firstFreshIdx >= 0 || nowWind >= 12 || nowGust >= 20
+          ? 'fresh'
+          : 'calm'
+
+  let verdict: string
+  if (nowStorm) {
+    verdict = de
+      ? `Sturmwarnung · Böen bis ${peakGustKn ?? Math.round(nowGust)} kn`
+      : `Storm warning · gusts up to ${peakGustKn ?? Math.round(nowGust)} kn`
+  } else if (nowStrong) {
+    verdict = input.thunderNow && nowWind < 16 && nowGust < 25
+      ? de ? 'Gewittergefahr · Ausfahrt verschieben' : 'Thunderstorm risk · delay departure'
+      : de
+        ? `Aktuell Starkwind · Böen bis ${peakGustKn ?? Math.round(nowGust)} kn`
+        : `Strong wind now · gusts up to ${peakGustKn ?? Math.round(nowGust)} kn`
+  } else if (firstStormIdx >= 0) {
+    const calmUntilHour = firstFreshIdx >= 0 && firstFreshIdx < firstStormIdx
+      ? later[firstFreshIdx]
+      : firstStrongIdx >= 0 && firstStrongIdx < firstStormIdx
+        ? later[firstStrongIdx]
+        : later[firstStormIdx]
+    const stormStart = later[firstStormIdx]
+    const untilTxt = hourLabel(calmUntilHour.time)
+    const stormTxt = hourLabel(stormStart.time)
+    verdict = de
+      ? `Gut fahrbar bis ${untilTxt} · Ab ${stormTxt} Sturm bis ${peakGustKn} kn`
+      : `Good boating until ${untilTxt} · Storm from ${stormTxt} up to ${peakGustKn} kn`
+  } else if (firstStrongIdx >= 0) {
+    const calmUntilHour = firstFreshIdx >= 0 && firstFreshIdx < firstStrongIdx ? later[firstFreshIdx] : later[firstStrongIdx]
+    const strongStart = later[firstStrongIdx]
+    const untilTxt = hourLabel(calmUntilHour.time)
+    const strongTxt = hourLabel(strongStart.time)
+    verdict = de
+      ? `Gut fahrbar bis ${untilTxt} · Ab ${strongTxt} Starkwind bis ${peakGustKn} kn`
+      : `Good boating until ${untilTxt} · Strong wind from ${strongTxt} up to ${peakGustKn} kn`
+  } else if (firstFreshIdx >= 0) {
+    const freshStart = later[firstFreshIdx]
+    verdict = de
+      ? `Ruhig bis ${hourLabel(freshStart.time)} · Später auffrischend bis ${peakGustKn} kn`
+      : `Calm until ${hourLabel(freshStart.time)} · Freshening later up to ${peakGustKn} kn`
+  } else {
+    verdict = de
+      ? 'Ganzer Tag ruhig · Gut fahrbar'
+      : 'Calm all day · Good boating'
+  }
+
+  return { verdict, hasStormSignal, peakGustKn, severity }
+}
+
+/** Seepegel-Einordnung fuer den Lago Maggiore (BAFU Station 2022 Locarno) */
+export function pegelStatusBadge(levelMasl: number | null, de = true): { label: string; tone: 'good' | 'warn' | 'bad' } | null {
+  if (levelMasl == null) return null
+  if (levelMasl >= 195.0) return { label: de ? 'Hochwasser' : 'High water', tone: 'bad' }
+  if (levelMasl >= 194.3) return { label: de ? 'Hoch' : 'High', tone: 'warn' }
+  if (levelMasl < 192.2) return { label: de ? 'Niedrig' : 'Low', tone: 'warn' }
+  return { label: de ? 'Normal' : 'Normal', tone: 'good' }
+}
+
+/** Kurze Einordnung des aktuellen Winds anhand des 7-Tage-Schnitts (Rueckblick -> Gegenwart) */
+export function formatWindBenchmark(
+  currentWindKn: number | null,
+  avg7dKn: number | null,
+  max72hKn: number | null,
+  de = true,
+): string | null {
+  if (currentWindKn != null && avg7dKn != null) {
+    const avgRnd = Math.round(avg7dKn)
+    const diff = currentWindKn - avg7dKn
+    if (diff <= -1.5) return de ? `Ruhiger als Ø 7 T (${avgRnd} kn)` : `Calmer than 7d avg (${avgRnd} kn)`
+    if (diff >= 1.5) return de ? `Stärker als Ø 7 T (${avgRnd} kn)` : `Stronger than 7d avg (${avgRnd} kn)`
+    return de ? `Etwa wie Ø 7 T (${avgRnd} kn)` : `Near 7d avg (${avgRnd} kn)`
+  }
+  if (max72hKn != null) {
+    return de ? `72 h Max: ${Math.round(max72hKn)} kn` : `72 h max: ${Math.round(max72hKn)} kn`
+  }
+  return null
+}

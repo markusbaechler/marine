@@ -25,15 +25,28 @@ const THRESHOLD_KN = 16
 
 const fmtKn = (v: number | null, de: boolean) => (v == null ? '–' : de ? v.toFixed(1).replace('.', ',') : v.toFixed(1))
 
-export function WindHistoryCard({ lang }: { lang: Lang }) {
+export function WindHistoryCard({
+  lang,
+  embedded = false,
+  initialData = null,
+}: {
+  lang: Lang
+  embedded?: boolean
+  initialData?: WindHistoryResult | null
+}) {
   const de = lang === 'de'
   const [range, setRange] = useState<WindRange>('72h')
   const [station, setStation] = useState<WindStation>('MAG')
-  const [data, setData] = useState<WindHistoryResult | null>(null)
+  const [data, setData] = useState<WindHistoryResult | null>(initialData)
   const [error, setError] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!initialData)
 
   useEffect(() => {
+    if (initialData) {
+      setData(initialData)
+      setLoading(false)
+      return
+    }
     const ctrl = new AbortController()
     setLoading(true)
     fetchLagoWindHistory(ctrl.signal)
@@ -44,7 +57,7 @@ export function WindHistoryCard({ lang }: { lang: Lang }) {
       .catch(() => setError(true))
       .finally(() => setLoading(false))
     return () => ctrl.abort()
-  }, [])
+  }, [initialData])
 
   const series = data?.stations[station]
   const win = useMemo(() => (series ? sliceWindow(series.hourly, range) : []), [series, range])
@@ -124,13 +137,15 @@ export function WindHistoryCard({ lang }: { lang: Lang }) {
     (on ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface text-ink')
 
   return (
-    <section className="rounded-3xl bg-surface p-4 shadow-xs" data-testid="lago-wind-history">
-      <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
-        <History className="size-4 text-accent" />
-        {de ? 'Gemessener Wind (Referenz)' : 'Measured wind (reference)'}
-      </h3>
+    <section className={embedded ? '' : 'rounded-3xl bg-surface p-4 shadow-xs'} data-testid="lago-wind-history">
+      {!embedded && (
+        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
+          <History className="size-4 text-accent" />
+          {de ? 'Gemessener Wind (Referenz)' : 'Measured wind (reference)'}
+        </h3>
+      )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div className={(embedded ? "" : "mt-3 ") + "flex flex-wrap items-center justify-between gap-2"}>
         <div className="flex gap-1.5" role="radiogroup" aria-label={de ? 'Zeitraum' : 'Range'} data-testid="wind-history-range">
           {RANGES.map(([id, label]) => (
             <button key={id} type="button" role="radio" aria-checked={range === id} data-testid={'wind-history-range-' + id} onClick={() => setRange(id)} className={pill(range === id)}>
