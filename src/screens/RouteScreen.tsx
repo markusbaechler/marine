@@ -246,28 +246,28 @@ export function RouteScreen({
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-4xl">
-      {/* Clean Native Top Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {onGoHome && (
-            <button
-              type="button"
-              onClick={onGoHome}
-              aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
-            >
-              <ArrowLeft className="size-5" />
-            </button>
-          )}
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
-              {lang === 'de' ? 'Routenplanung' : 'Passage Planning'}
-            </p>
-            <h1 className="truncate font-display text-2xl font-bold leading-tight">
-              {lang === 'de' ? 'Törn' : 'Passage'} ({waypoints.length} WP)
-            </h1>
-          </div>
+    <div className="mx-auto max-w-2xl space-y-3.5 px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-3xl" data-testid="toern-view">
+      {/* Kompakte, zentrierte Kopfzeile */}
+      <header className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-2 py-0.5">
+        {onGoHome ? (
+          <button
+            type="button"
+            onClick={onGoHome}
+            aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
+            className="grid size-10 place-items-center rounded-full bg-surface text-ink shadow-xs transition-transform active:scale-95"
+          >
+            <ArrowLeft className="size-[18px]" />
+          </button>
+        ) : (
+          <div />
+        )}
+        <div className="min-w-0 text-center">
+          <h1 className="truncate font-display text-[17px] font-bold leading-tight tracking-tight text-ink">
+            {lang === 'de' ? 'Törn' : 'Passage'}
+          </h1>
+          <p className="truncate text-[11px] font-medium leading-tight text-muted">
+            {waypoints.length} WP · {lang === 'de' ? 'Route & Wetter' : 'Route & Weather'}
+          </p>
         </div>
 
         <button
@@ -277,34 +277,34 @@ export function RouteScreen({
             onToggleNav()
             if (!navActive && waypoints[0]) onJumpToMap(waypoints[0])
           }}
-          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold shadow-xs disabled:opacity-40 ${
-            navActive ? 'bg-red-600 text-white' : 'bg-accent'
+          className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold shadow-xs disabled:opacity-40 ${
+            navActive ? 'bg-red-600 text-white' : 'bg-accent text-[var(--accent-fg)]'
           }`}
         >
-          <Navigation className="size-4" />
+          <Navigation className="size-3.5" />
           {navActive ? t.routeNavStop : t.routeNavStart}
         </button>
-      </div>
+      </header>
 
       {/* Top KPI Strip: Distanz, Kurs, Fahrzeit, Max. Wind */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="route-kpis">
-        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Distanz</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">{stats.totalNm.toFixed(1)} sm</div>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" data-testid="route-kpis">
+        <div className="min-w-0 rounded-3xl bg-surface p-3.5 text-center shadow-xs">
+          <div className="text-xs font-semibold text-muted">Distanz</div>
+          <div className="mt-1 font-mono-num text-xl font-bold text-ink">{stats.totalNm.toFixed(1)} sm</div>
         </div>
-        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Kurs</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">
+        <div className="min-w-0 rounded-3xl bg-surface p-3.5 text-center shadow-xs">
+          <div className="text-xs font-semibold text-muted">Kurs</div>
+          <div className="mt-1 font-mono-num text-xl font-bold text-ink">
             {stats.legs[0] ? `${Math.round(stats.legs[0].courseDeg)}°` : '–'}
           </div>
         </div>
-        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Zeit</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">
+        <div className="min-w-0 rounded-3xl bg-surface p-3.5 text-center shadow-xs">
+          <div className="text-xs font-semibold text-muted">Zeit</div>
+          <div className="mt-1 font-mono-num text-xl font-bold text-ink">
             {stats.hours > 0 ? `${Math.floor(stats.hours)}h${Math.round((stats.hours % 1) * 60)}m` : '–'}
           </div>
         </div>
-        <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 text-center shadow-xs">
+        <div className="min-w-0 rounded-3xl bg-surface p-3.5 text-center shadow-xs">
           <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Max Wind</div>
           <div className="mt-1 font-mono-num text-xl font-bold">
             {stats.maxWindKn != null ? `${stats.maxWindKn} kn` : '–'}

@@ -34,6 +34,10 @@ import {
   X,
 } from 'lucide-react'
 import { BottomSheet } from '../components/BottomSheet'
+import { OfflinePackCard } from '../components/OfflinePackCard'
+import { fetchOverpassSeaPois, formatPoiDistance, LAGO_SHORE_RULE, LAGO_SKIPPER_POIS, SEA_SKIPPER_POIS, windShelterHint, type SkipperPoi } from '../lib/skipperPois'
+import { buildTripLogbookPrefill, formatElapsed } from '../lib/tripHelpers'
+import { fetchWind, type WindNow } from '../lib/liveData'
 import { TideChart } from '../components/TideChart'
 import { useAnchorWatch } from '../hooks/useAnchorWatch'
 import type { GeoFix, GeoStatus } from '../hooks/useGeoPosition'
@@ -378,8 +382,14 @@ export function ChartScreen({
     radar: false,
     clouds: false,
     pois: true,
+    seaPois: true,
     zones: true,
   })
+  const [selectedSkipperPoi, setSelectedSkipperPoi] = useState<SkipperPoi | null>(null)
+  const [overpassPois, setOverpassPois] = useState<SkipperPoi[]>([])
+  const overpassPoisRef = useRef<SkipperPoi[]>([])
+  overpassPoisRef.current = overpassPois
+  const [tripWindSnap, setTripWindSnap] = useState<WindNow | null>(null)
   const [poiFilter, setPoiFilter] = useState<CategoryKey | 'all'>('all')
 
   // 72h Weather Grid for Wind Particles & Precip/Clouds
@@ -1194,15 +1204,18 @@ export function ChartScreen({
         }
       }
 
-      // Lago POI tap
+      // Skipper- & Lago-POI tap
       const poiHit = map.queryRenderedFeatures(e.point, { layers: ['pois-circle'] })
       if (poiHit.length) {
         const id = String(poiHit[0].properties?.id ?? '')
+        const sp = LAGO_SKIPPER_POIS.find((p) => p.id === id) ?? SEA_SKIPPER_POIS.find((p) => p.id === id) ?? overpassPoisRef.current.find((p) => p.id === id)
+        if (sp) {
+          setSelectedSkipperPoi(sp); setSelectedPoi(null); setSelectedVessel(null); setSelectedSeamark(null)
+          return
+        }
         const poi = CURATED_POIS.find((p) => p.id === id)
         if (poi) {
-          setSelectedPoi(poi)
-          setSelectedVessel(null)
-          setSelectedSeamark(null)
+          setSelectedPoi(poi); setSelectedSkipperPoi(null); setSelectedVessel(null); setSelectedSeamark(null)
           return
         }
       }
@@ -1582,47 +1595,59 @@ export function ChartScreen({
     })
   }, [mapReady, anchor.anchor, anchor.radiusM, anchor.status, anchor.driftTrail])
 
-  // Sync Lago POIs & Zones
+  // Optionaler Overpass-Abruf fuer Buchten & Haefen im Meer-Modus
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || revier !== 'sea' || !layers.seaPois) return
+    const map = mapRef.current
+    const ctrl = new AbortController()
+    const run = () => {
+      if (map.getZoom() < 9.5) return
+      const b = map.getBounds()
+      fetchOverpassSeaPois({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() }, ctrl.signal)
+        .then((list) => { if (list.length) setOverpassPois(list) }).catch(() => undefined)
+    }
+    run(); map.on('moveend', run)
+    return () => { ctrl.abort(); map.off('moveend', run) }
+  }, [mapReady, revier, layers.seaPois])
+  // Sync Lago & Sea Skipper-POIs & Zones (inkl. 300-m-Uferzone)
   useEffect(() => {
     if (!mapReady || !mapRef.current) return
     const poiSrc = mapRef.current.getSource('pois') as maplibregl.GeoJSONSource | undefined
     if (poiSrc) {
-      const show = revier === 'lago' && layers.pois
-      const catColor = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.color]))
-      const list = show ? CURATED_POIS.filter((p) => (poiFilter === 'all' ? true : p.category === poiFilter)) : []
-      poiSrc.setData({
-        type: 'FeatureCollection',
-        features: list.map((p) => ({
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-          properties: { id: p.id, name: p.name, color: catColor[p.category] ?? '#1C5C8C' },
-        })),
-      })
+      const features: GeoJSON.Feature[] = []
+      if (revier === 'lago' && layers.pois) {
+        const catColor = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.color]))
+        for (const p of CURATED_POIS.filter((p) => (poiFilter === 'all' ? true : p.category === poiFilter))) {
+          features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id, name: p.name, color: catColor[p.category] ?? '#1C5C8C' } })
+        }
+        if (poiFilter === 'all') {
+          for (const sp of LAGO_SKIPPER_POIS) {
+            features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [sp.lon, sp.lat] }, properties: { id: sp.id, name: sp.name, color: sp.category === 'fuel' ? '#d97706' : '#0b7b82' } })
+          }
+        }
+      } else if (revier === 'sea' && layers.seaPois) {
+        const seen = new Set<string>()
+        for (const sp of [...SEA_SKIPPER_POIS, ...overpassPois]) {
+          const k = sp.name.toLowerCase(); if (seen.has(k)) continue; seen.add(k)
+          features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [sp.lon, sp.lat] }, properties: { id: sp.id, name: sp.name, color: sp.category === 'anchorage' ? '#0b7b82' : '#0f4c81' } })
+        }
+      }
+      poiSrc.setData({ type: 'FeatureCollection', features })
     }
     const zoneSrc = mapRef.current.getSource('zones') as maplibregl.GeoJSONSource | undefined
     if (zoneSrc) {
       const show = revier === 'lago' && layers.zones
       const features: GeoJSON.Feature[] = []
       if (show) {
-        for (const z of ZONES) {
-          features.push({
-            type: 'Feature',
-            geometry: { type: 'Polygon', coordinates: [z.polygon.map(([lat, lon]) => [lon, lat])] },
-            properties: { kind: 'nogo', name: z.name },
-          })
-        }
-        const shore = shoreZoneRing(150)
-        if (shore.length >= 3) {
-          features.push({
-            type: 'Feature',
-            geometry: { type: 'LineString', coordinates: shore.map(([lat, lon]) => [lon, lat]) },
-            properties: { kind: 'shore' },
-          })
+        for (const z of ZONES) features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [z.polygon.map(([lat, lon]) => [lon, lat])] }, properties: { kind: 'nogo', name: z.name } })
+        for (const meters of [150, 300]) {
+          const shore = shoreZoneRing(meters)
+          if (shore.length >= 3) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: shore.map(([lat, lon]) => [lon, lat]) }, properties: { kind: 'shore' } })
         }
       }
       zoneSrc.setData({ type: 'FeatureCollection', features })
     }
-  }, [mapReady, revier, layers.pois, layers.zones, poiFilter])
+  }, [mapReady, revier, layers.pois, layers.seaPois, layers.zones, poiFilter, overpassPois])
 
   // Tiefenfarben intuitiv: je tiefer, desto dunkler (Standard-Seekarten faerben tiefes Wasser hell)
   useEffect(() => {
@@ -2078,6 +2103,16 @@ export function ChartScreen({
     ])
   }
 
+  const handleStartQuickTrip = () => {
+    trip.start()
+    if (!gpsEnabled) onToggleGps()
+    fetchWind().then((w) => setTripWindSnap(w)).catch(() => undefined)
+  }
+  const handleFinishQuickTrip = () => {
+    const prefill = buildTripLogbookPrefill({ summary: trip.summary, elapsedSec: trip.elapsedSec, windSnapshot: tripWindSnap, pointCount: trip.points.length })
+    trip.stop()
+    onCopyToLogbook(prefill)
+  }
   const handleCopyTrackToLogbook = () => {
     const s = trip.summary
     const noteText = `Track: ${s.distanceKm.toFixed(1)} km (${s.distanceNm.toFixed(1)} sm), ${s.durationMin} min, Ø ${s.avgSpeedKn.toFixed(1)} kn, Max ${s.maxSpeedKn.toFixed(1)} kn`
@@ -3097,6 +3132,28 @@ export function ChartScreen({
         </div>
       )}
 
+      {/* 1-Tipp Fahrt starten / beenden (Lago See-Karte) */}
+      {revier === 'lago' && !panel && !measureMode && !selectedWp && (
+        <div className={'pointer-events-none absolute left-3 right-[4.5rem] z-20 flex justify-center ' + (dockVisible ? 'bottom-[5.25rem]' : 'bottom-4')} data-testid="lago-quick-trip-bar">
+          {!trip.recording ? (
+            <button type="button" onClick={handleStartQuickTrip} data-testid="lago-start-trip-btn" className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 py-2 text-xs font-bold text-[var(--accent-fg)] shadow-lg transition-transform active:scale-95">
+              <Play className="size-3.5 fill-current" />
+              {lang === 'de' ? 'Fahrt starten' : 'Start trip'}
+            </button>
+          ) : (
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-line bg-surface/96 py-1.5 pl-3.5 pr-1.5 shadow-xl backdrop-blur-xl">
+              <span className="size-2 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
+              <span className="font-mono-num text-xs font-bold text-ink">
+                {lang === 'de' ? 'Fahrt' : 'Trip'} · {formatElapsed(trip.elapsedSec)}
+                {trip.summary.distanceKm >= 0.05 ? ' · ' + trip.summary.distanceKm.toFixed(1).replace('.', ',') + ' km' : ''}
+              </span>
+              <button type="button" onClick={handleFinishQuickTrip} data-testid="lago-stop-trip-btn" className="min-h-8 rounded-full bg-red-600 px-3 text-xs font-bold text-white shadow-xs transition-transform active:scale-95">
+                {lang === 'de' ? 'Beenden' : 'Finish'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {/* Auto-Weiter Ankunfts-Toast (4 s, nicht blockierend) */}
       {autoToast && (
         <div
@@ -3391,10 +3448,10 @@ export function ChartScreen({
                   ['seamarks', 'Seezeichen', Navigation],
                   ...(revier === 'lago'
                     ? [
-                        ['pois', 'Lago-POIs', MapPin],
-                        ['zones', '150m & Bolle', Anchor],
+                        ['pois', 'Tank, Steg & POIs', MapPin],
+                        ['zones', '300-m-Uferzone', Anchor],
                       ]
-                    : []),
+                    : [['seaPois', 'Buchten & Häfen', Anchor]]),
                 ] as [keyof typeof layers, string, typeof Wind][]
               ).map(([key, label, Icon]) => {
                 const on = layers[key]
@@ -3515,6 +3572,15 @@ export function ChartScreen({
                 </button>
               </div>
               {tileCacheNote && <div className="mt-2 text-xs font-semibold text-good">{tileCacheNote}</div>}
+            </div>
+            {revier === 'lago' && layers.zones && (
+              <div className="rounded-2xl bg-surface-2 p-3 text-xs">
+                <div className="font-bold text-ink">{lang === 'de' ? LAGO_SHORE_RULE.titleDe : LAGO_SHORE_RULE.titleEn}</div>
+                <p className="mt-0.5 text-muted">{lang === 'de' ? LAGO_SHORE_RULE.bodyDe : LAGO_SHORE_RULE.bodyEn}</p>
+              </div>
+            )}
+            <div className="border-t border-line pt-3">
+              <OfflinePackCard revier={revier} lang={lang} center={center} waypoints={waypoints} compact />
             </div>
           </div>
         )}
@@ -3875,6 +3941,39 @@ export function ChartScreen({
         )}
       </BottomSheet>
 
+      {/* Skipper-POI BottomSheet */}
+      <BottomSheet
+        open={selectedSkipperPoi != null}
+        onClose={() => setSelectedSkipperPoi(null)}
+        title={selectedSkipperPoi?.name ?? ''}
+        subtitle={selectedSkipperPoi ? [
+          selectedSkipperPoi.category === 'fuel' ? (lang === 'de' ? 'Bootstankstelle' : 'Boat fuel dock')
+            : selectedSkipperPoi.category === 'gast' ? (lang === 'de' ? 'Steg-Restaurant & Gästeplätze' : 'Lakeside restaurant & guest berth')
+            : selectedSkipperPoi.category === 'anchorage' ? (lang === 'de' ? 'Ankerbucht' : 'Anchorage')
+            : (lang === 'de' ? 'Hafen / Marina' : 'Harbour / Marina'),
+          formatPoiDistance(ownPos ?? (revier === 'lago' ? { lat: 46.156, lon: 8.773 } : center), selectedSkipperPoi, lang === 'de')
+        ].join(' · ') : undefined}
+      >
+        {selectedSkipperPoi && (
+          <div className="space-y-3.5 text-sm">
+            <p className="text-muted">{lang === 'de' ? selectedSkipperPoi.noteDe : selectedSkipperPoi.noteEn}</p>
+            {(() => {
+              const windHere = wxGrid ? sampleGridAt(wxGrid, selectedSkipperPoi.lat, selectedSkipperPoi.lon, wxHour) : null
+              const windDeg = windHere ? (Math.atan2(-windHere.u, -windHere.v) * 180 / Math.PI + 360) % 360 : (tripWindSnap?.directionDeg ?? null)
+              const hint = windShelterHint(selectedSkipperPoi, windDeg, lang === 'de')
+              return hint ? (
+                <div className="flex items-center gap-2 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-xs font-semibold text-ink">
+                  <Wind className="size-4 shrink-0 text-accent" /><span>{hint}</span>
+                </div>
+              ) : null
+            })()}
+            <button type="button" onClick={() => { onChangeWaypoints(appendWaypoint(waypoints, selectedSkipperPoi.lat, selectedSkipperPoi.lon, selectedSkipperPoi.name)); setSelectedSkipperPoi(null) }} data-testid="skipper-poi-as-target" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-sm font-bold text-[var(--accent-fg)] shadow-xs transition-transform active:scale-[0.98]">
+              <Navigation className="size-4" />
+              {lang === 'de' ? 'Als Ziel zur Route hinzufügen' : 'Add as route destination'}
+            </button>
+          </div>
+        )}
+      </BottomSheet>
       {/* Detail Popups for POI / AIS Vessel / Seamark */}
       {(selectedPoi || selectedVessel || selectedSeamark) && (
         <div className="absolute top-20 right-3 left-3 z-20 mx-auto max-w-sm rounded-2xl border border-line bg-surface/98 p-4 text-xs shadow-2xl backdrop-blur-xl">

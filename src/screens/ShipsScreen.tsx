@@ -14,6 +14,7 @@ import {
   Sunrise,
   Trash2,
 } from 'lucide-react'
+import { OfflinePackCard } from '../components/OfflinePackCard'
 import type { DisplayMode } from '../hooks/useThemeMode'
 import { isStaleVessel, VESSEL_COLORS, type AisStatus, type AisVessel, type VesselCategory } from '../lib/ais'
 import { distNm, type CoordFmt, type LatLon } from '../lib/geo'
@@ -118,36 +119,37 @@ export function ShipsScreen({
   }
 
   return (
-    <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-4xl">
-      {/* Clean Native Top Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {onGoHome && (
-            <button
-              type="button"
-              onClick={onGoHome}
-              aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
-            >
-              <ArrowLeft className="size-5" />
-            </button>
-          )}
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
-              {lang === 'de' ? 'Meer · Werkzeuge' : 'Sea · Tools'}
-            </p>
-            <h1 className="truncate font-display text-2xl font-bold leading-tight">
-              {section === 'ships' ? 'Live-AIS · Open Waters (Europa)' : 'Tools'}
-            </h1>
-          </div>
+    <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-3.5 px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-3xl" data-testid="tools-view">
+      {/* Kompakte, zentrierte Kopfzeile */}
+      <header className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 py-0.5">
+        {onGoHome ? (
+          <button
+            type="button"
+            onClick={onGoHome}
+            aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
+            className="grid size-10 place-items-center rounded-full bg-surface text-ink shadow-xs transition-transform active:scale-95"
+          >
+            <ArrowLeft className="size-[18px]" />
+          </button>
+        ) : (
+          <div />
+        )}
+        <div className="min-w-0 text-center">
+          <h1 className="truncate font-display text-[17px] font-bold leading-tight tracking-tight text-ink">
+            {section === 'ships' ? 'Live-AIS' : 'Tools'}
+          </h1>
+          <p className="truncate text-[11px] font-medium leading-tight text-muted">
+            {lang === 'de' ? 'Meer · Werkzeuge & Karten' : 'Sea · Tools & Charts'}
+          </p>
         </div>
-      </div>
+        <div />
+      </header>
 
-      {/* Segmented Control: Tools (Standard) | Live-AIS · Open Waters (Europa) */}
+      {/* Segmented Control */}
       <div
         role="tablist"
         aria-label="Tools und Live-AIS"
-        className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-surface-2 p-1 text-xs font-bold"
+        className="grid grid-cols-2 gap-1 rounded-3xl bg-surface p-1 text-xs font-semibold shadow-xs"
       >
         <button
           type="button"
@@ -277,8 +279,9 @@ export function ShipsScreen({
             </div>
         </div>
       ) : (
-        /* TOOLS TAB: Ankerwache, GPS/Manuelle Pos, Offline-Cache, Darstellung, Sprache, Einheiten */
-        <div className="space-y-4">
+        /* TOOLS TAB: Offline-Paket, Ankerwache, GPS/Manuelle Pos, Offline-Cache, Darstellung, Sprache, Einheiten */
+        <div className="space-y-3.5">
+          <OfflinePackCard revier="sea" lang={lang} center={refPoint} />
           {/* Navigation & Display: Display aktiv (Wake Lock) + Auto-Weiter am Wegpunkt */}
           <div className="space-y-2.5 rounded-3xl border border-line bg-surface p-4 shadow-xs" data-testid="tools-nav-display">
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted">

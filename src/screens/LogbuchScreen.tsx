@@ -374,60 +374,65 @@ export function LogbuchScreen({
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-28 lg:max-w-4xl">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {onGoHome && (
-            <button
-              type="button"
-              onClick={onGoHome}
-              aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
-            >
-              <ArrowLeft className="size-5" />
-            </button>
-          )}
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Regal 2750 · Google Sheet</p>
-            <h1 className="truncate font-display text-2xl font-bold leading-tight">
-              {t.navLogbuch} ({filtered.length})
-            </h1>
-          </div>
+    <div className="mx-auto max-w-2xl space-y-3.5 px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-28 lg:max-w-3xl" data-testid="logbuch-view">
+      {/* Kompakte, zentrierte Kopfzeile */}
+      <header className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 py-0.5">
+        {onGoHome ? (
+          <button
+            type="button"
+            onClick={onGoHome}
+            aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
+            className="grid size-10 place-items-center rounded-full bg-surface text-ink shadow-xs transition-transform active:scale-95"
+          >
+            <ArrowLeft className="size-[18px]" />
+          </button>
+        ) : (
+          <div />
+        )}
+        <div className="min-w-0 text-center">
+          <h1 className="truncate font-display text-[17px] font-bold leading-tight tracking-tight text-ink">
+            {t.navLogbuch}
+          </h1>
+          <p className="truncate text-[11px] font-medium leading-tight text-muted">
+            Regal 2750 · {filtered.length} {lang === 'de' ? 'Einträge' : 'entries'}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => triggerDownload('marine-logbuch.csv', exportEntriesCsv(filtered), 'text/csv;charset=utf-8')}
-            disabled={!filtered.length}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-medium disabled:opacity-40"
-          >
-            <Download className="size-3.5" /> CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => triggerDownload('marine-logbuch.json', exportEntriesJson(filtered), 'application/json')}
-            disabled={!filtered.length}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-medium disabled:opacity-40"
-          >
-            <Download className="size-3.5" /> JSON
-          </button>
-          <button
-            type="button"
-            onClick={onReload}
-            disabled={loading}
-            className="inline-flex min-h-10 items-center rounded-xl border border-line bg-surface px-3"
-            aria-label={t.refresh}
-          >
-            <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => openNew(null)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold"
-          >
-            <Plus className="size-4" /> {t.newEntry}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onReload}
+          disabled={loading}
+          aria-label={t.refresh}
+          className="grid size-10 place-items-center rounded-full bg-surface text-ink shadow-xs transition-transform active:scale-95"
+        >
+          <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
+        </button>
+      </header>
+
+      {/* Kompakte Aktionsleiste */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => openNew(null)}
+          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-accent px-4 text-xs font-bold text-[var(--accent-fg)] shadow-xs transition-transform active:scale-[0.98]"
+        >
+          <Plus className="size-4" /> {t.newEntry}
+        </button>
+        <button
+          type="button"
+          onClick={() => triggerDownload('marine-logbuch.csv', exportEntriesCsv(filtered), 'text/csv;charset=utf-8')}
+          disabled={!filtered.length}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-surface px-3.5 text-xs font-semibold text-ink shadow-xs disabled:opacity-40"
+        >
+          <Download className="size-3.5 text-muted" /> CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => triggerDownload('marine-logbuch.json', exportEntriesJson(filtered), 'application/json')}
+          disabled={!filtered.length}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-surface px-3.5 text-xs font-semibold text-ink shadow-xs disabled:opacity-40"
+        >
+          <Download className="size-3.5 text-muted" /> JSON
+        </button>
       </div>
 
       {!configured && (
@@ -437,21 +442,21 @@ export function LogbuchScreen({
       )}
       {error && <div className="rounded-xl border border-red-500/50 bg-red-500/10 p-3 text-sm text-bad">{error}</div>}
 
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted" />
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-3 left-3.5 size-4 text-muted" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Hafen, Person, Notiz suchen …"
-            className="min-h-10 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-sm"
+            className="min-h-10 w-full rounded-2xl bg-surface pl-10 pr-3 text-sm text-ink shadow-xs"
           />
         </div>
         <select
           value={yearFilter}
           onChange={(e) => setYearFilter(e.target.value)}
-          className="min-h-10 rounded-xl border border-line bg-surface px-3 font-mono-num text-sm"
+          className="min-h-10 shrink-0 rounded-2xl bg-surface px-3 font-mono-num text-xs font-semibold text-ink shadow-xs"
         >
           <option value="all">Alle Jahre</option>
           {years.map((y) => (
@@ -462,7 +467,7 @@ export function LogbuchScreen({
         </select>
       </div>
 
-      <div className="space-y-2">
+      <section className="overflow-hidden rounded-3xl bg-surface shadow-xs divide-y divide-line/50">
         {filtered.map((entry) => {
           const h = hoursMap[entry.id] ?? null
           const lh = consMap[entry.id] ?? null
@@ -474,7 +479,7 @@ export function LogbuchScreen({
                 setSelectedId(entry.id)
                 setView('detail')
               }}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left hover:border-[var(--accent)]"
+              className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors active:bg-surface-2/70"
             >
               <div className="min-w-0 flex-1">
                 <div className="font-mono-num text-xs text-muted">{formatDateShort(entry.date)}</div>
@@ -495,11 +500,11 @@ export function LogbuchScreen({
           )
         })}
         {!loading && filtered.length === 0 && (
-          <div className="rounded-2xl border border-line bg-surface p-6 text-center text-sm text-muted">
+          <div className="p-6 text-center text-sm text-muted">
             Noch keine Einträge für diese Auswahl.
           </div>
         )}
-      </div>
+      </section>
       {/* Thumb-zone + Fahrt FAB */}
       <button
         type="button"

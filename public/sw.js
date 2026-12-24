@@ -1,11 +1,13 @@
-// Service Worker für marine.mb73.ch (Offline App-Shell v6 + Seekarten-Kachel-Cache bis 4000 Kacheln)
-const SHELL = 'marine-shell-v30';
+// Service Worker für marine.mb73.ch (Offline App-Shell v31 + Offline-Paket + Seekarten-Kachel-Cache)
+const SHELL = 'marine-shell-v31';
 const TILES = 'marine-tiles-v1';
+const OFFLINE_TILES = 'marine-offline-tiles-v1';
 const MAX_TILES = 4000;
 const CACHEABLE_HOSTS = [
   'tiles.openwaters.io',
   'tiles.versatiles.org',
   'tiles.openseamap.org',
+  'tile.openstreetmap.org',
   'fonts.googleapis.com',
   'fonts.gstatic.com',
 ];
@@ -22,7 +24,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
-      const keep = [SHELL, TILES];
+      const keep = [SHELL, TILES, OFFLINE_TILES];
       for (const k of await caches.keys()) {
         if (!keep.includes(k)) await caches.delete(k);
       }
@@ -42,7 +44,7 @@ async function trimTiles() {
 
 self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'CLEAR_TILES') {
-    e.waitUntil(caches.delete(TILES));
+    e.waitUntil(Promise.all([caches.delete(TILES), caches.delete(OFFLINE_TILES)]));
   }
 });
 
@@ -52,7 +54,6 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   // App-Shell: Network-first, offline Fallback aus Cache
-  // WICHTIG: Niemals index.html als Ersatz für .js/.css/.png/.svg/.json liefern (nur für Navigationen)!
   if (url.origin === self.location.origin) {
     e.respondWith(
       fetch(req)
@@ -76,10 +77,14 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Seekarten-Kacheln & Schriften: Cache-first + Stale-while-revalidate
+  // Seekarten-Kacheln & Schriften: Offline-Paket zuerst, dann Auto-Cache + Stale-while-revalidate
   if (CACHEABLE_HOSTS.includes(url.hostname)) {
     e.respondWith(
       (async () => {
+        const offlineCache = await caches.open(OFFLINE_TILES);
+        const offlineHit = await offlineCache.match(req);
+        if (offlineHit) return offlineHit;
+
         const c = await caches.open(TILES);
         const hit = await c.match(req);
         const net = fetch(req)
@@ -95,5 +100,4 @@ self.addEventListener('fetch', (e) => {
       })()
     );
   }
-  // Live-Wetter, AIS, Google Sheets API und Pegel laufen immer direkt übers Netz
 });

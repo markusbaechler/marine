@@ -12,6 +12,7 @@ import {
   Trash2,
   Wrench,
 } from 'lucide-react'
+import { OfflinePackCard } from '../components/OfflinePackCard'
 import type { DisplayMode } from '../hooks/useThemeMode'
 import {
   BOAT_PROFILE,
@@ -85,28 +86,31 @@ export function BordbuchScreen({
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-4xl">
-      {/* Clean Native Top Header */}
-      <div className="flex items-center gap-2.5">
-        {onGoHome && (
+    <div className="mx-auto max-w-2xl space-y-3.5 px-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-24 lg:max-w-3xl" data-testid="boot-view">
+      {/* Kompakte, zentrierte Kopfzeile */}
+      <header className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 py-0.5">
+        {onGoHome ? (
           <button
             type="button"
             onClick={onGoHome}
             aria-label={lang === 'de' ? 'Zur Startseite' : 'Home'}
-            className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-xs"
+            className="grid size-10 place-items-center rounded-full bg-surface text-ink shadow-xs transition-transform active:scale-95"
           >
-            <ArrowLeft className="size-5" />
+            <ArrowLeft className="size-[18px]" />
           </button>
+        ) : (
+          <div />
         )}
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
+        <div className="min-w-0 text-center">
+          <h1 className="truncate font-display text-[17px] font-bold leading-tight tracking-tight text-ink">
             {BOAT_PROFILE.name}
-          </p>
-          <h1 className="truncate font-display text-2xl font-bold leading-tight">
-            Boot · {BOAT_PROFILE.engine}
           </h1>
+          <p className="truncate text-[11px] font-medium leading-tight text-muted">
+            {BOAT_PROFILE.engine}
+          </p>
         </div>
-      </div>
+        <div />
+      </header>
 
       {!configured && (
         <div className="rounded-2xl border border-amber-500/50 bg-amber-500/10 p-3.5 text-sm">
@@ -114,11 +118,11 @@ export function BordbuchScreen({
         </div>
       )}
 
-      {/* 4 Clean Segmented Sub-Tabs: Tank | Wartung | Statistik | Einstellungen */}
+      {/* 4 Clean Segmented Pill Tabs */}
       <div
         role="tablist"
         aria-label="Boot Bereiche"
-        className="grid grid-cols-4 gap-1 rounded-2xl border border-line bg-surface-2 p-1 text-[11px] font-bold"
+        className="grid grid-cols-4 gap-1 rounded-3xl bg-surface p-1 text-[11px] font-semibold shadow-xs"
       >
         {(
           [
@@ -134,8 +138,8 @@ export function BordbuchScreen({
             role="tab"
             aria-selected={subTab === id}
             onClick={() => setSubTab(id)}
-            className={`flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 ${
-              subTab === id ? 'bg-accent shadow-xs' : 'text-ink hover:bg-surface'
+            className={`flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 transition-colors ${
+              subTab === id ? 'bg-accent text-[var(--accent-fg)] shadow-xs' : 'text-muted'
             }`}
           >
             <Icon className="size-3.5" />
@@ -146,7 +150,7 @@ export function BordbuchScreen({
 
       {subTab === 'tank' && (
         <div className="space-y-4">
-          <div className="rounded-3xl border border-line bg-surface p-5 shadow-xs">
+          <div className="rounded-3xl bg-surface p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
                 <Fuel className="size-4 text-teal" /> {t.tankAndRange} · {BOAT_PROFILE.tankLiters} L
@@ -192,6 +196,8 @@ export function BordbuchScreen({
               Basis: Ø Verbrauch {fmt(totals.avgConsumptionLh, 1)} l/h · Annahme: beim letzten Tankstopp vollgetankt.
             </p>
           </div>
+
+          <OfflinePackCard revier="lago" lang={lang} />
         </div>
       )}
 
