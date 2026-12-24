@@ -134,22 +134,24 @@ export function ModelCompareCard({
     <section className={embedded ? "space-y-1" : "rounded-3xl border border-line bg-surface p-4 shadow-xs"} data-testid="model-compare-card">
       {/* Kopfzeile + Konsens-Badge */}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Layers className="size-4 shrink-0 text-accent" />
-          <div>
-            <h2 className="font-display text-base font-bold leading-tight text-ink">
-              {de ? '6 Wettermodelle im Vergleich' : '6 Weather Models Compared'}
-            </h2>
-            <p className="text-[11px] text-muted">
-              {de ? 'Aktives Briefing-Modell: ' : 'Active briefing model: '}
-              <span className="font-semibold text-ink">
-                {activeModel === 'best_match'
-                  ? 'Auto (Best Match)'
-                  : data?.models.find((m) => m.id === activeModel)?.label ?? activeModel}
-              </span>
-            </p>
+        {!embedded && (
+          <div className="flex items-center gap-2">
+            <Layers className="size-4 shrink-0 text-accent" />
+            <div>
+              <h2 className="font-display text-base font-bold leading-tight text-ink">
+                {de ? '6 Wettermodelle im Vergleich' : '6 Weather Models Compared'}
+              </h2>
+              <p className="text-[11px] text-muted">
+                {de ? 'Aktives Briefing-Modell: ' : 'Active briefing model: '}
+                <span className="font-semibold text-ink">
+                  {activeModel === 'best_match'
+                    ? 'Auto (Best Match)'
+                    : data?.models.find((m) => m.id === activeModel)?.label ?? activeModel}
+                </span>
+              </p>
+            </div>
           </div>
-        </div>
+        )}
         <div className="flex items-center gap-1.5">
           {activeModel !== 'best_match' && (
             <button

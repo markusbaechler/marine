@@ -606,8 +606,8 @@ export function summarizeSeaRain(hours24: SeaWeatherHour[], de: boolean): { titl
     const sub =
       totalMm >= 0.2
         ? de
-          ? `${totalMm.toFixed(1).replace('.', ',')} mm · Kein Gewitter`
-          : `${totalMm.toFixed(1)} mm · No storms`
+          ? `${totalMm.toFixed(1).replace('.', ',')} mm (24 h)`
+          : `${totalMm.toFixed(1)} mm (24 h)`
         : de
           ? 'Schauer möglich'
           : 'Showers possible'

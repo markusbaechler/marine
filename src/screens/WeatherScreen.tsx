@@ -60,13 +60,11 @@ import {
   beaufort,
   cardinal,
   fetchLake,
-  fetchRainViewerFrames,
   fetchSeaWeather,
   fetchTides,
   fetchWind,
   weatherEmoji,
   type LakeNow,
-  type RadarFrame,
   type SeaWeatherData,
   type SeaWeatherModel,
   type TideData,
@@ -139,7 +137,6 @@ export function WeatherScreen({
   // Sea state
   const [seaWx, setSeaWx] = useState<SeaWeatherData | null>(null)
   const [tides, setTides] = useState<TideData | null>(null)
-  const [radarFrames, setRadarFrames] = useState<RadarFrame[]>([])
   const [seaLoading, setSeaLoading] = useState(false)
   const [seaError, setSeaError] = useState<string | null>(null)
   const [multiModel, setMultiModel] = useState<MultiModelData | null>(null)
@@ -214,15 +211,13 @@ export function WeatherScreen({
     setSeaLoading(true)
     setSeaError(null)
     try {
-      const [wx, td, rv] = await Promise.allSettled([
+      const [wx, td] = await Promise.allSettled([
         fetchSeaWeather(seaSpot.lat, seaSpot.lon, seaModel),
         fetchTides(seaSpot.lat, seaSpot.lon),
-        fetchRainViewerFrames(),
       ])
       if (wx.status === 'fulfilled') setSeaWx(wx.value)
       else setSeaError(lang === 'de' ? 'Seewetter konnte nicht geladen werden.' : 'Marine weather could not be loaded.')
       if (td.status === 'fulfilled') setTides(td.value)
-      if (rv.status === 'fulfilled') setRadarFrames(rv.value.frames)
     } finally {
       setSeaLoading(false)
     }
@@ -892,7 +887,7 @@ export function WeatherScreen({
           <div className="flex items-center justify-between gap-1 text-[11px]">
             <span className="truncate font-medium text-muted">{seaRain.sub}</span>
             <span className="shrink-0 font-semibold text-accent">
-              Radar{radarFrames.length > 0 ? ` (${radarFrames.length})` : ''}
+              Radar
             </span>
           </div>
         </button>

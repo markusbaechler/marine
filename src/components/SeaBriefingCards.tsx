@@ -135,7 +135,7 @@ export function SeaSevenDayCard({
           const isToday = d.date === todayDate
           const gust =
             isToday && unifiedTodayGustKn != null
-              ? Math.max(d.gustMaxKn ?? 0, unifiedTodayGustKn)
+              ? unifiedTodayGustKn
               : d.gustMaxKn
           const showRain = (d.precipProb ?? 0) > 10 || (d.precipMm ?? 0) > 0.1
           const leftPct = d.tMin != null ? ((d.tMin - weekMin) / span) * 100 : 0
