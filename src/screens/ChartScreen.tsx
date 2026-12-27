@@ -1362,7 +1362,7 @@ export function ChartScreen({
     resize()
     map.on('resize', resize)
 
-    const MAX_TRAIL = 18
+    const MAX_TRAIL = 84
     const COUNT = 76
     interface Ribbon {
       x: number
@@ -1400,13 +1400,13 @@ export function ChartScreen({
     const seedGrid = currentGridRef.current
     if (seedGrid && initRect.width > 0 && initRect.height > 0) {
       for (const r of ribbons) {
-        for (let k = 0; k < 10; k++) {
+        for (let k = 0; k < 36; k++) {
           const ll = map.unproject([r.x, r.y])
           const s = sampleCurrentGridAt(seedGrid, ll.lat, ll.lng)
-          const spdPx = Math.max(0.22, Math.min(0.65, s.speedKn * 0.55))
+          const spdPx = Math.max(0.26, Math.min(0.55, s.speedKn * 0.48))
           const mag = Math.max(0.001, s.speedKn)
-          r.x += (s.u / mag) * spdPx * 2.5
-          r.y -= (s.v / mag) * spdPx * 2.5
+          r.x += (s.u / mag) * spdPx * 1.4
+          r.y -= (s.v / mag) * spdPx * 1.4
           r.pts.push({ x: r.x, y: r.y })
           if (r.pts.length > MAX_TRAIL) r.pts.shift()
         }
@@ -1472,22 +1472,24 @@ export function ChartScreen({
               ? st === 'very_strong' ? '251, 113, 133' : st === 'strong' ? '251, 191, 36' : '56, 224, 212'
               : st === 'very_strong' ? '190, 18, 60' : st === 'strong' ? '180, 83, 9' : '11, 123, 130'
 
-          // Verjuengtes Stroemungsband: duenner Schweif -> kraeftigerer Kopf
+          // Verjuengtes, geschwungenes Stroemungsband (ca. 24-34 px lang, duenner Schweif -> kraeftigerer Kopf)
           const n = r.pts.length
-          for (let j = 1; j < n; j++) {
+          const step = Math.max(1, Math.floor(n / 12))
+          for (let j = step; j < n; j += step) {
+            const prevIdx = Math.max(0, j - step)
             const t = j / (n - 1)
-            const segAlpha = lifeAlpha * (0.14 + 0.68 * t)
+            const segAlpha = lifeAlpha * (0.08 + 0.72 * t * t)
             ctx.strokeStyle = 'rgba(' + rgb + ', ' + segAlpha.toFixed(3) + ')'
-            ctx.lineWidth = 0.9 + 1.5 * t
+            ctx.lineWidth = 0.8 + 1.7 * t
             ctx.beginPath()
-            ctx.moveTo(r.pts[j - 1].x, r.pts[j - 1].y)
+            ctx.moveTo(r.pts[prevIdx].x, r.pts[prevIdx].y)
             ctx.lineTo(r.pts[j].x, r.pts[j].y)
             ctx.stroke()
           }
 
           // Feine Richtungsspitze am vorderen Ende des Wasserbandes
           const head = r.pts[n - 1]
-          const prev = r.pts[n - 2]
+          const prev = r.pts[Math.max(0, n - 1 - step)]
           const ang = Math.atan2(head.y - prev.y, head.x - prev.x)
           const tipLen = 4.5
           ctx.strokeStyle = 'rgba(' + rgb + ', ' + (lifeAlpha * 0.85).toFixed(3) + ')'
