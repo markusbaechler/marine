@@ -36,7 +36,7 @@ import {
 import { BottomSheet } from '../components/BottomSheet'
 import { OfflinePackCard } from '../components/OfflinePackCard'
 import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
-import { CURATED_DIVE_SITES, fetchOverpassDiveSites, searchDiveSites, type DiveSite } from '../lib/diveSites'
+import { CURATED_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, searchDiveSites, type DiveSite } from '../lib/diveSites'
 import {
   classifyCurrentStrength,
   FALLBACK_LAND_POLYGONS,
@@ -464,6 +464,8 @@ export function ChartScreen({
   const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null)
   const [selectedVessel, setSelectedVessel] = useState<AisVessel | null>(null)
   const [chartStyle, setChartStyleState] = useState<ChartStyle>(() => readChartStyle(revier))
+  const chartStyleRef = useRef<ChartStyle>(chartStyle)
+  chartStyleRef.current = chartStyle
   const baseLayerIdsRef = useRef<string[]>([])
   const [safetyDepth, setSafetyDepthState] = useState<number>(() => readSafetyDepth())
   const setSafetyDepth = (m: number) => {
@@ -883,9 +885,9 @@ export function ChartScreen({
         type: 'circle',
         source: 'dive-sites',
         paint: {
-          'circle-radius': 14,
-          'circle-color': 'rgba(15, 23, 42, 0.76)',
-          'circle-stroke-width': 2.5,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5.5, 11, 8.5, 13, 12.5],
+          'circle-color': 'rgba(15, 23, 42, 0.74)',
+          'circle-stroke-width': 1.9,
           'circle-stroke-color': ['get', 'ring'],
         },
       })
@@ -895,15 +897,15 @@ export function ChartScreen({
         source: 'dive-sites',
         layout: {
           'icon-image': ['get', 'icon'],
-          'icon-size': 0.85,
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.36, 11, 0.54, 13, 0.78],
           'icon-rotate': ['get', 'dir'],
           'icon-rotation-alignment': 'map',
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
-          'text-field': ['step', ['zoom'], '', 11.0, ['get', 'name']],
+          'text-field': ['step', ['zoom'], '', 11.2, ['get', 'name']],
           'text-font': ['Noto Sans SemiBold'],
-          'text-size': 11.5,
-          'text-offset': [0, 1.85],
+          'text-size': 11,
+          'text-offset': [0, 1.7],
           'text-optional': true,
         },
         paint: {
@@ -1237,7 +1239,7 @@ export function ChartScreen({
     let cancelled = false
     let timer: number | undefined
     const load = () => {
-      if (map.getZoom() < 9.5) return
+      if (map.getZoom() < 12) return
       const b = map.getBounds()
       fetchOverpassDiveSites({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() })
         .then((sites) => {
@@ -1268,12 +1270,8 @@ export function ChartScreen({
       src.setData({ type: 'FeatureCollection', features: [] })
       return
     }
-    const seen = new Set<string>()
     const features: GeoJSON.Feature[] = []
-    for (const site of [...CURATED_DIVE_SITES, ...overpassDiveSites]) {
-      const k = site.name.toLowerCase()
-      if (seen.has(k)) continue
-      seen.add(k)
+    for (const site of dedupeDiveSites(CURATED_DIVE_SITES, overpassDiveSites)) {
       const sample = currentGrid ? sampleCurrentGridAt(currentGrid, site.lat, site.lon) : null
       const spd = sample ? sample.speedKn : 0.5
       const dir = sample ? sample.directionDeg : 270
@@ -1340,7 +1338,7 @@ export function ChartScreen({
     src.setData({ type: 'FeatureCollection', features })
   }, [mapReady, revier, layers.currents, layers.diveSites, coastData])
 
-  // Nautische Ozean-Stroemungsvektoren (sauberes, geographisch eingerastetes Pfeil-Raster – KEINE Wind-Partikel!)
+  // Sanfte, geschwungene Unterwasserstroemungs-Baender (60fps, langsam, verjuengt, karten-kontrastangepasst, Inseln maskiert)
   const hasCurrentGrid = currentGrid != null
   useEffect(() => {
     const canvas = currentCanvasRef.current
@@ -1364,146 +1362,169 @@ export function ChartScreen({
     resize()
     map.on('resize', resize)
 
-    const ctx = canvas.getContext('2d')!
-    let raf = 0
-    let lastDraw = 0
+    const MAX_TRAIL = 18
+    const COUNT = 76
+    interface Ribbon {
+      x: number
+      y: number
+      pts: { x: number; y: number }[]
+      age: number
+      maxAge: number
+    }
 
-    const drawVectors = (now: number) => {
-      raf = requestAnimationFrame(drawVectors)
-      // Ruhige 16-fps-Phase fuer sanftes harmonisches Schimmern (kein Flackern, null Wind-Look)
-      if (now - lastDraw < 62) return
-      lastDraw = now
-
-      const grid = currentGridRef.current
-      const w = map.getContainer().clientWidth
-      const h = map.getContainer().clientHeight
-      if (!grid || w <= 0 || h <= 0) return
-
-      ctx.clearRect(0, 0, w, h)
-      const isNight = document.documentElement.dataset.mode === 'night'
-      const b = map.getBounds()
-      const dLat = Math.max(1e-4, b.getNorth() - b.getSouth())
-      const dLon = Math.max(1e-4, b.getEast() - b.getWest())
-
-      // Geographischer Raster-Schritt (~78 px Abstand am Screen), fest auf Lat/Lon eingerastet -> kein Zittern beim Pannen
-      const targetPx = 78
-      const rawStepLat = (dLat * targetPx) / h
-      const rawStepLon = (dLon * targetPx) / w
-      const snap = (v: number) => {
-        const p = Math.pow(10, Math.floor(Math.log10(v)))
-        const m = v / p
-        if (m < 1.5) return p
-        if (m < 3.5) return 2 * p
-        if (m < 7.5) return 5 * p
-        return 10 * p
-      }
-      const stepLat = snap(rawStepLat)
-      const stepLon = snap(rawStepLon)
-
-      const startLat = Math.floor(b.getSouth() / stepLat) * stepLat
-      const startLon = Math.floor(b.getWest() / stepLon) * stepLon
+    const spawnRibbon = (w: number, h: number, randomAge = false): Ribbon => {
       const polys = coastDataRef.current.landPolygons
-      const phase = now * 0.0018
-
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-
-      for (let lat = startLat; lat <= b.getNorth() + stepLat; lat += stepLat) {
-        for (let lon = startLon; lon <= b.getEast() + stepLon; lon += stepLon) {
-          // Punkt auf Insel/Land sofort ueberspringen
-          let onLand = false
-          for (const ring of polys) {
-            if (ring.length >= 3 && pointInPolygon(lon, lat, ring)) {
-              onLand = true
-              break
-            }
-          }
-          if (onLand) continue
-
-          const pt = map.project([lon, lat])
-          if (pt.x < -20 || pt.x > w + 20 || pt.y < -20 || pt.y > h + 20) continue
-
-          const s = sampleCurrentGridAt(grid, lat, lon)
-          const st = classifyCurrentStrength(s.speedKn)
-          const baseCol = isNight
-            ? st === 'very_strong' ? '#ff4d4d' : st === 'strong' ? '#e53935' : '#c62828'
-            : strengthMeta(st, 'de').color
-
-          // Sanfte harmonische Opazitaetswelle entlang der Stroemungsrichtung
-          const rad = (s.directionDeg * Math.PI) / 180
-          const waveCoord = (pt.x * Math.sin(rad) - pt.y * Math.cos(rad)) * 0.025
-          const alpha = 0.52 + 0.24 * Math.sin(phase - waveCoord)
-
-          // Hydrodynamischer Doppel-Chevron-Vektorpfeil (skaliert dezent nach Geschwindigkeit)
-          const len = Math.max(14, Math.min(24, 13 + s.speedKn * 7))
-          const wing = Math.max(5, len * 0.32)
-
-          ctx.save()
-          ctx.translate(pt.x, pt.y)
-          ctx.rotate(rad)
-          ctx.globalAlpha = alpha
-
-          // Dezente dunkle Kontur fuer scharfe Lesbarkeit ueber hellem Satelliten-Riff
-          ctx.strokeStyle = 'rgba(5, 23, 36, 0.55)'
-          ctx.lineWidth = 4.2
-          ctx.beginPath()
-          ctx.moveTo(0, len * 0.45)
-          ctx.lineTo(0, -len * 0.5)
-          ctx.moveTo(-wing, -len * 0.12)
-          ctx.lineTo(0, -len * 0.54)
-          ctx.lineTo(wing, -len * 0.12)
-          ctx.stroke()
-
-          // Aquatischer Hauptpfeil + feiner Doppel-Chevron
-          ctx.strokeStyle = baseCol
-          ctx.lineWidth = 2.1
-          ctx.beginPath()
-          ctx.moveTo(0, len * 0.45)
-          ctx.lineTo(0, -len * 0.5)
-          ctx.moveTo(-wing, -len * 0.12)
-          ctx.lineTo(0, -len * 0.54)
-          ctx.lineTo(wing, -len * 0.12)
-          ctx.stroke()
-
-          ctx.globalAlpha = alpha * 0.65
-          ctx.lineWidth = 1.6
-          ctx.beginPath()
-          ctx.moveTo(-wing * 0.78, len * 0.24)
-          ctx.lineTo(0, -len * 0.14)
-          ctx.lineTo(wing * 0.78, len * 0.24)
-          ctx.stroke()
-
-          ctx.restore()
-        }
+      let x = Math.random() * Math.max(1, w)
+      let y = Math.random() * Math.max(1, h)
+      for (let tries = 0; tries < 6; tries++) {
+        const ll = map.unproject([x, y])
+        const onLand = polys.some((ring) => ring.length >= 3 && pointInPolygon(ll.lng, ll.lat, ring))
+        if (!onLand) break
+        x = Math.random() * Math.max(1, w)
+        y = Math.random() * Math.max(1, h)
       }
-
-      // Zusaetzliche exakte Land-Ausmaskierung (destination-out) fuer Pfeilspitzen an der Uferkante
-      if (polys.length > 0) {
-        ctx.globalCompositeOperation = 'destination-out'
-        ctx.fillStyle = 'rgba(0, 0, 0, 1)'
-        for (const ring of polys) {
-          if (ring.length < 3) continue
-          ctx.beginPath()
-          for (let i = 0; i < ring.length; i++) {
-            const pt = map.project([ring[i][0], ring[i][1]])
-            if (i === 0) ctx.moveTo(pt.x, pt.y)
-            else ctx.lineTo(pt.x, pt.y)
-          }
-          ctx.closePath()
-          ctx.fill()
-        }
-        ctx.globalCompositeOperation = 'source-over'
+      const maxAge = 150 + Math.floor(Math.random() * 90)
+      return {
+        x,
+        y,
+        pts: [{ x, y }],
+        age: randomAge ? Math.floor(Math.random() * maxAge) : 0,
+        maxAge,
       }
     }
 
-    raf = requestAnimationFrame(drawVectors)
-    const onMove = () => { lastDraw = 0 }
-    map.on('move', onMove)
+    const initRect = map.getContainer().getBoundingClientRect()
+    const ribbons: Ribbon[] = Array.from({ length: COUNT }, () => spawnRibbon(initRect.width, initRect.height, true))
+
+    // Pre-seed short curved trails so the very first rendered frame looks graceful & flowing
+    const seedGrid = currentGridRef.current
+    if (seedGrid && initRect.width > 0 && initRect.height > 0) {
+      for (const r of ribbons) {
+        for (let k = 0; k < 10; k++) {
+          const ll = map.unproject([r.x, r.y])
+          const s = sampleCurrentGridAt(seedGrid, ll.lat, ll.lng)
+          const spdPx = Math.max(0.22, Math.min(0.65, s.speedKn * 0.55))
+          const mag = Math.max(0.001, s.speedKn)
+          r.x += (s.u / mag) * spdPx * 2.5
+          r.y -= (s.v / mag) * spdPx * 2.5
+          r.pts.push({ x: r.x, y: r.y })
+          if (r.pts.length > MAX_TRAIL) r.pts.shift()
+        }
+      }
+    }
+
+    const ctx = canvas.getContext('2d')!
+    const resetOnMove = () => {
+      const w = map.getContainer().clientWidth
+      const h = map.getContainer().clientHeight
+      ctx.clearRect(0, 0, w, h)
+      for (let i = 0; i < ribbons.length; i++) {
+        ribbons[i] = spawnRibbon(w, h, true)
+      }
+    }
+    map.on('movestart', resetOnMove)
+
+    let raf = 0
+    const frame = () => {
+      const grid = currentGridRef.current
+      const w = map.getContainer().clientWidth
+      const h = map.getContainer().clientHeight
+      if (grid && w > 0 && h > 0) {
+        ctx.clearRect(0, 0, w, h)
+        const mode = document.documentElement.dataset.mode
+        const isNight = mode === 'night'
+        const isDarkBase = mode === 'dusk' || chartStyleRef.current === 'satellite'
+        const polys = coastDataRef.current.landPolygons
+
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+
+        for (let i = 0; i < ribbons.length; i++) {
+          const r = ribbons[i]
+          const ll = map.unproject([r.x, r.y])
+          const s = sampleCurrentGridAt(grid, ll.lat, ll.lng)
+          // Ruhiges, schweres Wassergleiten (~0.20–0.52 px/Frame)
+          const spdPx = Math.max(0.20, Math.min(0.55, s.speedKn * 0.45))
+          const mag = Math.max(0.001, s.speedKn)
+          const dx = (s.u / mag) * spdPx
+          const dy = -(s.v / mag) * spdPx
+          r.x += dx
+          r.y += dy
+          r.age += 1
+          r.pts.push({ x: r.x, y: r.y })
+          if (r.pts.length > MAX_TRAIL) r.pts.shift()
+
+          const nextLl = map.unproject([r.x, r.y])
+          const hitLand = polys.some((ring) => ring.length >= 3 && pointInPolygon(nextLl.lng, nextLl.lat, ring))
+          if (r.age >= r.maxAge || hitLand || r.x < -12 || r.x > w + 12 || r.y < -12 || r.y > h + 12) {
+            ribbons[i] = spawnRibbon(w, h, false)
+            continue
+          }
+
+          if (r.pts.length < 3) continue
+
+          // Sinusfoermiges Ein- und Ausblenden (0 Popping, 0 Blinken)
+          const lifeAlpha = Math.sin((r.age / r.maxAge) * Math.PI)
+          const st = classifyCurrentStrength(s.speedKn)
+          const rgb = isNight
+            ? '229, 57, 53'
+            : isDarkBase
+              ? st === 'very_strong' ? '251, 113, 133' : st === 'strong' ? '251, 191, 36' : '56, 224, 212'
+              : st === 'very_strong' ? '190, 18, 60' : st === 'strong' ? '180, 83, 9' : '11, 123, 130'
+
+          // Verjuengtes Stroemungsband: duenner Schweif -> kraeftigerer Kopf
+          const n = r.pts.length
+          for (let j = 1; j < n; j++) {
+            const t = j / (n - 1)
+            const segAlpha = lifeAlpha * (0.14 + 0.68 * t)
+            ctx.strokeStyle = 'rgba(' + rgb + ', ' + segAlpha.toFixed(3) + ')'
+            ctx.lineWidth = 0.9 + 1.5 * t
+            ctx.beginPath()
+            ctx.moveTo(r.pts[j - 1].x, r.pts[j - 1].y)
+            ctx.lineTo(r.pts[j].x, r.pts[j].y)
+            ctx.stroke()
+          }
+
+          // Feine Richtungsspitze am vorderen Ende des Wasserbandes
+          const head = r.pts[n - 1]
+          const prev = r.pts[n - 2]
+          const ang = Math.atan2(head.y - prev.y, head.x - prev.x)
+          const tipLen = 4.5
+          ctx.strokeStyle = 'rgba(' + rgb + ', ' + (lifeAlpha * 0.85).toFixed(3) + ')'
+          ctx.lineWidth = 1.6
+          ctx.beginPath()
+          ctx.moveTo(head.x - tipLen * Math.cos(ang - 0.55), head.y - tipLen * Math.sin(ang - 0.55))
+          ctx.lineTo(head.x, head.y)
+          ctx.lineTo(head.x - tipLen * Math.cos(ang + 0.55), head.y - tipLen * Math.sin(ang + 0.55))
+          ctx.stroke()
+        }
+
+        // Exakte Land-/Insel-Ausmaskierung
+        if (polys.length > 0) {
+          ctx.globalCompositeOperation = 'destination-out'
+          ctx.fillStyle = 'rgba(0, 0, 0, 1)'
+          for (const ring of polys) {
+            if (ring.length < 3) continue
+            ctx.beginPath()
+            for (let i = 0; i < ring.length; i++) {
+              const pt = map.project([ring[i][0], ring[i][1]])
+              if (i === 0) ctx.moveTo(pt.x, pt.y)
+              else ctx.lineTo(pt.x, pt.y)
+            }
+            ctx.closePath()
+            ctx.fill()
+          }
+          ctx.globalCompositeOperation = 'source-over'
+        }
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
 
     return () => {
       cancelAnimationFrame(raf)
       map.off('resize', resize)
-      map.off('move', onMove)
+      map.off('movestart', resetOnMove)
     }
   }, [mapReady, visible, revier, layers.currents, hasCurrentGrid])
 

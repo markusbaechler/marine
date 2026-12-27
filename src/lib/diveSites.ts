@@ -203,3 +203,41 @@ export async function fetchOverpassDiveSites(bounds: {
     return []
   }
 }
+
+function approxDistMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLon = ((lon2 - lon1) * Math.PI) / 180
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+/** Raeumliche Deduplizierung: Kuratierte Spots haben immer Vorrang; OSM-Duplikate im Umkreis werden entfernt */
+export function dedupeDiveSites(
+  curated: DiveSite[],
+  osm: DiveSite[],
+  curatedRadiusM = 450,
+  osmRadiusM = 350
+): DiveSite[] {
+  const kept: DiveSite[] = []
+  const seenNames = new Set<string>()
+  for (const s of curated) {
+    const key = s.name.trim().toLowerCase()
+    if (seenNames.has(key)) continue
+    seenNames.add(key)
+    kept.push(s)
+  }
+  for (const o of osm) {
+    const key = o.name.trim().toLowerCase()
+    if (seenNames.has(key)) continue
+    const nearCurated = curated.some((c) => approxDistMeters(c.lat, c.lon, o.lat, o.lon) < curatedRadiusM)
+    if (nearCurated) continue
+    const nearKeptOsm = kept.some((k) => k.source === 'osm' && approxDistMeters(k.lat, k.lon, o.lat, o.lon) < osmRadiusM)
+    if (nearKeptOsm) continue
+    seenNames.add(key)
+    kept.push(o)
+  }
+  return kept
+}

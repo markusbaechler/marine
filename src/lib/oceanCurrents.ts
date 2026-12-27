@@ -614,6 +614,68 @@ export async function fetchSiteCurrentForecast(
   }
 }
 
+/** Glättet das 3x3-Strömungsfeld im (u, v)-Raum (gewichtete Nachbarn + regionales Mittel),
+ * damit einzelne verrauschte Küsten-/Lagunenzellen im ~9-km-SMOC-Modell keine widersprüchlichen Pfeile erzeugen. */
+export function smoothCurrentCells(cells: CurrentGridCell[], cols: number, rows: number): CurrentGridCell[] {
+  if (cells.length !== cols * rows || cells.length === 0) return cells
+  let cur = cells.map((c) => {
+    const uv = oceanDirToUV(c.velocityKn, c.directionDeg)
+    return { ...c, u: uv.u, v: uv.v }
+  })
+
+  // Regionales geschwindigkeitsgewichtetes Mittel (staerkere offene Ozeanzellen dominieren)
+  let sumU = 0
+  let sumV = 0
+  let sumW = 0
+  for (const c of cur) {
+    const w = c.valid ? 0.25 + c.velocityKn : 0.1
+    sumU += c.u * w
+    sumV += c.v * w
+    sumW += w
+  }
+  const meanU = sumW > 0 ? sumU / sumW : 0
+  const meanV = sumW > 0 ? sumV / sumW : 0
+
+  // 2 Durchgaenge gewichtete 3x3-Vektor-Glaettung
+  for (let pass = 0; pass < 2; pass++) {
+    cur = cur.map((c, idx) => {
+      const r = Math.floor(idx / cols)
+      const col = idx % cols
+      let accU = 0
+      let accV = 0
+      let accW = 0
+      for (let dr = -1; dr <= 1; dr++) {
+        const nr = r + dr
+        if (nr < 0 || nr >= rows) continue
+        for (let dc = -1; dc <= 1; dc++) {
+          const nc = col + dc
+          if (nc < 0 || nc >= cols) continue
+          const nb = cur[nr * cols + nc]
+          const spatialW = dr === 0 && dc === 0 ? 1.8 : Math.abs(dr) + Math.abs(dc) === 1 ? 1.1 : 0.65
+          const speedW = 0.35 + nb.velocityKn
+          const w = spatialW * speedW
+          accU += nb.u * w
+          accV += nb.v * w
+          accW += w
+        }
+      }
+      const localU = accW > 0 ? accU / accW : c.u
+      const localV = accW > 0 ? accV / accW : c.v
+      // 35% regionales Mittel beimischen fuer physikalisch kohaerente Stroemung ohne Chaos-Wirbel
+      const u = localU * 0.65 + meanU * 0.35
+      const v = localV * 0.65 + meanV * 0.35
+      return {
+        ...c,
+        u,
+        v,
+        velocityKn: Math.hypot(u, v),
+        directionDeg: Math.hypot(u, v) > 0.001 ? uvToDirDeg(u, v) : c.directionDeg,
+      }
+    })
+  }
+
+  return cur.map(({ u: _u, v: _v, ...rest }) => rest)
+}
 export async function fetchViewportCurrentGrid(bounds: {
   south: number
   west: number
@@ -703,7 +765,8 @@ export async function fetchViewportCurrentGrid(bounds: {
       }
     })
 
-    const speeds = (validCells.length ? validCells : cells).map((c) => c.velocityKn).sort((a, b) => a - b)
+    const smoothedCells = smoothCurrentCells(cells, cols, rows)
+    const speeds = smoothedCells.map((c) => c.velocityKn).sort((a, b) => a - b)
     const maxKn = speeds.length ? speeds[speeds.length - 1] : 0
     const medianKn = speeds.length ? speeds[Math.floor(speeds.length / 2)] : 0
 
@@ -714,7 +777,7 @@ export async function fetchViewportCurrentGrid(bounds: {
       west,
       north,
       east,
-      cells,
+      cells: smoothedCells,
       fetchedAt: Date.now(),
       maxKn,
       medianKn,

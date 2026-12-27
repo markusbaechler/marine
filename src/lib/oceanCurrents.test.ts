@@ -9,6 +9,7 @@ import {
   computeReefSplit,
   currentConfidence,
   pointInPolygon,
+  smoothCurrentCells,
   kmhToKn,
   kmhToMs,
   oceanDirToUV,
@@ -17,7 +18,7 @@ import {
   type HourlyCurrentPoint,
   type ViewportCurrentGrid,
 } from './oceanCurrents'
-import { CURATED_DIVE_SITES, searchDiveSites } from './diveSites'
+import { CURATED_DIVE_SITES, dedupeDiveSites, searchDiveSites, type DiveSite } from './diveSites'
 
 function makeHour(hour: number, velKn: number, seaLevelM: number): HourlyCurrentPoint {
   const hh = String(hour).padStart(2, '0')
@@ -175,5 +176,37 @@ describe('reef splits & land polygon masking', () => {
     const sq: [number, number][] = [[72.91, 3.51], [72.93, 3.51], [72.93, 3.53], [72.91, 3.53], [72.91, 3.51]]
     expect(pointInPolygon(72.92, 3.52, sq)).toBe(true)
     expect(pointInPolygon(72.95, 3.52, sq)).toBe(false)
+  })
+})
+
+describe('vector-field smoothing & dive-site spatial deduplication', () => {
+  it('smooths noisy opposite lagoon cells into a coherent regional current', () => {
+    const raw = [
+      { lat: 3.5, lon: 72.85, velocityKn: 0.7, directionDeg: 250, valid: true },
+      { lat: 3.5, lon: 72.95, velocityKn: 0.5, directionDeg: 270, valid: true },
+      { lat: 3.5, lon: 73.05, velocityKn: 0.65, directionDeg: 300, valid: true },
+      { lat: 3.6, lon: 72.85, velocityKn: 0.6, directionDeg: 260, valid: true },
+      // Ein einzelner schwacher verrauschter Gegen-Wirbel mitten im Atoll:
+      { lat: 3.6, lon: 72.95, velocityKn: 0.2, directionDeg: 90, valid: true },
+      { lat: 3.6, lon: 73.05, velocityKn: 0.55, directionDeg: 290, valid: true },
+      { lat: 3.7, lon: 72.85, velocityKn: 0.5, directionDeg: 265, valid: true },
+      { lat: 3.7, lon: 72.95, velocityKn: 0.5, directionDeg: 275, valid: true },
+      { lat: 3.7, lon: 73.05, velocityKn: 0.55, directionDeg: 285, valid: true },
+    ]
+    const smoothed = smoothCurrentCells(raw, 3, 3)
+    // Alle 9 Zellen zeigen jetzt kohaerent nach Westen (220°..320°), kein 90°-Ausreisser mehr!
+    for (const c of smoothed) {
+      expect(c.directionDeg).toBeGreaterThanOrEqual(220)
+      expect(c.directionDeg).toBeLessThanOrEqual(320)
+    }
+  })
+
+  it('deduplicates OSM dive sites near curated sites and near each other', () => {
+    const curated = CURATED_DIVE_SITES.slice(0, 2)
+    const osmDup: DiveSite = { ...curated[0], id: 'osm-1', name: 'Duplicate Nearby', lat: curated[0].lat + 0.001, lon: curated[0].lon, source: 'osm' }
+    const osmFar1: DiveSite = { ...curated[0], id: 'osm-2', name: 'Far Reef A', lat: 3.40, lon: 72.70, source: 'osm' }
+    const osmFar2: DiveSite = { ...curated[0], id: 'osm-3', name: 'Far Reef B', lat: 3.4005, lon: 72.7005, source: 'osm' }
+    const out = dedupeDiveSites(curated, [osmDup, osmFar1, osmFar2])
+    expect(out.map((s) => s.id)).toEqual([curated[0].id, curated[1].id, 'osm-2'])
   })
 })
