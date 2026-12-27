@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Component, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Compass, Navigation, Pencil, RefreshCw, ShieldAlert, Sparkles, Thermometer, Waves } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
 import { ReefSplitDiagram } from './ReefSplitDiagram'
@@ -55,10 +55,13 @@ function visLabel(v?: VisibilityBand): string {
 }
 
 function formatDayPill(isoDate: string, idx: number, lang: Lang): { top: string; num: string } {
-  const num = isoDate.slice(8, 10)
+  const safe = typeof isoDate === 'string' ? isoDate : ''
+  const num = safe.slice(8, 10) || '–'
   if (idx === 0) return { top: lang === 'de' ? 'Heute' : 'Today', num }
-  const d = new Date(isoDate + 'T12:00:00')
-  const top = d.toLocaleDateString(lang === 'de' ? 'de-CH' : 'en-GB', { weekday: 'short' }).replace('.', '')
+  const d = new Date(safe + 'T12:00:00')
+  const top = Number.isNaN(d.getTime())
+    ? safe.slice(5, 7) || '–'
+    : d.toLocaleDateString(lang === 'de' ? 'de-CH' : 'en-GB', { weekday: 'short' }).replace('.', '')
   return { top, num }
 }
 
@@ -70,13 +73,71 @@ function formatAge(ts: number, lang: Lang): string {
   return lang === 'de' ? 'vor ' + hrs + ' Std.' : hrs + ' h ago'
 }
 
-export function DiveConditionsSheet({
+
+function finiteNum(v: unknown, fallback = 0): number {
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function safeFixed(v: unknown, digits: number, fallback = '–'): string {
+  if (v == null) return fallback
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n.toFixed(digits) : fallback
+}
+
+class DiveSheetErrorBoundary extends Component<
+  { siteKey: string; lang: Lang; onClose: () => void; children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false }
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+  componentDidUpdate(prev: { siteKey: string }) {
+    if (prev.siteKey !== this.props.siteKey && this.state.hasError) {
+      this.setState({ hasError: false })
+    }
+  }
+  render() {
+    if (this.state.hasError) {
+      const de = this.props.lang === 'de'
+      return (
+        <BottomSheet open onClose={this.props.onClose} title={de ? 'Tauchplatz' : 'Dive site'}>
+          <div className="space-y-3 rounded-3xl border border-[var(--bad-line)] bg-[var(--bad-bg)] p-4 text-sm text-[var(--bad-ink)]">
+            <p className="font-semibold">
+              {de ? 'Detailansicht konnte momentan nicht geladen werden.' : 'Could not render dive site details right now.'}
+            </p>
+            <button
+              type="button"
+              onClick={this.props.onClose}
+              className="min-h-10 rounded-xl bg-surface px-4 text-xs font-bold text-ink"
+            >
+              {de ? 'Zurück zur Karte' : 'Back to chart'}
+            </button>
+          </div>
+        </BottomSheet>
+      )
+    }
+    return this.props.children
+  }
+}
+
+export function DiveConditionsSheet(props: DiveConditionsSheetProps) {
+  if (!props.site) return null
+  return (
+    <DiveSheetErrorBoundary siteKey={props.site.id} lang={props.lang} onClose={props.onClose}>
+      <DiveConditionsSheetInner {...props} site={props.site} />
+    </DiveSheetErrorBoundary>
+  )
+}
+
+function DiveConditionsSheetInner({
   site,
   onClose,
   onAddToRoute,
   userPos,
   lang,
-}: DiveConditionsSheetProps) {
+}: Omit<DiveConditionsSheetProps, 'site'> & { site: DiveSite }) {
   const [forecast, setForecast] = useState<SiteCurrentForecast | null>(null)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -95,7 +156,8 @@ export function DiveConditionsSheet({
       .then((data) => {
         setForecast(data)
         setSelectedDayIdx(0)
-        const curHour = Number(data.current.time.slice(11, 13))
+        const curTimeStr = typeof data?.current?.time === 'string' ? data.current.time : ''
+        const curHour = Number(curTimeStr.slice(11, 13))
         setSelectedHourOfDay(Number.isFinite(curHour) ? curHour : 12)
       })
       .catch(() => {
@@ -115,11 +177,12 @@ export function DiveConditionsSheet({
     load(site, false)
   }, [site?.id])
 
-  const selectedDay = forecast?.days[selectedDayIdx] ?? forecast?.days[0] ?? ''
+  const daysList = Array.isArray(forecast?.days) ? forecast.days : []
+  const selectedDay = daysList[selectedDayIdx] ?? daysList[0] ?? ''
 
   const dayHours = useMemo(() => {
-    if (!forecast || !selectedDay) return []
-    return forecast.hourly.filter((p) => p.time.startsWith(selectedDay)).slice(0, 24)
+    if (!forecast || !Array.isArray(forecast.hourly) || !selectedDay) return []
+    return forecast.hourly.filter((p) => typeof p?.time === 'string' && p.time.startsWith(selectedDay)).slice(0, 24)
   }, [forecast, selectedDay])
 
   const activeHourIdx = useMemo(() => {
@@ -157,8 +220,8 @@ export function DiveConditionsSheet({
   }, [forecast, dayHours, activeHourIdx, selectedDayIdx, selectedHourOfDay])
 
   const dayExtrema = useMemo(() => {
-    if (!forecast || !selectedDay) return []
-    return forecast.tide.extremaByDay[selectedDay] ?? []
+    if (!forecast?.tide?.extremaByDay || !selectedDay) return []
+    return Array.isArray(forecast.tide.extremaByDay[selectedDay]) ? forecast.tide.extremaByDay[selectedDay] : []
   }, [forecast, selectedDay])
 
   const distLabel = useMemo(() => {
@@ -171,10 +234,11 @@ export function DiveConditionsSheet({
 
   const meta = activePoint ? strengthMeta(activePoint.strength, lang) : strengthMeta('weak', lang)
   const dirCard = activePoint ? cardinalDirection(activePoint.directionDeg, lang) : '–'
-  const atollFlow = activePoint && forecast ? classifyAtollFlow(activePoint.directionDeg, site.atollSide, forecast.tide.state, lang) : null
-  const divePlan = activePoint ? buildDivePlan(site, activePoint.directionDeg, activePoint.velocityKn, lang) : null
+  const atollFlow = activePoint && forecast?.tide ? classifyAtollFlow(finiteNum(activePoint.directionDeg), site.atollSide, forecast.tide.state, lang) : null
+  const divePlan = activePoint ? buildDivePlan(site, finiteNum(activePoint.directionDeg), finiteNum(activePoint.velocityKn), lang) : null
   const conf = currentConfidence(site, lang)
-  const highlights = lang === 'de' ? site.highlightsDe : site.highlightsEn
+  const rawHighlights = lang === 'de' ? site.highlightsDe : site.highlightsEn
+  const highlights = Array.isArray(rawHighlights) ? rawHighlights : []
 
   const trendLabel =
     forecast?.flowTrend === 'increasing'
@@ -265,7 +329,7 @@ export function DiveConditionsSheet({
             {difficultyLabel(site.difficulty, lang)}
           </span>
           <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 font-mono-num text-[11px] font-semibold text-muted">
-            {lang === 'de' ? 'Riffdach ' : 'Top '}{site.topDepthM} m · {lang === 'de' ? 'Grund ' : 'Max '}{site.maxDepthM} m
+            {lang === 'de' ? 'Riffdach ' : 'Top '}{Number.isFinite(site.topDepthM) ? site.topDepthM : '–'} m · {lang === 'de' ? 'Grund ' : 'Max '}{Number.isFinite(site.maxDepthM) ? site.maxDepthM : '–'} m
           </span>
         </div>
 
@@ -312,7 +376,7 @@ export function DiveConditionsSheet({
                       {meta.label}
                     </span>
                     <span className="rounded-full bg-surface px-2 py-0.5 font-mono-num text-[11px] font-semibold text-muted">
-                      {activePoint.time.slice(11, 16)}
+                      {typeof activePoint.time === 'string' ? activePoint.time.slice(11, 16) : '–'}
                     </span>
                   </div>
                   <div className="mt-1.5 text-sm font-semibold text-ink">
@@ -321,7 +385,7 @@ export function DiveConditionsSheet({
                     <span className="font-mono-num text-muted"> ({Math.round(activePoint.directionDeg)}°)</span>
                   </div>
                   <div className="mt-0.5 font-mono-num text-xs font-semibold text-muted">
-                    {activePoint.velocityKn.toFixed(1)} kn · {activePoint.velocityMs.toFixed(2)} m/s
+                    {safeFixed(activePoint.velocityKn, 1)} kn · {safeFixed(activePoint.velocityMs, 2)} m/s
                   </div>
 
                   {/* 4-Segment Konfidenz-Balken */}
@@ -419,13 +483,13 @@ export function DiveConditionsSheet({
                 </div>
                 <div className="mt-0.5 flex items-center gap-1 text-sm font-bold text-ink">
                   <span>{tideStateLabel}</span>
-                  {forecast.tide.state === 'rising' && <ArrowUpRight className="size-4 text-teal" />}
-                  {forecast.tide.state === 'falling' && <ArrowDownRight className="size-4 text-warn" />}
+                  {forecast.tide?.state === 'rising' && <ArrowUpRight className="size-4 text-teal" />}
+                  {forecast.tide?.state === 'falling' && <ArrowDownRight className="size-4 text-warn" />}
                 </div>
                 <div className="mt-0.5 font-mono-num text-[11px] text-muted">
-                  {forecast.tide.state === 'rising' && forecast.tide.nextHigh
+                  {forecast.tide?.state === 'rising' && forecast.tide?.nextHigh
                     ? (lang === 'de' ? 'Hoch ' : 'High ') + forecast.tide.nextHigh.hourLabel
-                    : forecast.tide.nextLow
+                    : forecast.tide?.nextLow
                       ? (lang === 'de' ? 'Tief ' : 'Low ') + forecast.tide.nextLow.hourLabel
                       : '–'}
                 </div>
@@ -450,7 +514,7 @@ export function DiveConditionsSheet({
                 </div>
                 <div className="mt-0.5 flex items-center gap-1.5 font-mono-num text-sm font-bold text-ink">
                   <Thermometer className="size-4 text-teal" />
-                  <span>{activePoint.sstC != null ? activePoint.sstC.toFixed(1) + ' °C' : '–'}</span>
+                  <span>{activePoint.sstC != null ? safeFixed(activePoint.sstC, 1) + ' °C' : '–'}</span>
                 </div>
               </div>
 
@@ -460,7 +524,7 @@ export function DiveConditionsSheet({
                 </div>
                 <div className="mt-0.5 flex items-center gap-1.5 font-mono-num text-sm font-bold text-ink">
                   <Waves className="size-4 text-accent" />
-                  <span>{activePoint.waveHeightM != null ? activePoint.waveHeightM.toFixed(1) + ' m' : '–'}</span>
+                  <span>{activePoint.waveHeightM != null ? safeFixed(activePoint.waveHeightM, 1) + ' m' : '–'}</span>
                 </div>
               </div>
             </div>
@@ -468,7 +532,7 @@ export function DiveConditionsSheet({
             {/* 5-Tage-Auswahl + Gezeitenkurve & 24h-Stroemungsbalken */}
             <div className="rounded-3xl border border-line bg-surface-2 p-3.5">
               <div className="grid grid-cols-5 gap-1.5" role="tablist" aria-label={lang === 'de' ? '5-Tage-Vorschau' : '5-day forecast'}>
-                {forecast.days.map((day, idx) => {
+                {daysList.map((day, idx) => {
                   const pill = formatDayPill(day, idx, lang)
                   const active = idx === selectedDayIdx
                   return (
@@ -479,7 +543,7 @@ export function DiveConditionsSheet({
                       aria-selected={active}
                       onClick={() => {
                         setSelectedDayIdx(idx)
-                        setSelectedHourOfDay(idx === 0 ? Number(forecast.current.time.slice(11, 13)) : 12)
+                        const h0 = Number((typeof forecast.current?.time === 'string' ? forecast.current.time : '').slice(11, 13)); setSelectedHourOfDay(idx === 0 && Number.isFinite(h0) ? h0 : 12)
                       }}
                       className={
                         'flex flex-col items-center rounded-2xl py-1.5 text-center transition-colors ' +
@@ -542,7 +606,7 @@ export function DiveConditionsSheet({
                   )}
 
                   {dayExtrema.slice(0, 4).map((ex) => {
-                    const hr = Number(ex.hourLabel.slice(0, 2))
+                    const hr = Number((typeof ex.hourLabel === 'string' ? ex.hourLabel : '').slice(0, 2)); if (!Number.isFinite(hr)) return null
                     const x = Math.max(26, Math.min(W - 26, PAD_X + hr * barStep + barStep / 2))
                     const y = ex.type === 'H' ? 12 : H - 3
                     return (

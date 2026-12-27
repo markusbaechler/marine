@@ -121,7 +121,7 @@ export function searchDiveSites(query: string, limit = 6): DiveSite[] {
   return matches.slice(0, limit)
 }
 
-const OVERPASS_CACHE_PREFIX = 'marine:dive-osm-v1:'
+const OVERPASS_CACHE_PREFIX = 'marine:dive-osm-v2:'
 const OVERPASS_TTL_MS = 12 * 60 * 60 * 1000
 const memOverpass = new Map<string, { fetchedAt: number; sites: DiveSite[] }>()
 

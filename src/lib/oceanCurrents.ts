@@ -115,7 +115,7 @@ export interface DynamicDivePlan {
 
 const CACHE_TTL_MS = 30 * 60 * 1000
 const COAST_TTL_MS = 24 * 60 * 60 * 1000
-const SITE_CACHE_PREFIX = 'marine:current-site-v1:'
+const SITE_CACHE_PREFIX = 'marine:current-site-v2:'
 const GRID_CACHE_PREFIX = 'marine:current-grid-v1:'
 const COAST_CACHE_PREFIX = 'marine:coast-reef-v1:'
 const REPORTS_KEY = 'marine:dive-current-reports-v1'
@@ -541,7 +541,7 @@ export async function fetchSiteCurrentForecast(
     const mem = memSiteCache.get(key)
     if (mem && Date.now() - mem.fetchedAt <= CACHE_TTL_MS) return mem
     const disk = readLocalCache<SiteCurrentForecast>(key, CACHE_TTL_MS, false)
-    if (disk) {
+    if (disk && disk.current && Array.isArray(disk.hourly) && Array.isArray(disk.days) && disk.tide && disk.tide.extremaByDay) {
       memSiteCache.set(key, disk)
       return disk
     }

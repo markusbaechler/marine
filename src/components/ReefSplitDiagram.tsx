@@ -31,7 +31,9 @@ export function ReefSplitDiagram({
   strength,
   lang,
 }: ReefSplitDiagramProps) {
-  const split = computeReefSplit(directionDeg, velocityKn, site, lang)
+  const safeDir = Number.isFinite(directionDeg) ? directionDeg : 0
+  const safeVel = Number.isFinite(velocityKn) ? Math.max(0, velocityKn) : 0
+  const split = computeReefSplit(safeDir, safeVel, site, lang)
   const meta = strengthMeta(strength, lang)
   const shape = resolveShape(site)
   const reefRot = site.reefAxisDeg ?? 20

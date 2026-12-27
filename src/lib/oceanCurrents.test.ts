@@ -1,3 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
+import { ReefSplitDiagram } from '../components/ReefSplitDiagram'
 import fs from 'node:fs'
 import path from 'node:path'
 import { isPointOnLand, type WorldLandRing } from './worldLand'
@@ -259,5 +263,47 @@ describe('global land mask & strict null-land-cell handling', () => {
         `Dive site ${site.id} (${site.name}) at (${site.lat}, ${site.lon}) must not sit on land`
       ).toBe(false)
     }
+  })
+
+  it('renders DiveConditionsSheet and ReefSplitDiagram cleanly even for minimal/legacy OSM dive sites with missing optional fields', () => {
+    const legacyOsmSite = {
+      id: 'osm-legacy-1',
+      name: 'Legacy OSM Reef',
+      region: 'OpenStreetMap',
+      lat: 3.55,
+      lon: 72.93,
+      siteType: 'reef',
+      depthRange: '5–25 m',
+      topDepthM: undefined,
+      maxDepthM: undefined,
+      difficulty: 'intermediate',
+      currentExposure: 'medium',
+      highlightsDe: undefined,
+      highlightsEn: undefined,
+      noteDe: '',
+      noteEn: '',
+    } as unknown as DiveSite
+
+    const sheetHtml = renderToStaticMarkup(
+      createElement(DiveConditionsSheet, {
+        site: legacyOsmSite,
+        onClose: () => {},
+        onAddToRoute: () => {},
+        lang: 'de',
+      })
+    )
+    expect(sheetHtml).toContain('Legacy OSM Reef')
+
+    const splitHtml = renderToStaticMarkup(
+      createElement(ReefSplitDiagram, {
+        site: legacyOsmSite,
+        directionDeg: Number.NaN,
+        velocityKn: Number.NaN,
+        strength: 'weak',
+        lang: 'de',
+      })
+    )
+    expect(splitHtml).toContain('svg')
+    expect(splitHtml).not.toContain('NaN')
   })
 })
