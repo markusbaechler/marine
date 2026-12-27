@@ -17,6 +17,7 @@ import {
   kmhToMs,
   oceanDirToUV,
   sampleCurrentGridAt,
+  FALLBACK_LAND_POLYGONS,
   uvToDirDeg,
   type HourlyCurrentPoint,
   type ViewportCurrentGrid,
@@ -245,5 +246,18 @@ describe('global land mask & strict null-land-cell handling', () => {
     expect(isPointOnLand(46.8, 8.2, [], rings)).toBe(true)  // Switzerland
     expect(isPointOnLand(12.0, 65.0, [], rings)).toBe(false) // Arabian Sea
     expect(isPointOnLand(3.55, 72.95, [], rings)).toBe(false) // Maldives
+  })
+
+  it('detects Dhigurah town streets as land and places ZERO curated dive sites on land', () => {
+    const raw = fs.readFileSync(path.resolve(process.cwd(), 'public/data/world-land-50m.json'), 'utf8')
+    const worldRings = JSON.parse(raw) as WorldLandRing[]
+    expect(isPointOnLand(3.5335, 72.9275, FALLBACK_LAND_POLYGONS, worldRings)).toBe(true)
+    expect(isPointOnLand(3.5432, 72.9348, FALLBACK_LAND_POLYGONS, worldRings)).toBe(false)
+    for (const site of CURATED_DIVE_SITES) {
+      expect(
+        isPointOnLand(site.lat, site.lon, FALLBACK_LAND_POLYGONS, worldRings),
+        `Dive site ${site.id} (${site.name}) at (${site.lat}, ${site.lon}) must not sit on land`
+      ).toBe(false)
+    }
   })
 })

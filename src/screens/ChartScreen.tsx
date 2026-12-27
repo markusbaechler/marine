@@ -37,7 +37,7 @@ import { BottomSheet } from '../components/BottomSheet'
 import { OfflinePackCard } from '../components/OfflinePackCard'
 import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
 import { CURATED_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, searchDiveSites, type DiveSite } from '../lib/diveSites'
-import { getVisibleWorldLandRings, isPointOnLand, loadWorldLandRings, type WorldLandRing } from '../lib/worldLand'
+import { extractLandRingsFromFeatures, getVisibleWorldLandRings, isPointOnLand, loadWorldLandRings, type WorldLandRing } from '../lib/worldLand'
 import {
   classifyCurrentStrength,
   FALLBACK_LAND_POLYGONS,
@@ -439,6 +439,7 @@ export function ChartScreen({
   const coastDataRef = useRef<CoastAndReefData>(coastData)
   coastDataRef.current = coastData
   const worldLandRef = useRef<WorldLandRing[]>([])
+  const vectorLandRef = useRef<WorldLandRing[]>([])
   useEffect(() => {
     if (revier !== 'sea' || !layers.currents) return
     loadWorldLandRings().then((rings) => {
@@ -705,6 +706,17 @@ export function ChartScreen({
           map.addLayer(layer as maplibregl.LayerSpecification, 'bm-seamarks')
         }
       } catch {}
+
+      // Unsichtbare Vektor-Landmaske (Open Waters seamap/land, Zoom 0-22 weltweit) fuer pixelgenaues Stroemungs-Clipping auf allen Basiskarten
+      if (map.getSource('seamap') && !map.getLayer('current-land-probe')) {
+        map.addLayer({
+          id: 'current-land-probe',
+          type: 'fill',
+          source: 'seamap',
+          'source-layer': 'land',
+          paint: { 'fill-color': '#000000', 'fill-opacity': 0.001 },
+        })
+      }
 
       const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
       for (const src of CUSTOM_SOURCES) {
@@ -1149,6 +1161,7 @@ export function ChartScreen({
     resize()
     map.on('resize', resize)
 
+
     const count = 240
     const initRect = map.getContainer().getBoundingClientRect()
     const particles = Array.from({ length: count }, () => ({
@@ -1387,7 +1400,7 @@ export function ChartScreen({
       const g = currentGridRef.current
       for (let tries = 0; tries < 14; tries++) {
         const ll = map.unproject([x, y])
-        const onLand = isPointOnLand(ll.lat, ll.lng, polys, wRings)
+        const onLand = isPointOnLand(ll.lat, ll.lng, polys, wRings, vectorLandRef.current)
         const hasWater = !g || sampleCurrentGridAt(g, ll.lat, ll.lng) != null
         if (!onLand && hasWater) break
         x = Math.random() * Math.max(1, w)
@@ -1412,7 +1425,7 @@ export function ChartScreen({
       for (const r of ribbons) {
         for (let k = 0; k < 36; k++) {
           const ll = map.unproject([r.x, r.y])
-          if (isPointOnLand(ll.lat, ll.lng, coastDataRef.current.landPolygons, worldLandRef.current)) break
+          if (isPointOnLand(ll.lat, ll.lng, coastDataRef.current.landPolygons, worldLandRef.current, vectorLandRef.current)) break
           const s = sampleCurrentGridAt(seedGrid, ll.lat, ll.lng)
           if (!s) break
           const spdPx = Math.max(0.26, Math.min(0.55, s.speedKn * 0.48))
@@ -1436,6 +1449,27 @@ export function ChartScreen({
     }
     map.on('movestart', resetOnMove)
 
+    let lastProbeAt = 0
+    const syncVectorLand = () => {
+      if (!map.getLayer('current-land-probe')) return
+      try {
+        const feats = map.queryRenderedFeatures({ layers: ['current-land-probe'] })
+        vectorLandRef.current = extractLandRingsFromFeatures(feats as unknown as Array<{ geometry?: { type?: string; coordinates?: unknown } | null }>)
+      } catch {}
+    }
+    const onSourceData = (e: { sourceId?: string }) => {
+      if (e.sourceId !== 'seamap') return
+      const now = performance.now()
+      if (now - lastProbeAt < 140) return
+      lastProbeAt = now
+      syncVectorLand()
+    }
+    syncVectorLand()
+    map.on('idle', syncVectorLand)
+    map.on('moveend', syncVectorLand)
+    map.on('zoomend', syncVectorLand)
+    map.on('sourcedata', onSourceData)
+
     let raf = 0
     const frame = () => {
       const grid = currentGridRef.current
@@ -1454,7 +1488,7 @@ export function ChartScreen({
         for (let i = 0; i < ribbons.length; i++) {
           const r = ribbons[i]
           const ll = map.unproject([r.x, r.y])
-          if (isPointOnLand(ll.lat, ll.lng, polys, worldLandRef.current)) {
+          if (isPointOnLand(ll.lat, ll.lng, polys, worldLandRef.current, vectorLandRef.current)) {
             ribbons[i] = spawnRibbon(w, h, false)
             continue
           }
@@ -1475,7 +1509,7 @@ export function ChartScreen({
           if (r.pts.length > MAX_TRAIL) r.pts.shift()
 
           const nextLl = map.unproject([r.x, r.y])
-          const hitLand = isPointOnLand(nextLl.lat, nextLl.lng, polys, worldLandRef.current)
+          const hitLand = isPointOnLand(nextLl.lat, nextLl.lng, polys, worldLandRef.current, vectorLandRef.current)
           if (r.age >= r.maxAge || hitLand || r.x < -12 || r.x > w + 12 || r.y < -12 || r.y > h + 12) {
             ribbons[i] = spawnRibbon(w, h, false)
             continue
@@ -1527,9 +1561,25 @@ export function ChartScreen({
           { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
           worldLandRef.current
         )
-        if (visWorld.length > 0 || polys.length > 0) {
+        const vecLand = vectorLandRef.current
+        if (vecLand.length > 0 || visWorld.length > 0 || polys.length > 0) {
           ctx.globalCompositeOperation = 'destination-out'
           ctx.fillStyle = 'rgba(0, 0, 0, 1)'
+          ctx.strokeStyle = 'rgba(0, 0, 0, 1)'
+          ctx.lineWidth = 3
+          for (const vr of vecLand) {
+            const p = vr.p
+            if (p.length < 6) continue
+            ctx.beginPath()
+            for (let k = 0; k < p.length; k += 2) {
+              const pt = map.project([p[k], p[k + 1]])
+              if (k === 0) ctx.moveTo(pt.x, pt.y)
+              else ctx.lineTo(pt.x, pt.y)
+            }
+            ctx.closePath()
+            ctx.fill()
+            ctx.stroke()
+          }
           for (const wr of visWorld) {
             const p = wr.p
             if (p.length < 6) continue
@@ -1552,6 +1602,7 @@ export function ChartScreen({
             }
             ctx.closePath()
             ctx.fill()
+            ctx.stroke()
           }
           ctx.globalCompositeOperation = 'source-over'
         }
@@ -1564,6 +1615,10 @@ export function ChartScreen({
       cancelAnimationFrame(raf)
       map.off('resize', resize)
       map.off('movestart', resetOnMove)
+      map.off('idle', syncVectorLand)
+      map.off('moveend', syncVectorLand)
+      map.off('zoomend', syncVectorLand)
+      map.off('sourcedata', onSourceData)
     }
   }, [mapReady, visible, revier, layers.currents, hasCurrentGrid])
 

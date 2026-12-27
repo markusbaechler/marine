@@ -1,4 +1,4 @@
-// Globale Landmaske (Natural Earth 50m, vorindizierte BBox + flache Koordinaten) gegen Stroemungen ueber Land
+// Globale Landmaske (Natural Earth 50m + MapLibre Vektor-Landpolygone) gegen Stroemungen ueber Land
 
 export interface WorldLandRing {
   /** Bounding Box [minLon, minLat, maxLon, maxLat] fuer O(1)-Vorpruefung */
@@ -39,6 +39,48 @@ export function loadWorldLandRings(): Promise<WorldLandRing[]> {
   return loadPromise
 }
 
+/** Wandelt MapLibre queryRenderedFeatures-Landpolygone (Polygon / MultiPolygon) in schnelle BBox-Ringe um */
+export function extractLandRingsFromFeatures(
+  features: Array<{ geometry?: { type?: string; coordinates?: unknown } | null }>
+): WorldLandRing[] {
+  const out: WorldLandRing[] = []
+  const pushRing = (coords: unknown) => {
+    if (!Array.isArray(coords) || coords.length < 3) return
+    let minLon = Infinity
+    let minLat = Infinity
+    let maxLon = -Infinity
+    let maxLat = -Infinity
+    const p: number[] = []
+    for (let i = 0; i < coords.length; i++) {
+      const pt = coords[i] as [number, number]
+      if (!Array.isArray(pt) || pt.length < 2) continue
+      const lon = pt[0]
+      const lat = pt[1]
+      if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue
+      if (lon < minLon) minLon = lon
+      if (lon > maxLon) maxLon = lon
+      if (lat < minLat) minLat = lat
+      if (lat > maxLat) maxLat = lat
+      p.push(lon, lat)
+    }
+    if (p.length >= 6) out.push({ b: [minLon, minLat, maxLon, maxLat], p })
+  }
+  for (let i = 0; i < features.length; i++) {
+    const geom = features[i]?.geometry
+    if (!geom || !geom.coordinates) continue
+    if (geom.type === 'Polygon') {
+      const rings = geom.coordinates as unknown[]
+      if (rings.length > 0) pushRing(rings[0])
+    } else if (geom.type === 'MultiPolygon') {
+      const polys = geom.coordinates as unknown[][]
+      for (let j = 0; j < polys.length; j++) {
+        if (Array.isArray(polys[j]) && polys[j].length > 0) pushRing(polys[j][0])
+      }
+    }
+  }
+  return out
+}
+
 function pointInFlatRing(lon: number, lat: number, p: number[]): boolean {
   let inside = false
   const n = p.length >> 1
@@ -66,18 +108,24 @@ function pointInPairRing(lon: number, lat: number, ring: [number, number][]): bo
   return inside
 }
 
-/** Prueft O(1)-BBox-gefiltert, ob (lat, lon) auf Land liegt (globale Kontinente + lokale Inselpolygone) */
+/** Prueft O(1)-BBox-gefiltert, ob (lat, lon) auf Land liegt (Vektor-Landlayer + globale Kontinente + lokale Inselpolygone) */
 export function isPointOnLand(
   lat: number,
   lon: number,
   extraPolys: [number, number][][] = [],
-  rings: WorldLandRing[] = cachedRings
+  rings: WorldLandRing[] = cachedRings,
+  vectorRings: WorldLandRing[] = []
 ): boolean {
-  // Normalisiere Laengengrad auf [-180, 180]
   let nLon = lon
   while (nLon > 180) nLon -= 360
   while (nLon < -180) nLon += 360
 
+  for (let i = 0; i < vectorRings.length; i++) {
+    const r = vectorRings[i]
+    const b = r.b
+    if (nLon < b[0] || nLon > b[2] || lat < b[1] || lat > b[3]) continue
+    if (pointInFlatRing(nLon, lat, r.p)) return true
+  }
   for (let i = 0; i < rings.length; i++) {
     const r = rings[i]
     const b = r.b
