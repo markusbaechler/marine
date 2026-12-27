@@ -40,7 +40,10 @@ import { CURATED_DIVE_SITES, fetchOverpassDiveSites, searchDiveSites, type DiveS
 import {
   classifyCurrentStrength,
   currentStreamColor,
+  FALLBACK_LAND_POLYGONS,
+  fetchViewportCoastAndReefs,
   fetchViewportCurrentGrid,
+  type CoastAndReefData,
   sampleCurrentGridAt,
   strengthMeta,
   type ViewportCurrentGrid,
@@ -172,7 +175,7 @@ function loadSeascapeStyle(safety: number): Promise<maplibregl.StyleSpecificatio
   }
   return pr
 }
-const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'route-legs', 'approach', 'cog-vector', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais', 'dive-sites']
+const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'route-legs', 'approach', 'cog-vector', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais', 'reef-outlines', 'dive-sites']
 
 /** Standard-Start Meer: Elba · Mittelmeer */
 const SEA_START: LatLon = { lat: 42.814, lon: 10.331 }
@@ -432,6 +435,9 @@ export function ChartScreen({
   const [overpassDiveSites, setOverpassDiveSites] = useState<DiveSite[]>([])
   const overpassDiveSitesRef = useRef<DiveSite[]>([])
   overpassDiveSitesRef.current = overpassDiveSites
+  const [coastData, setCoastData] = useState<CoastAndReefData>({ landPolygons: FALLBACK_LAND_POLYGONS, reefOutlines: [], fetchedAt: 0 })
+  const coastDataRef = useRef<CoastAndReefData>(coastData)
+  coastDataRef.current = coastData
   const [selectedSkipperPoi, setSelectedSkipperPoi] = useState<SkipperPoi | null>(null)
   const [overpassPois, setOverpassPois] = useState<SkipperPoi[]>([])
   const overpassPoisRef = useRef<SkipperPoi[]>([])
@@ -858,7 +864,20 @@ export function ChartScreen({
         },
       })
 
-      // Tauchplaetze im Meer: dunkler Ring in Stroemungsfarbe + gedrehter Stroemungspfeil + Name ab Zoom 11.5
+      // Dezente goldene Riff- & Insel-Konturen im Meer (wie Tauchkarte)
+      map.addLayer({
+        id: 'reef-outlines-line',
+        type: 'line',
+        source: 'reef-outlines',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#facc15',
+          'line-width': 1.4,
+          'line-opacity': 0.72,
+        },
+      })
+
+      // Tauchplaetze im Meer: dunkler Ring in Stroemungsfarbe + gedrehter Stroemungspfeil + Name ab Zoom 11.0
       map.addLayer({
         id: 'dive-sites-circle',
         type: 'circle',
@@ -1275,7 +1294,53 @@ export function ChartScreen({
     src.setData({ type: 'FeatureCollection', features })
   }, [mapReady, revier, layers.diveSites, currentGrid, overpassDiveSites])
 
-  // Animierte Unterwasserstroemungs-Partikelspuren (Streamlines) auf der Meer-Karte
+  // OSM-Kuesten- & Riffpolygone fuer Land-Maskierung (nie Stroemung ueber Inseln!) + goldene Riff-Konturen
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !visible || revier !== 'sea' || (!layers.currents && !layers.diveSites)) return
+    let cancelled = false
+    let timer: number | undefined
+    const load = () => {
+      if (map.getZoom() < 9.5) return
+      const b = map.getBounds()
+      fetchViewportCoastAndReefs({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() })
+        .then((d) => {
+          if (!cancelled) setCoastData(d)
+        })
+        .catch(() => undefined)
+    }
+    const schedule = () => {
+      if (timer) window.clearTimeout(timer)
+      timer = window.setTimeout(load, 650)
+    }
+    load()
+    map.on('moveend', schedule)
+    return () => {
+      cancelled = true
+      if (timer) window.clearTimeout(timer)
+      map.off('moveend', schedule)
+    }
+  }, [mapReady, visible, revier, layers.currents, layers.diveSites])
+
+  // GeoJSON-Daten fuer dezente goldene Riff- & Insel-Konturen
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    const src = map.getSource('reef-outlines') as maplibregl.GeoJSONSource | undefined
+    if (!src) return
+    if (revier !== 'sea' || (!layers.currents && !layers.diveSites)) {
+      src.setData({ type: 'FeatureCollection', features: [] })
+      return
+    }
+    const features: GeoJSON.Feature[] = coastData.reefOutlines.map((ring) => ({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: ring },
+      properties: {},
+    }))
+    src.setData({ type: 'FeatureCollection', features })
+  }, [mapReady, revier, layers.currents, layers.diveSites, coastData])
+
+  // Ruhige, aquatische Unterwasserstroemungs-Streamlines (langsam, cyan/meergrün, Inseln sauber ausmaskiert)
   const hasCurrentGrid = currentGrid != null
   useEffect(() => {
     const canvas = currentCanvasRef.current
@@ -1299,12 +1364,13 @@ export function ChartScreen({
     resize()
     map.on('resize', resize)
 
-    const count = 260
+    const count = 64
     const initRect = map.getContainer().getBoundingClientRect()
-    const particles = Array.from({ length: count }, () => ({
+    const particles = Array.from({ length: count }, (_, idx) => ({
       x: Math.random() * Math.max(1, initRect.width),
       y: Math.random() * Math.max(1, initRect.height),
-      age: Math.floor(Math.random() * 55),
+      age: Math.floor(Math.random() * 95),
+      hasArrow: idx % 5 === 0,
     }))
 
     let raf = 0
@@ -1322,34 +1388,70 @@ export function ChartScreen({
       const h = map.getContainer().clientHeight
       const isNight = document.documentElement.dataset.mode === 'night'
       if (grid && w > 0 && h > 0) {
+        // Sanftes Ausblenden fuer ruhige Wasser-Spuren
         ctx.globalCompositeOperation = 'destination-in'
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.92)'
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.94)'
         ctx.fillRect(0, 0, w, h)
         ctx.globalCompositeOperation = 'source-over'
-        ctx.lineWidth = 2.1
+        ctx.lineWidth = 1.65
         ctx.lineCap = 'round'
 
         for (const p of particles) {
           const ll = map.unproject([p.x, p.y])
           const s = sampleCurrentGridAt(grid, ll.lat, ll.lng)
-          const spdBoost = Math.max(0.85, Math.min(2.8, s.speedKn * 1.8))
+          // Ruhige, traege Wasserbewegung (ca. 0.4x von Wind)
+          const spdPx = Math.max(0.32, Math.min(1.05, s.speedKn * 0.68))
           const mag = Math.max(0.001, s.speedKn)
-          const nx = p.x + (s.u / mag) * spdBoost * 1.35
-          const ny = p.y - (s.v / mag) * spdBoost * 1.35
-          ctx.strokeStyle = currentStreamColor(s.speedKn, isNight)
+          const dx = (s.u / mag) * spdPx
+          const dy = -(s.v / mag) * spdPx
+          const nx = p.x + dx
+          const ny = p.y + dy
+          const col = currentStreamColor(s.speedKn, isNight)
+          ctx.strokeStyle = col
           ctx.beginPath()
           ctx.moveTo(p.x, p.y)
           ctx.lineTo(nx, ny)
           ctx.stroke()
 
+          // Dezenter Richtungs-Pfeilkopf auf ausgewaehlten Wasserlinien
+          if (p.hasArrow && p.age === 48) {
+            const ang = Math.atan2(dy, dx)
+            const headLen = 5.5
+            ctx.beginPath()
+            ctx.moveTo(nx, ny)
+            ctx.lineTo(nx - headLen * Math.cos(ang - 0.55), ny - headLen * Math.sin(ang - 0.55))
+            ctx.moveTo(nx, ny)
+            ctx.lineTo(nx - headLen * Math.cos(ang + 0.55), ny - headLen * Math.sin(ang + 0.55))
+            ctx.stroke()
+          }
+
           p.x = nx
           p.y = ny
           p.age += 1
-          if (p.age > 55 || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
+          if (p.age > 95 || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
             p.x = Math.random() * w
             p.y = Math.random() * h
             p.age = 0
           }
+        }
+
+        // Land & Inseln sauber ausmaskieren -> niemals Stroemungslinien ueber Dhigurah oder anderen Inseln!
+        const polys = coastDataRef.current.landPolygons
+        if (polys.length > 0) {
+          ctx.globalCompositeOperation = 'destination-out'
+          ctx.fillStyle = 'rgba(0, 0, 0, 1)'
+          for (const ring of polys) {
+            if (ring.length < 3) continue
+            ctx.beginPath()
+            for (let i = 0; i < ring.length; i++) {
+              const pt = map.project([ring[i][0], ring[i][1]])
+              if (i === 0) ctx.moveTo(pt.x, pt.y)
+              else ctx.lineTo(pt.x, pt.y)
+            }
+            ctx.closePath()
+            ctx.fill()
+          }
+          ctx.globalCompositeOperation = 'source-over'
         }
       }
       raf = requestAnimationFrame(frame)
@@ -3783,7 +3885,7 @@ export function ChartScreen({
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
+                    onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key], ...(key === 'currents' && !prev.currents ? { diveSites: true } : {}) }))}
                     className={`flex min-h-12 items-center gap-2.5 rounded-2xl border px-3.5 text-left text-xs font-semibold transition-colors ${
                       on
                         ? 'border-[var(--accent)] bg-accent shadow-xs'

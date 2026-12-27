@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, Compass, Navigation, Pencil, RefreshCw, Thermometer, Waves } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, CheckCircle2, Compass, Navigation, Pencil, RefreshCw, ShieldAlert, Sparkles, Thermometer, Waves } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
 import { distNm, formatDistance, type LatLon } from '../lib/geo'
 import type { Lang } from '../lib/i18n'
-import { diveSiteTypeLabel, type DiveSite } from '../lib/diveSites'
+import { difficultyLabel, diveSiteTypeLabel, type DiveSite } from '../lib/diveSites'
 import {
+  buildDivePlan,
   cardinalDirection,
+  classifyAtollFlow,
+  currentConfidence,
   fetchSiteCurrentForecast,
   getCurrentReport,
   saveCurrentReport,
@@ -13,6 +16,7 @@ import {
   type CurrentStrength,
   type SiteCurrentForecast,
   type SkipperCurrentReport,
+  type VisibilityBand,
 } from '../lib/oceanCurrents'
 
 interface DiveConditionsSheetProps {
@@ -35,6 +39,19 @@ const REPORT_DIRS: { labelDe: string; labelEn: string; deg: number }[] = [
 ]
 
 const REPORT_STRENGTHS: CurrentStrength[] = ['weak', 'moderate', 'strong', 'very_strong']
+
+const VISIBILITY_OPTS: { key: VisibilityBand; label: string }[] = [
+  { key: 'gt20', label: '> 20 m' },
+  { key: '10to20', label: '10–20 m' },
+  { key: 'lt10', label: '< 10 m' },
+]
+
+function visLabel(v?: VisibilityBand): string {
+  if (v === 'gt20') return '> 20 m'
+  if (v === '10to20') return '10–20 m'
+  if (v === 'lt10') return '< 10 m'
+  return ''
+}
 
 function formatDayPill(isoDate: string, idx: number, lang: Lang): { top: string; num: string } {
   const num = isoDate.slice(8, 10)
@@ -67,6 +84,7 @@ export function DiveConditionsSheet({
   const [reportOpen, setReportOpen] = useState(false)
   const [reportStrength, setReportStrength] = useState<CurrentStrength>('moderate')
   const [reportDir, setReportDir] = useState<number>(270)
+  const [reportVis, setReportVis] = useState<VisibilityBand>('gt20')
   const [ownReport, setOwnReport] = useState<SkipperCurrentReport | null>(null)
 
   const load = (target: DiveSite, force = false) => {
@@ -152,6 +170,11 @@ export function DiveConditionsSheet({
 
   const meta = activePoint ? strengthMeta(activePoint.strength, lang) : strengthMeta('weak', lang)
   const dirCard = activePoint ? cardinalDirection(activePoint.directionDeg, lang) : '–'
+  const atollFlow = activePoint && forecast ? classifyAtollFlow(activePoint.directionDeg, site.atollSide, forecast.tide.state, lang) : null
+  const divePlan = activePoint ? buildDivePlan(site, activePoint.directionDeg, activePoint.velocityKn, lang) : null
+  const conf = currentConfidence(site, lang)
+  const highlights = lang === 'de' ? site.highlightsDe : site.highlightsEn
+
   const trendLabel =
     forecast?.flowTrend === 'increasing'
       ? lang === 'de' ? 'Nimmt zu' : 'Increasing'
@@ -195,17 +218,31 @@ export function DiveConditionsSheet({
   })()
 
   const handleSaveReport = () => {
-    const saved = saveCurrentReport(site.id, reportStrength, reportDir)
+    const saved = saveCurrentReport(site.id, reportStrength, reportDir, reportVis)
     setOwnReport(saved)
     setReportOpen(false)
   }
+
+  const flowToneStyle =
+    atollFlow?.tone === 'good'
+      ? 'border-[var(--good-line)] bg-[var(--good-bg)] text-[var(--good-ink)]'
+      : atollFlow?.tone === 'warn'
+        ? 'border-[var(--warn-line)] bg-[var(--warn-bg)] text-[var(--warn-ink)]'
+        : 'border-[var(--info-line)] bg-[var(--info-bg)] text-[var(--info-ink)]'
+
+  const planToneStyle =
+    divePlan?.level === 'good'
+      ? 'border-[var(--good-line)] bg-[var(--good-bg)] text-[var(--good-ink)]'
+      : divePlan?.level === 'warn'
+        ? 'border-[var(--warn-line)] bg-[var(--warn-bg)] text-[var(--warn-ink)]'
+        : 'border-[var(--bad-line)] bg-[var(--bad-bg)] text-[var(--bad-ink)]'
 
   return (
     <BottomSheet
       open={!!site}
       onClose={onClose}
       title={site.name}
-      subtitle={site.region + ' · ' + diveSiteTypeLabel(site.siteType, lang) + ' · ' + site.depthRange + distLabel}
+      subtitle={site.region + distLabel}
       headerAction={
         <button
           type="button"
@@ -217,7 +254,20 @@ export function DiveConditionsSheet({
         </button>
       }
     >
-      <div className="space-y-4" data-testid="dive-conditions-sheet">
+      <div className="space-y-3.5" data-testid="dive-conditions-sheet">
+        {/* Typ-, Schwierigkeits- & Tiefen-Badges */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-ink">
+            {diveSiteTypeLabel(site.siteType, lang)}
+          </span>
+          <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted">
+            {difficultyLabel(site.difficulty, lang)}
+          </span>
+          <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 font-mono-num text-[11px] font-semibold text-muted">
+            {lang === 'de' ? 'Riffdach ' : 'Top '}{site.topDepthM} m · {lang === 'de' ? 'Grund ' : 'Max '}{site.maxDepthM} m
+          </span>
+        </div>
+
         {loading && !forecast && (
           <div className="rounded-3xl border border-line bg-surface-2 p-6 text-center text-sm text-muted">
             {lang === 'de' ? 'Lade Unterwasserströmungen & Gezeiten…' : 'Loading ocean currents & tides…'}
@@ -232,53 +282,126 @@ export function DiveConditionsSheet({
 
         {forecast && activePoint && (
           <>
-            {/* Hero Current Card (Kompass + Staerke) */}
-            <div className="flex items-center gap-4 rounded-3xl border border-line bg-surface-2 p-4 shadow-xs">
-              {/* Kompass-Rose mit rotierendem Stroemungspfeil */}
-              <div className="relative grid size-24 shrink-0 place-items-center">
-                <svg viewBox="0 0 100 100" className="size-24" aria-hidden="true">
-                  <circle cx="50" cy="50" r="45" fill="var(--surface)" stroke="var(--line)" strokeWidth="2" />
-                  <circle cx="50" cy="50" r="36" fill="none" stroke="var(--line)" strokeWidth="1" strokeDasharray="2 3" opacity="0.7" />
-                  <text x="50" y="15" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">N</text>
-                  <text x="88" y="53" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">{lang === 'de' ? 'O' : 'E'}</text>
-                  <text x="50" y="92" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">S</text>
-                  <text x="12" y="53" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">W</text>
-                  <g transform={'rotate(' + Math.round(activePoint.directionDeg) + ' 50 50)'}>
-                    <path
-                      d="M50 22 L62 46 L54 46 L54 74 L46 74 L46 46 L38 46 Z"
-                      fill={meta.color}
-                      stroke="var(--ink)"
-                      strokeOpacity="0.18"
-                      strokeWidth="1"
-                    />
-                  </g>
-                </svg>
+            {/* Hero Current Card: Kompass + Staerke + Ein-/Ausstroemend + Konfidenz */}
+            <div className="rounded-3xl border border-line bg-surface-2 p-4 shadow-xs">
+              <div className="flex items-center gap-4">
+                <div className="relative grid size-24 shrink-0 place-items-center">
+                  <svg viewBox="0 0 100 100" className="size-24" aria-hidden="true">
+                    <circle cx="50" cy="50" r="45" fill="var(--surface)" stroke="var(--line)" strokeWidth="2" />
+                    <circle cx="50" cy="50" r="36" fill="none" stroke="var(--line)" strokeWidth="1" strokeDasharray="2 3" opacity="0.7" />
+                    <text x="50" y="15" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">N</text>
+                    <text x="88" y="53" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">{lang === 'de' ? 'O' : 'E'}</text>
+                    <text x="50" y="92" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">S</text>
+                    <text x="12" y="53" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">W</text>
+                    <g transform={'rotate(' + Math.round(activePoint.directionDeg) + ' 50 50)'}>
+                      <path
+                        d="M50 22 L62 46 L54 46 L54 74 L46 74 L46 46 L38 46 Z"
+                        fill={meta.color}
+                        stroke="var(--ink)"
+                        strokeOpacity="0.18"
+                        strokeWidth="1"
+                      />
+                    </g>
+                  </svg>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-display text-2xl font-bold leading-none" style={{ color: meta.color }}>
+                      {meta.label}
+                    </span>
+                    <span className="rounded-full bg-surface px-2 py-0.5 font-mono-num text-[11px] font-semibold text-muted">
+                      {activePoint.time.slice(11, 16)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-sm font-semibold text-ink">
+                    {lang === 'de' ? 'Richtung ' : 'Toward '}
+                    <span className="font-bold">{dirCard}</span>
+                    <span className="font-mono-num text-muted"> ({Math.round(activePoint.directionDeg)}°)</span>
+                  </div>
+                  <div className="mt-0.5 font-mono-num text-xs font-semibold text-muted">
+                    {activePoint.velocityKn.toFixed(1)} kn · {activePoint.velocityMs.toFixed(2)} m/s
+                  </div>
+
+                  {/* 4-Segment Konfidenz-Balken */}
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="flex items-center gap-1" aria-hidden="true">
+                      {[1, 2, 3, 4].map((seg) => (
+                        <span
+                          key={seg}
+                          className={'h-1.5 w-4 rounded-full ' + (seg <= conf.segments ? 'bg-teal' : 'bg-line')}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-[10.5px] font-semibold text-muted">
+                      {lang === 'de' ? 'Konfidenz: ' : 'Confidence: '}{conf.label}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-display text-2xl font-bold leading-none" style={{ color: meta.color }}>
-                    {meta.label}
-                  </span>
-                  <span className="rounded-full bg-surface px-2 py-0.5 font-mono-num text-[11px] font-semibold text-muted">
-                    {activePoint.time.slice(11, 16)}
-                  </span>
+              {/* Ein-/Ausstroemend Badge */}
+              {atollFlow && (
+                <div className={'mt-3 rounded-2xl border px-3 py-2 text-xs ' + flowToneStyle}>
+                  <span className="font-bold">{atollFlow.label}</span>
+                  <span className="opacity-90"> · {atollFlow.detail}</span>
                 </div>
-                <div className="mt-1.5 text-sm font-semibold text-ink">
-                  {lang === 'de' ? 'Strömung Richtung ' : 'Flow toward '}
-                  <span className="font-bold">{dirCard}</span>
-                  <span className="font-mono-num text-muted"> ({Math.round(activePoint.directionDeg)}°)</span>
-                </div>
-                <div className="mt-1 font-mono-num text-xs font-medium text-muted">
-                  {activePoint.velocityKn.toFixed(1)} kn · {activePoint.velocityMs.toFixed(2)} m/s
-                </div>
-                <div className="mt-1.5 text-[10px] text-muted">
-                  {forecast.source} · {formatAge(forecast.fetchedAt, lang)}
-                </div>
+              )}
+
+              <div className="mt-2 text-[10px] leading-snug text-muted">
+                {conf.note} ({forecast.source} · {formatAge(forecast.fetchedAt, lang)})
               </div>
             </div>
 
-            {/* 2x2 Konditions-Leiste */}
+            {/* Dynamischer Tauchplan & Einstiegsempfehlung */}
+            {divePlan && (
+              <div className="rounded-3xl border border-line bg-surface-2 p-4 shadow-xs" data-testid="dive-plan-card">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                    {lang === 'de' ? 'Tauchplan für jetzt' : 'Dive plan for now'}
+                  </span>
+                  <span className={'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ' + planToneStyle}>
+                    {divePlan.level === 'good' ? <CheckCircle2 className="size-3.5" /> : <ShieldAlert className="size-3.5" />}
+                    {divePlan.badge}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed font-medium text-ink">
+                  {divePlan.entryAdvice}
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                    {lang === 'de' ? 'Empfohlen:' : 'Gear:'}
+                  </span>
+                  {divePlan.recommendedGear.map((g) => (
+                    <span key={g} className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-ink">
+                      {g}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Spot-Briefing & Highlights */}
+            <div className="rounded-3xl border border-line bg-surface-2 p-4">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                <Sparkles className="size-3.5 text-teal" />
+                <span>{lang === 'de' ? 'Spot-Briefing & Highlights' : 'Site briefing & highlights'}</span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink">
+                {lang === 'de' ? site.noteDe : site.noteEn}
+              </p>
+              {highlights.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {highlights.map((h) => (
+                    <span key={h} className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink">
+                      {h}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 2x2 Live-Bedingungen */}
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
@@ -360,10 +483,8 @@ export function DiveConditionsSheet({
                 })}
               </div>
 
-              {/* Kombiniertes SVG: 24h-Stroemungsbalken + Gezeitenkurve */}
               <div className="mt-3">
                 <svg viewBox={'0 0 ' + W + ' ' + H} className="h-32 w-full select-none" role="img" aria-label={lang === 'de' ? 'Gezeiten- und Strömungsverlauf' : 'Tide and current chart'}>
-                  {/* 24 Stuendliche Balken */}
                   {dayHours.map((p, i) => {
                     const x = PAD_X + i * barStep + (barStep - barW) / 2
                     const barH = Math.max(8, (p.velocityKn / maxKn) * (plotH - 6))
@@ -387,7 +508,6 @@ export function DiveConditionsSheet({
                     )
                   })}
 
-                  {/* Gezeitenkurve */}
                   {tideCurvePath && (
                     <path
                       d={tideCurvePath}
@@ -400,7 +520,6 @@ export function DiveConditionsSheet({
                     />
                   )}
 
-                  {/* Punkt auf der Gezeitenkurve fuer aktive Stunde */}
                   {dayHours[activeHourIdx]?.seaLevelM != null && (
                     <circle
                       cx={PAD_X + activeHourIdx * barStep + barStep / 2}
@@ -412,7 +531,6 @@ export function DiveConditionsSheet({
                     />
                   )}
 
-                  {/* H / L Marker */}
                   {dayExtrema.slice(0, 4).map((ex) => {
                     const hr = Number(ex.hourLabel.slice(0, 2))
                     const x = Math.max(26, Math.min(W - 26, PAD_X + hr * barStep + barStep / 2))
@@ -434,7 +552,7 @@ export function DiveConditionsSheet({
                 </svg>
                 <div className="mt-1 flex items-center justify-between text-[10px] text-muted">
                   <span>{lang === 'de' ? 'Balken: Strömung · Linie: Gezeiten' : 'Bars: current · Line: tide'}</span>
-                  <span>{lang === 'de' ? 'Balken antippen für Details' : 'Tap a bar for hour details'}</span>
+                  <span>{lang === 'de' ? 'Balken antippen für Tauchplan' : 'Tap bar to update dive plan'}</span>
                 </div>
               </div>
             </div>
@@ -446,20 +564,17 @@ export function DiveConditionsSheet({
           <div className="rounded-2xl border border-[var(--info-line)] bg-[var(--info-bg)] px-3.5 py-2.5 text-xs text-[var(--info-ink)]">
             <span className="font-bold">{lang === 'de' ? 'Eigene Meldung: ' : 'Your report: '}</span>
             {strengthMeta(ownReport.strength, lang).label} · {lang === 'de' ? 'Richtung ' : 'toward '}
-            {cardinalDirection(ownReport.directionDeg, lang)} ({formatAge(ownReport.reportedAt, lang)})
+            {cardinalDirection(ownReport.directionDeg, lang)}
+            {ownReport.visibility ? ' · ' + (lang === 'de' ? 'Sicht ' : 'Vis ') + visLabel(ownReport.visibility) : ''}
+            {' (' + formatAge(ownReport.reportedAt, lang) + ')'}
           </div>
         )}
 
-        {/* Kurzinfo zum Tauchplatz */}
-        <p className="text-xs leading-relaxed text-muted">
-          {lang === 'de' ? site.noteDe : site.noteEn}
-        </p>
-
-        {/* Inline-Formular fuer eigene Stroemungsmeldung */}
+        {/* Inline-Formular fuer eigene Stroemungs- & Sichtmeldung */}
         {reportOpen && (
           <div className="space-y-3 rounded-3xl border border-line bg-surface-2 p-3.5">
             <div className="text-xs font-bold uppercase tracking-wider text-muted">
-              {lang === 'de' ? 'Aktuelle Strömung vor Ort melden' : 'Report live current on site'}
+              {lang === 'de' ? 'Aktuelle Strömung & Sicht vor Ort melden' : 'Report live current & visibility'}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {REPORT_STRENGTHS.map((st) => {
@@ -491,6 +606,26 @@ export function DiveConditionsSheet({
                   </button>
                 )
               })}
+            </div>
+            <div>
+              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted">
+                {lang === 'de' ? 'Sichtweite' : 'Visibility'}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {VISIBILITY_OPTS.map((v) => {
+                  const on = reportVis === v.key
+                  return (
+                    <button
+                      key={v.key}
+                      type="button"
+                      onClick={() => setReportVis(v.key)}
+                      className={'min-h-9 rounded-xl border text-xs font-bold ' + (on ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface text-ink')}
+                    >
+                      {v.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
             <div className="flex gap-2">
               <button

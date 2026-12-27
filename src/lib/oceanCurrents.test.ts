@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   analyzeFlowTrend,
   analyzeTides,
+  buildDivePlan,
   cardinalDirection,
+  classifyAtollFlow,
   classifyCurrentStrength,
+  currentConfidence,
   kmhToKn,
   kmhToMs,
   oceanDirToUV,
@@ -54,6 +57,29 @@ describe('oceanCurrents unit conversion & classification', () => {
     expect(cardinalDirection(90, 'en')).toBe('E')
   })
 
+  it('classifies incoming vs outgoing atoll flow on east & west rims', () => {
+    const eastIn = classifyAtollFlow(256, 'east', 'rising', 'de')
+    expect(eastIn.kind).toBe('incoming')
+    expect(eastIn.label).toBe('Einströmend')
+    const eastOut = classifyAtollFlow(95, 'east', 'falling', 'de')
+    expect(eastOut.kind).toBe('outgoing')
+    const westIn = classifyAtollFlow(90, 'west', 'rising', 'de')
+    expect(westIn.kind).toBe('incoming')
+  })
+
+  it('builds actionable dynamic dive plan with opposite entry edge & gear', () => {
+    const kudarah = CURATED_DIVE_SITES.find((s) => s.id === 'mv-sa-kudarah-thila')!
+    const plan = buildDivePlan(kudarah, 256, 1.1, 'de')
+    expect(plan.comingFromCard).toBe('ONO')
+    expect(plan.goingToCard).toBe('WSW')
+    expect(plan.entryAdvice).toContain('ONO')
+    expect(plan.entryAdvice).toContain('WSW')
+    expect(plan.recommendedGear).toContain('SMB (Boje)')
+    expect(plan.recommendedGear).toContain('Strömungshaken')
+    const conf = currentConfidence(kudarah, 'de')
+    expect(conf.segments).toBe(2)
+  })
+
   it('detects tide highs, lows and rising/falling state', () => {
     const msl = [0.6, 0.78, 0.88, 0.92, 0.85, 0.7, 0.5, 0.35, 0.25, 0.2, 0.3, 0.48, 0.68, 0.84, 0.95, 0.88, 0.72, 0.5, 0.32, 0.22, 0.18, 0.28, 0.45, 0.62]
     const hourly = msl.map((m, i) => makeHour(i, 0.9, m))
@@ -97,8 +123,8 @@ describe('oceanCurrents unit conversion & classification', () => {
   })
 })
 
-describe('curated dive sites & search', () => {
-  it('includes all South Ari Atoll sites from screenshot plus Mediterranean and Red Sea', () => {
+describe('curated dive sites & enriched metadata', () => {
+  it('includes Dhigurah & South Ari Atoll sites with depth, difficulty & highlights', () => {
     const names = CURATED_DIVE_SITES.map((s) => s.name)
     for (const req of [
       'Dhangethi Thila',
@@ -107,18 +133,24 @@ describe('curated dive sites & search', () => {
       'Broken Rock',
       'Dhigurah Thila',
       'Dhigurah Arches',
+      'Dhigurah Corner',
+      'Dhigurah Beyru (Whale Shark Reef)',
+      'Hudhu Thila',
       'Maaya Thila',
     ]) {
       expect(names).toContain(req)
     }
-    const southAri = CURATED_DIVE_SITES.filter((s) => s.region === 'South Ari Atoll')
-    expect(southAri.length).toBeGreaterThanOrEqual(18)
+    for (const s of CURATED_DIVE_SITES) {
+      expect(s.topDepthM).toBeGreaterThan(0)
+      expect(s.maxDepthM).toBeGreaterThanOrEqual(s.topDepthM)
+      expect(s.highlightsDe.length).toBeGreaterThanOrEqual(3)
+      expect(s.highlightsEn.length).toBeGreaterThanOrEqual(3)
+    }
   })
 
   it('finds dive sites by name and region', () => {
     expect(searchDiveSites('Dhangethi')[0]?.name).toBe('Dhangethi Thila')
     expect(searchDiveSites('Kudarah')[0]?.name).toBe('Kudarah Thila')
-    expect(searchDiveSites('Broken Rock')[0]?.name).toBe('Broken Rock')
-    expect(searchDiveSites('Elba').length).toBeGreaterThanOrEqual(2)
+    expect(searchDiveSites('Dhigurah').length).toBeGreaterThanOrEqual(4)
   })
 })
