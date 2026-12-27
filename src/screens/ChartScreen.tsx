@@ -881,7 +881,8 @@ export function ChartScreen({
           'icon-rotation-alignment': 'map',
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
-          'text-field': ['step', ['zoom'], '', 11.5, ['get', 'name']],
+          'text-field': ['step', ['zoom'], '', 11.0, ['get', 'name']],
+          'text-font': ['Noto Sans SemiBold'],
           'text-size': 11.5,
           'text-offset': [0, 1.85],
           'text-optional': true,
@@ -1298,7 +1299,7 @@ export function ChartScreen({
     resize()
     map.on('resize', resize)
 
-    const count = 210
+    const count = 260
     const initRect = map.getContainer().getBoundingClientRect()
     const particles = Array.from({ length: count }, () => ({
       x: Math.random() * Math.max(1, initRect.width),
@@ -1322,16 +1323,16 @@ export function ChartScreen({
       const isNight = document.documentElement.dataset.mode === 'night'
       if (grid && w > 0 && h > 0) {
         ctx.globalCompositeOperation = 'destination-in'
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.89)'
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.92)'
         ctx.fillRect(0, 0, w, h)
         ctx.globalCompositeOperation = 'source-over'
-        ctx.lineWidth = 1.75
+        ctx.lineWidth = 2.1
         ctx.lineCap = 'round'
 
         for (const p of particles) {
           const ll = map.unproject([p.x, p.y])
           const s = sampleCurrentGridAt(grid, ll.lat, ll.lng)
-          const spdBoost = Math.max(0.45, Math.min(2.6, s.speedKn * 1.45))
+          const spdBoost = Math.max(0.85, Math.min(2.8, s.speedKn * 1.8))
           const mag = Math.max(0.001, s.speedKn)
           const nx = p.x + (s.u / mag) * spdBoost * 1.35
           const ny = p.y - (s.v / mag) * spdBoost * 1.35
@@ -1474,8 +1475,8 @@ export function ChartScreen({
       // Tauchplatz-Tap (oeffnet Tauchbedingungen-Sheet)
       const diveHit = map.queryRenderedFeatures(e.point, { layers: ['dive-sites-circle', 'dive-sites-symbol'] })
       if (diveHit.length) {
-        const id = String(diveHit[0].properties?.id ?? '')
-        const ds = CURATED_DIVE_SITES.find((s) => s.id === id) ?? overpassDiveSitesRef.current.find((s) => s.id === id)
+        const ids = diveHit.map((f) => String(f.properties?.id ?? ''))
+        const ds = CURATED_DIVE_SITES.find((s) => ids.includes(s.id)) ?? overpassDiveSitesRef.current.find((s) => ids.includes(s.id))
         if (ds) {
           setSelectedDiveSite(ds)
           setSelectedSkipperPoi(null)
