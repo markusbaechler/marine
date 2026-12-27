@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { isPointOnLand, type WorldLandRing } from './worldLand'
 import { describe, expect, it } from 'vitest'
 import {
   analyzeFlowTrend,
@@ -121,8 +124,9 @@ describe('oceanCurrents unit conversion & classification', () => {
       ],
     }
     const s = sampleCurrentGridAt(grid, 3.55, 72.95)
-    expect(s.speedKn).toBeCloseTo(1.0, 3)
-    expect(s.directionDeg).toBeCloseTo(270, 2)
+    expect(s).not.toBeNull()
+    expect(s!.speedKn).toBeCloseTo(1.0, 3)
+    expect(s!.directionDeg).toBeCloseTo(270, 2)
   })
 })
 
@@ -208,5 +212,38 @@ describe('vector-field smoothing & dive-site spatial deduplication', () => {
     const osmFar2: DiveSite = { ...curated[0], id: 'osm-3', name: 'Far Reef B', lat: 3.4005, lon: 72.7005, source: 'osm' }
     const out = dedupeDiveSites(curated, [osmDup, osmFar1, osmFar2])
     expect(out.map((s) => s.id)).toEqual([curated[0].id, curated[1].id, 'osm-2'])
+  })
+})
+
+describe('global land mask & strict null-land-cell handling', () => {
+  it('never fills invalid (land) cells during smoothCurrentCells and returns null in sampleCurrentGridAt', () => {
+    const cells = [
+      { lat: 10, lon: 60, velocityKn: 0.8, directionDeg: 250, valid: true },
+      { lat: 10, lon: 70, velocityKn: 0, directionDeg: 0, valid: false },
+      { lat: 20, lon: 60, velocityKn: 0, directionDeg: 0, valid: false },
+      { lat: 20, lon: 70, velocityKn: 0, directionDeg: 0, valid: false },
+    ]
+    const smoothed = smoothCurrentCells(cells, 2, 2)
+    expect(smoothed[0].valid).toBe(true)
+    expect(smoothed[1].valid).toBe(false)
+    expect(smoothed[1].velocityKn).toBe(0)
+    expect(smoothed[3].valid).toBe(false)
+    const grid: ViewportCurrentGrid = {
+      cols: 2, rows: 2, south: 10, west: 60, north: 20, east: 70,
+      cells: smoothed, fetchedAt: Date.now(), maxKn: 0.8, medianKn: 0.8,
+    }
+    expect(sampleCurrentGridAt(grid, 19, 69)).toBeNull()
+  })
+
+  it('accurately detects continents (Iran, India, Saudi Arabia, Switzerland) vs open ocean', () => {
+    const raw = fs.readFileSync(path.resolve(process.cwd(), 'public/data/world-land-50m.json'), 'utf8')
+    const rings = JSON.parse(raw) as WorldLandRing[]
+    expect(rings.length).toBeGreaterThan(500)
+    expect(isPointOnLand(32.0, 53.0, [], rings)).toBe(true) // Iran
+    expect(isPointOnLand(21.0, 78.0, [], rings)).toBe(true) // India
+    expect(isPointOnLand(24.0, 45.0, [], rings)).toBe(true) // Saudi Arabia
+    expect(isPointOnLand(46.8, 8.2, [], rings)).toBe(true)  // Switzerland
+    expect(isPointOnLand(12.0, 65.0, [], rings)).toBe(false) // Arabian Sea
+    expect(isPointOnLand(3.55, 72.95, [], rings)).toBe(false) // Maldives
   })
 })

@@ -37,12 +37,12 @@ import { BottomSheet } from '../components/BottomSheet'
 import { OfflinePackCard } from '../components/OfflinePackCard'
 import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
 import { CURATED_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, searchDiveSites, type DiveSite } from '../lib/diveSites'
+import { getVisibleWorldLandRings, isPointOnLand, loadWorldLandRings, type WorldLandRing } from '../lib/worldLand'
 import {
   classifyCurrentStrength,
   FALLBACK_LAND_POLYGONS,
   fetchViewportCoastAndReefs,
   fetchViewportCurrentGrid,
-  pointInPolygon,
   type CoastAndReefData,
   sampleCurrentGridAt,
   strengthMeta,
@@ -438,6 +438,13 @@ export function ChartScreen({
   const [coastData, setCoastData] = useState<CoastAndReefData>({ landPolygons: FALLBACK_LAND_POLYGONS, reefOutlines: [], fetchedAt: 0 })
   const coastDataRef = useRef<CoastAndReefData>(coastData)
   coastDataRef.current = coastData
+  const worldLandRef = useRef<WorldLandRing[]>([])
+  useEffect(() => {
+    if (revier !== 'sea' || !layers.currents) return
+    loadWorldLandRings().then((rings) => {
+      worldLandRef.current = rings
+    })
+  }, [revier, layers.currents])
   const [selectedSkipperPoi, setSelectedSkipperPoi] = useState<SkipperPoi | null>(null)
   const [overpassPois, setOverpassPois] = useState<SkipperPoi[]>([])
   const overpassPoisRef = useRef<SkipperPoi[]>([])
@@ -1213,7 +1220,7 @@ export function ChartScreen({
     let timer: number | undefined
     const load = () => {
       const b = map.getBounds()
-      fetchViewportCurrentGrid({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() })
+      fetchViewportCurrentGrid({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() }, { zoom: map.getZoom() })
         .then((g) => {
           if (!cancelled) setCurrentGrid(g)
         })
@@ -1376,10 +1383,13 @@ export function ChartScreen({
       const polys = coastDataRef.current.landPolygons
       let x = Math.random() * Math.max(1, w)
       let y = Math.random() * Math.max(1, h)
-      for (let tries = 0; tries < 6; tries++) {
+      const wRings = worldLandRef.current
+      const g = currentGridRef.current
+      for (let tries = 0; tries < 14; tries++) {
         const ll = map.unproject([x, y])
-        const onLand = polys.some((ring) => ring.length >= 3 && pointInPolygon(ll.lng, ll.lat, ring))
-        if (!onLand) break
+        const onLand = isPointOnLand(ll.lat, ll.lng, polys, wRings)
+        const hasWater = !g || sampleCurrentGridAt(g, ll.lat, ll.lng) != null
+        if (!onLand && hasWater) break
         x = Math.random() * Math.max(1, w)
         y = Math.random() * Math.max(1, h)
       }
@@ -1402,7 +1412,9 @@ export function ChartScreen({
       for (const r of ribbons) {
         for (let k = 0; k < 36; k++) {
           const ll = map.unproject([r.x, r.y])
+          if (isPointOnLand(ll.lat, ll.lng, coastDataRef.current.landPolygons, worldLandRef.current)) break
           const s = sampleCurrentGridAt(seedGrid, ll.lat, ll.lng)
+          if (!s) break
           const spdPx = Math.max(0.26, Math.min(0.55, s.speedKn * 0.48))
           const mag = Math.max(0.001, s.speedKn)
           r.x += (s.u / mag) * spdPx * 1.4
@@ -1442,7 +1454,15 @@ export function ChartScreen({
         for (let i = 0; i < ribbons.length; i++) {
           const r = ribbons[i]
           const ll = map.unproject([r.x, r.y])
+          if (isPointOnLand(ll.lat, ll.lng, polys, worldLandRef.current)) {
+            ribbons[i] = spawnRibbon(w, h, false)
+            continue
+          }
           const s = sampleCurrentGridAt(grid, ll.lat, ll.lng)
+          if (!s) {
+            ribbons[i] = spawnRibbon(w, h, false)
+            continue
+          }
           // Ruhiges, schweres Wassergleiten (~0.20–0.52 px/Frame)
           const spdPx = Math.max(0.20, Math.min(0.55, s.speedKn * 0.45))
           const mag = Math.max(0.001, s.speedKn)
@@ -1455,7 +1475,7 @@ export function ChartScreen({
           if (r.pts.length > MAX_TRAIL) r.pts.shift()
 
           const nextLl = map.unproject([r.x, r.y])
-          const hitLand = polys.some((ring) => ring.length >= 3 && pointInPolygon(nextLl.lng, nextLl.lat, ring))
+          const hitLand = isPointOnLand(nextLl.lat, nextLl.lng, polys, worldLandRef.current)
           if (r.age >= r.maxAge || hitLand || r.x < -12 || r.x > w + 12 || r.y < -12 || r.y > h + 12) {
             ribbons[i] = spawnRibbon(w, h, false)
             continue
@@ -1501,16 +1521,33 @@ export function ChartScreen({
           ctx.stroke()
         }
 
-        // Exakte Land-/Insel-Ausmaskierung
-        if (polys.length > 0) {
+        // Exakte globale Kontinent- + lokale Insel-Ausmaskierung (NIE Stroemung ueber Land!)
+        const b = map.getBounds()
+        const visWorld = getVisibleWorldLandRings(
+          { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
+          worldLandRef.current
+        )
+        if (visWorld.length > 0 || polys.length > 0) {
           ctx.globalCompositeOperation = 'destination-out'
           ctx.fillStyle = 'rgba(0, 0, 0, 1)'
+          for (const wr of visWorld) {
+            const p = wr.p
+            if (p.length < 6) continue
+            ctx.beginPath()
+            for (let k = 0; k < p.length; k += 2) {
+              const pt = map.project([p[k], p[k + 1]])
+              if (k === 0) ctx.moveTo(pt.x, pt.y)
+              else ctx.lineTo(pt.x, pt.y)
+            }
+            ctx.closePath()
+            ctx.fill()
+          }
           for (const ring of polys) {
             if (ring.length < 3) continue
             ctx.beginPath()
-            for (let i = 0; i < ring.length; i++) {
-              const pt = map.project([ring[i][0], ring[i][1]])
-              if (i === 0) ctx.moveTo(pt.x, pt.y)
+            for (let k = 0; k < ring.length; k++) {
+              const pt = map.project([ring[k][0], ring[k][1]])
+              if (k === 0) ctx.moveTo(pt.x, pt.y)
               else ctx.lineTo(pt.x, pt.y)
             }
             ctx.closePath()

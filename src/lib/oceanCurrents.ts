@@ -614,21 +614,23 @@ export async function fetchSiteCurrentForecast(
   }
 }
 
-/** Glättet das 3x3-Strömungsfeld im (u, v)-Raum (gewichtete Nachbarn + regionales Mittel),
- * damit einzelne verrauschte Küsten-/Lagunenzellen im ~9-km-SMOC-Modell keine widersprüchlichen Pfeile erzeugen. */
+/** Glättet gueltige Wasserzellen im (u, v)-Raum. Landzellen (valid=false / null) bleiben STRIKT Land und werden NIE aufgefuellt! */
 export function smoothCurrentCells(cells: CurrentGridCell[], cols: number, rows: number): CurrentGridCell[] {
   if (cells.length !== cols * rows || cells.length === 0) return cells
   let cur = cells.map((c) => {
+    if (!c.valid) return { ...c, u: 0, v: 0, velocityKn: 0 }
     const uv = oceanDirToUV(c.velocityKn, c.directionDeg)
     return { ...c, u: uv.u, v: uv.v }
   })
 
-  // Regionales geschwindigkeitsgewichtetes Mittel (staerkere offene Ozeanzellen dominieren)
+  const validOnly = cur.filter((c) => c.valid)
+  if (validOnly.length === 0) return cells
+
   let sumU = 0
   let sumV = 0
   let sumW = 0
-  for (const c of cur) {
-    const w = c.valid ? 0.25 + c.velocityKn : 0.1
+  for (const c of validOnly) {
+    const w = 0.25 + c.velocityKn
     sumU += c.u * w
     sumV += c.v * w
     sumW += w
@@ -636,9 +638,12 @@ export function smoothCurrentCells(cells: CurrentGridCell[], cols: number, rows:
   const meanU = sumW > 0 ? sumU / sumW : 0
   const meanV = sumW > 0 ? sumV / sumW : 0
 
-  // 2 Durchgaenge gewichtete 3x3-Vektor-Glaettung
+  // Bei kleinen 3x3-Regionalrastern leichtes regionales Mittel gegen Atoll-Rauschen; bei 5x5-Ozeanrastern lokal bleiben
+  const regionalBlend = cols <= 3 ? 0.30 : 0.08
+
   for (let pass = 0; pass < 2; pass++) {
     cur = cur.map((c, idx) => {
+      if (!c.valid) return c
       const r = Math.floor(idx / cols)
       const col = idx % cols
       let accU = 0
@@ -651,6 +656,7 @@ export function smoothCurrentCells(cells: CurrentGridCell[], cols: number, rows:
           const nc = col + dc
           if (nc < 0 || nc >= cols) continue
           const nb = cur[nr * cols + nc]
+          if (!nb.valid) continue
           const spatialW = dr === 0 && dc === 0 ? 1.8 : Math.abs(dr) + Math.abs(dc) === 1 ? 1.1 : 0.65
           const speedW = 0.35 + nb.velocityKn
           const w = spatialW * speedW
@@ -661,9 +667,8 @@ export function smoothCurrentCells(cells: CurrentGridCell[], cols: number, rows:
       }
       const localU = accW > 0 ? accU / accW : c.u
       const localV = accW > 0 ? accV / accW : c.v
-      // 35% regionales Mittel beimischen fuer physikalisch kohaerente Stroemung ohne Chaos-Wirbel
-      const u = localU * 0.65 + meanU * 0.35
-      const v = localV * 0.65 + meanV * 0.35
+      const u = localU * (1 - regionalBlend) + meanU * regionalBlend
+      const v = localV * (1 - regionalBlend) + meanV * regionalBlend
       return {
         ...c,
         u,
@@ -676,23 +681,27 @@ export function smoothCurrentCells(cells: CurrentGridCell[], cols: number, rows:
 
   return cur.map(({ u: _u, v: _v, ...rest }) => rest)
 }
-export async function fetchViewportCurrentGrid(bounds: {
-  south: number
-  west: number
-  north: number
-  east: number
-}): Promise<ViewportCurrentGrid> {
-  const cols = 3
-  const rows = 3
+export async function fetchViewportCurrentGrid(
+  bounds: {
+    south: number
+    west: number
+    north: number
+    east: number
+  },
+  opts?: { zoom?: number }
+): Promise<ViewportCurrentGrid> {
   const dLat = Math.max(0.06, bounds.north - bounds.south)
   const dLon = Math.max(0.06, bounds.east - bounds.west)
+  const isWide = (opts?.zoom != null && opts.zoom < 7) || dLat > 6 || dLon > 6
+  const cols = isWide ? 5 : 3
+  const rows = isWide ? 5 : 3
   const south = bounds.south
   const west = bounds.west
   const north = south + dLat
   const east = west + dLon
 
   const cacheKey =
-    GRID_CACHE_PREFIX +
+    GRID_CACHE_PREFIX + cols + 'x' + rows + ':' +
     [roundGridCoord(south), roundGridCoord(west), roundGridCoord(north), roundGridCoord(east)].join(',')
 
   const mem = memGridCache.get(cacheKey)
@@ -740,33 +749,10 @@ export async function fetchViewportCurrentGrid(bounds: {
       }
     })
 
-    const validCells = rawCells.filter((c) => c.valid)
-    const cells = rawCells.map((c) => {
-      if (c.valid || validCells.length === 0) return c
-      let sumU = 0
-      let sumV = 0
-      let sumW = 0
-      for (const vc of validCells) {
-        const dist2 = Math.pow(vc.lat - c.lat, 2) + Math.pow(vc.lon - c.lon, 2) + 1e-6
-        const w = 1 / dist2
-        const { u, v } = oceanDirToUV(vc.velocityKn, vc.directionDeg)
-        sumU += u * w
-        sumV += v * w
-        sumW += w
-      }
-      const u = sumU / sumW
-      const v = sumV / sumW
-      return {
-        lat: c.lat,
-        lon: c.lon,
-        velocityKn: Math.hypot(u, v),
-        directionDeg: uvToDirDeg(u, v),
-        valid: false,
-      }
-    })
-
-    const smoothedCells = smoothCurrentCells(cells, cols, rows)
-    const speeds = smoothedCells.map((c) => c.velocityKn).sort((a, b) => a - b)
+    // Landzellen (valid=false / null) STRIKT als Land behalten – niemals ueber Land auffuellen!
+    const smoothedCells = smoothCurrentCells(rawCells, cols, rows)
+    const validSmoothed = smoothedCells.filter((c) => c.valid)
+    const speeds = validSmoothed.map((c) => c.velocityKn).sort((a, b) => a - b)
     const maxKn = speeds.length ? speeds[speeds.length - 1] : 0
     const medianKn = speeds.length ? speeds[Math.floor(speeds.length / 2)] : 0
 
@@ -867,11 +853,12 @@ export async function fetchViewportCoastAndReefs(bounds: {
   }
 }
 
+/** Bilineare Interpolation nur ueber gueltige Wasserzellen – gibt null zurueck, wenn die Stelle auf Land liegt */
 export function sampleCurrentGridAt(
   grid: ViewportCurrentGrid,
   lat: number,
   lon: number
-): { u: number; v: number; speedKn: number; directionDeg: number } {
+): { u: number; v: number; speedKn: number; directionDeg: number } | null {
   const fx = Math.max(0, Math.min(1, (lon - grid.west) / Math.max(1e-6, grid.east - grid.west))) * (grid.cols - 1)
   const fy = Math.max(0, Math.min(1, (lat - grid.south) / Math.max(1e-6, grid.north - grid.south))) * (grid.rows - 1)
 
@@ -883,22 +870,41 @@ export function sampleCurrentGridAt(
   const ty = fy - r0
 
   const cell = (r: number, c: number) => grid.cells[r * grid.cols + c]
-  const uv00 = oceanDirToUV(cell(r0, c0).velocityKn, cell(r0, c0).directionDeg)
-  const uv10 = oceanDirToUV(cell(r0, c1).velocityKn, cell(r0, c1).directionDeg)
-  const uv01 = oceanDirToUV(cell(r1, c0).velocityKn, cell(r1, c0).directionDeg)
-  const uv11 = oceanDirToUV(cell(r1, c1).velocityKn, cell(r1, c1).directionDeg)
+  const cl00 = cell(r0, c0)
+  const cl10 = cell(r0, c1)
+  const cl01 = cell(r1, c0)
+  const cl11 = cell(r1, c1)
 
-  const bilerp = (a00: number, a10: number, a01: number, a11: number) =>
-    (a00 * (1 - tx) + a10 * tx) * (1 - ty) + (a01 * (1 - tx) + a11 * tx) * ty
+  // Naechste Zelle oder mehr als 1 Ecke auf Land -> Land (null)!
+  const nearest = cell(ty < 0.5 ? r0 : r1, tx < 0.5 ? c0 : c1)
+  if (!nearest?.valid) return null
+  const corners = [
+    { cl: cl00, w: (1 - tx) * (1 - ty) },
+    { cl: cl10, w: tx * (1 - ty) },
+    { cl: cl01, w: (1 - tx) * ty },
+    { cl: cl11, w: tx * ty },
+  ]
+  const invalidCount = corners.filter((x) => !x.cl?.valid).length
+  if (invalidCount > 1) return null
 
-  const u = bilerp(uv00.u, uv10.u, uv01.u, uv11.u)
-  const v = bilerp(uv00.v, uv10.v, uv01.v, uv11.v)
+  let sumU = 0
+  let sumV = 0
+  let sumW = 0
+  for (const { cl, w } of corners) {
+    if (!cl?.valid || w <= 0) continue
+    const uv = oceanDirToUV(cl.velocityKn, cl.directionDeg)
+    sumU += uv.u * w
+    sumV += uv.v * w
+    sumW += w
+  }
+  if (sumW <= 0) return null
+  const u = sumU / sumW
+  const v = sumV / sumW
   const speedKn = Math.hypot(u, v)
-  const directionDeg = speedKn > 0.001 ? uvToDirDeg(u, v) : cell(r0, c0).directionDeg
+  const directionDeg = speedKn > 0.001 ? uvToDirDeg(u, v) : nearest.directionDeg
 
   return { u, v, speedKn, directionDeg }
 }
-
 /** Ruhige, aquatische Strömungsfarbe (Meergrün/Cyan statt grellem Wind-Weiss) */
 export function currentStreamColor(speedKn: number, nightMode = false): string {
   if (nightMode) {
