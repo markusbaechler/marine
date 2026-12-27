@@ -1,0 +1,538 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowDownRight, ArrowUpRight, Compass, Navigation, Pencil, RefreshCw, Thermometer, Waves } from 'lucide-react'
+import { BottomSheet } from './BottomSheet'
+import { distNm, formatDistance, type LatLon } from '../lib/geo'
+import type { Lang } from '../lib/i18n'
+import { diveSiteTypeLabel, type DiveSite } from '../lib/diveSites'
+import {
+  cardinalDirection,
+  fetchSiteCurrentForecast,
+  getCurrentReport,
+  saveCurrentReport,
+  strengthMeta,
+  type CurrentStrength,
+  type SiteCurrentForecast,
+  type SkipperCurrentReport,
+} from '../lib/oceanCurrents'
+
+interface DiveConditionsSheetProps {
+  site: DiveSite | null
+  onClose: () => void
+  onAddToRoute: (site: DiveSite) => void
+  userPos?: LatLon | null
+  lang: Lang
+}
+
+const REPORT_DIRS: { labelDe: string; labelEn: string; deg: number }[] = [
+  { labelDe: 'N', labelEn: 'N', deg: 0 },
+  { labelDe: 'NO', labelEn: 'NE', deg: 45 },
+  { labelDe: 'O', labelEn: 'E', deg: 90 },
+  { labelDe: 'SO', labelEn: 'SE', deg: 135 },
+  { labelDe: 'S', labelEn: 'S', deg: 180 },
+  { labelDe: 'SW', labelEn: 'SW', deg: 225 },
+  { labelDe: 'W', labelEn: 'W', deg: 270 },
+  { labelDe: 'NW', labelEn: 'NW', deg: 315 },
+]
+
+const REPORT_STRENGTHS: CurrentStrength[] = ['weak', 'moderate', 'strong', 'very_strong']
+
+function formatDayPill(isoDate: string, idx: number, lang: Lang): { top: string; num: string } {
+  const num = isoDate.slice(8, 10)
+  if (idx === 0) return { top: lang === 'de' ? 'Heute' : 'Today', num }
+  const d = new Date(isoDate + 'T12:00:00')
+  const top = d.toLocaleDateString(lang === 'de' ? 'de-CH' : 'en-GB', { weekday: 'short' }).replace('.', '')
+  return { top, num }
+}
+
+function formatAge(ts: number, lang: Lang): string {
+  const mins = Math.max(0, Math.round((Date.now() - ts) / 60000))
+  if (mins < 2) return lang === 'de' ? 'gerade eben' : 'just now'
+  if (mins < 60) return lang === 'de' ? 'vor ' + mins + ' Min.' : mins + ' min ago'
+  const hrs = Math.round(mins / 60)
+  return lang === 'de' ? 'vor ' + hrs + ' Std.' : hrs + ' h ago'
+}
+
+export function DiveConditionsSheet({
+  site,
+  onClose,
+  onAddToRoute,
+  userPos,
+  lang,
+}: DiveConditionsSheetProps) {
+  const [forecast, setForecast] = useState<SiteCurrentForecast | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [selectedDayIdx, setSelectedDayIdx] = useState(0)
+  const [selectedHourOfDay, setSelectedHourOfDay] = useState<number | null>(null)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportStrength, setReportStrength] = useState<CurrentStrength>('moderate')
+  const [reportDir, setReportDir] = useState<number>(270)
+  const [ownReport, setOwnReport] = useState<SkipperCurrentReport | null>(null)
+
+  const load = (target: DiveSite, force = false) => {
+    setLoading(true)
+    setErr(null)
+    fetchSiteCurrentForecast(target.lat, target.lon, { force })
+      .then((data) => {
+        setForecast(data)
+        setSelectedDayIdx(0)
+        const curHour = Number(data.current.time.slice(11, 13))
+        setSelectedHourOfDay(Number.isFinite(curHour) ? curHour : 12)
+      })
+      .catch(() => {
+        setErr(lang === 'de' ? 'Meeresdaten momentan nicht erreichbar.' : 'Ocean data currently unavailable.')
+      })
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    if (!site) {
+      setForecast(null)
+      setReportOpen(false)
+      return
+    }
+    setOwnReport(getCurrentReport(site.id))
+    setReportOpen(false)
+    load(site, false)
+  }, [site?.id])
+
+  const selectedDay = forecast?.days[selectedDayIdx] ?? forecast?.days[0] ?? ''
+
+  const dayHours = useMemo(() => {
+    if (!forecast || !selectedDay) return []
+    return forecast.hourly.filter((p) => p.time.startsWith(selectedDay)).slice(0, 24)
+  }, [forecast, selectedDay])
+
+  const activeHourIdx = useMemo(() => {
+    if (!dayHours.length) return 0
+    if (selectedHourOfDay != null && selectedHourOfDay < dayHours.length) return selectedHourOfDay
+    return Math.min(12, dayHours.length - 1)
+  }, [dayHours, selectedHourOfDay])
+
+  const activePoint = useMemo(() => {
+    if (selectedDayIdx === 0 && selectedHourOfDay == null && forecast) {
+      return {
+        velocityKn: forecast.current.velocityKn,
+        velocityMs: forecast.current.velocityMs,
+        directionDeg: forecast.current.directionDeg,
+        strength: forecast.current.strength,
+        waveHeightM: forecast.waveHeightM,
+        sstC: forecast.sstC,
+        time: forecast.current.time,
+      }
+    }
+    const p = dayHours[activeHourIdx]
+    if (p) return p
+    if (forecast) {
+      return {
+        velocityKn: forecast.current.velocityKn,
+        velocityMs: forecast.current.velocityMs,
+        directionDeg: forecast.current.directionDeg,
+        strength: forecast.current.strength,
+        waveHeightM: forecast.waveHeightM,
+        sstC: forecast.sstC,
+        time: forecast.current.time,
+      }
+    }
+    return null
+  }, [forecast, dayHours, activeHourIdx, selectedDayIdx, selectedHourOfDay])
+
+  const dayExtrema = useMemo(() => {
+    if (!forecast || !selectedDay) return []
+    return forecast.tide.extremaByDay[selectedDay] ?? []
+  }, [forecast, selectedDay])
+
+  const distLabel = useMemo(() => {
+    if (!site || !userPos) return ''
+    const nm = distNm(userPos, { lat: site.lat, lon: site.lon })
+    return ' · ' + formatDistance(nm, 'sea')
+  }, [site, userPos])
+
+  if (!site) return null
+
+  const meta = activePoint ? strengthMeta(activePoint.strength, lang) : strengthMeta('weak', lang)
+  const dirCard = activePoint ? cardinalDirection(activePoint.directionDeg, lang) : '–'
+  const trendLabel =
+    forecast?.flowTrend === 'increasing'
+      ? lang === 'de' ? 'Nimmt zu' : 'Increasing'
+      : forecast?.flowTrend === 'decreasing'
+        ? lang === 'de' ? 'Lässt nach' : 'Easing'
+        : lang === 'de' ? 'Hält an' : 'Holds'
+
+  const tideStateLabel =
+    forecast?.tide.state === 'rising'
+      ? lang === 'de' ? 'Steigend' : 'Rising'
+      : forecast?.tide.state === 'falling'
+        ? lang === 'de' ? 'Fallend' : 'Falling'
+        : lang === 'de' ? 'Stillwasser' : 'Slack'
+
+  // SVG Chart Geometrie
+  const W = 336
+  const H = 124
+  const PAD_X = 6
+  const PAD_TOP = 22
+  const PAD_BOT = 16
+  const plotW = W - PAD_X * 2
+  const plotH = H - PAD_TOP - PAD_BOT
+  const maxKn = Math.max(1.5, ...dayHours.map((p) => p.velocityKn))
+  const mslVals = dayHours.map((p) => p.seaLevelM).filter((v): v is number => v != null)
+  const minMsl = mslVals.length ? Math.min(...mslVals) : 0
+  const maxMsl = mslVals.length ? Math.max(...mslVals) : 1
+  const mslSpan = Math.max(0.1, maxMsl - minMsl)
+  const barStep = dayHours.length ? plotW / dayHours.length : plotW / 24
+  const barW = Math.max(4, barStep - 3)
+
+  const tideCurvePath = (() => {
+    const pts: { x: number; y: number }[] = []
+    dayHours.forEach((p, i) => {
+      if (p.seaLevelM == null) return
+      const x = PAD_X + i * barStep + barStep / 2
+      const y = PAD_TOP + plotH - ((p.seaLevelM - minMsl) / mslSpan) * (plotH - 8) - 4
+      pts.push({ x, y })
+    })
+    if (pts.length < 2) return ''
+    return pts.map((pt, idx) => (idx === 0 ? 'M ' : 'L ') + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1)).join(' ')
+  })()
+
+  const handleSaveReport = () => {
+    const saved = saveCurrentReport(site.id, reportStrength, reportDir)
+    setOwnReport(saved)
+    setReportOpen(false)
+  }
+
+  return (
+    <BottomSheet
+      open={!!site}
+      onClose={onClose}
+      title={site.name}
+      subtitle={site.region + ' · ' + diveSiteTypeLabel(site.siteType, lang) + ' · ' + site.depthRange + distLabel}
+      headerAction={
+        <button
+          type="button"
+          onClick={() => load(site, true)}
+          aria-label={lang === 'de' ? 'Aktualisieren' : 'Refresh'}
+          className="grid size-10 place-items-center rounded-full border border-line bg-surface-2 text-ink"
+        >
+          <RefreshCw className={'size-4' + (loading ? ' animate-spin' : '')} />
+        </button>
+      }
+    >
+      <div className="space-y-4" data-testid="dive-conditions-sheet">
+        {loading && !forecast && (
+          <div className="rounded-3xl border border-line bg-surface-2 p-6 text-center text-sm text-muted">
+            {lang === 'de' ? 'Lade Unterwasserströmungen & Gezeiten…' : 'Loading ocean currents & tides…'}
+          </div>
+        )}
+
+        {err && !forecast && (
+          <div className="rounded-3xl border border-[var(--bad-line)] bg-[var(--bad-bg)] p-4 text-sm font-medium text-[var(--bad-ink)]">
+            {err}
+          </div>
+        )}
+
+        {forecast && activePoint && (
+          <>
+            {/* Hero Current Card (Kompass + Staerke) */}
+            <div className="flex items-center gap-4 rounded-3xl border border-line bg-surface-2 p-4 shadow-xs">
+              {/* Kompass-Rose mit rotierendem Stroemungspfeil */}
+              <div className="relative grid size-24 shrink-0 place-items-center">
+                <svg viewBox="0 0 100 100" className="size-24" aria-hidden="true">
+                  <circle cx="50" cy="50" r="45" fill="var(--surface)" stroke="var(--line)" strokeWidth="2" />
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="var(--line)" strokeWidth="1" strokeDasharray="2 3" opacity="0.7" />
+                  <text x="50" y="15" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">N</text>
+                  <text x="88" y="53" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">{lang === 'de' ? 'O' : 'E'}</text>
+                  <text x="50" y="92" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">S</text>
+                  <text x="12" y="53" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--muted)">W</text>
+                  <g transform={'rotate(' + Math.round(activePoint.directionDeg) + ' 50 50)'}>
+                    <path
+                      d="M50 22 L62 46 L54 46 L54 74 L46 74 L46 46 L38 46 Z"
+                      fill={meta.color}
+                      stroke="var(--ink)"
+                      strokeOpacity="0.18"
+                      strokeWidth="1"
+                    />
+                  </g>
+                </svg>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-display text-2xl font-bold leading-none" style={{ color: meta.color }}>
+                    {meta.label}
+                  </span>
+                  <span className="rounded-full bg-surface px-2 py-0.5 font-mono-num text-[11px] font-semibold text-muted">
+                    {activePoint.time.slice(11, 16)}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-sm font-semibold text-ink">
+                  {lang === 'de' ? 'Strömung Richtung ' : 'Flow toward '}
+                  <span className="font-bold">{dirCard}</span>
+                  <span className="font-mono-num text-muted"> ({Math.round(activePoint.directionDeg)}°)</span>
+                </div>
+                <div className="mt-1 font-mono-num text-xs font-medium text-muted">
+                  {activePoint.velocityKn.toFixed(1)} kn · {activePoint.velocityMs.toFixed(2)} m/s
+                </div>
+                <div className="mt-1.5 text-[10px] text-muted">
+                  {forecast.source} · {formatAge(forecast.fetchedAt, lang)}
+                </div>
+              </div>
+            </div>
+
+            {/* 2x2 Konditions-Leiste */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                  {lang === 'de' ? 'Gezeiten' : 'Tide'}
+                </div>
+                <div className="mt-0.5 flex items-center gap-1 text-sm font-bold text-ink">
+                  <span>{tideStateLabel}</span>
+                  {forecast.tide.state === 'rising' && <ArrowUpRight className="size-4 text-teal" />}
+                  {forecast.tide.state === 'falling' && <ArrowDownRight className="size-4 text-warn" />}
+                </div>
+                <div className="mt-0.5 font-mono-num text-[11px] text-muted">
+                  {forecast.tide.state === 'rising' && forecast.tide.nextHigh
+                    ? (lang === 'de' ? 'Hoch ' : 'High ') + forecast.tide.nextHigh.hourLabel
+                    : forecast.tide.nextLow
+                      ? (lang === 'de' ? 'Tief ' : 'Low ') + forecast.tide.nextLow.hourLabel
+                      : '–'}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                  {lang === 'de' ? 'Verlauf' : 'Flow next'}
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-ink">
+                  <Compass className="size-4 text-accent" />
+                  <span>{trendLabel}</span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-muted">
+                  {lang === 'de' ? 'Nächste 6–9 Std.' : 'Next 6–9 hrs'}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                  {lang === 'de' ? 'Wassertemp.' : 'Water temp'}
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5 font-mono-num text-sm font-bold text-ink">
+                  <Thermometer className="size-4 text-teal" />
+                  <span>{activePoint.sstC != null ? activePoint.sstC.toFixed(1) + ' °C' : '–'}</span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                  {lang === 'de' ? 'Welle' : 'Waves'}
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5 font-mono-num text-sm font-bold text-ink">
+                  <Waves className="size-4 text-accent" />
+                  <span>{activePoint.waveHeightM != null ? activePoint.waveHeightM.toFixed(1) + ' m' : '–'}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 5-Tage-Auswahl + Gezeitenkurve & 24h-Stroemungsbalken */}
+            <div className="rounded-3xl border border-line bg-surface-2 p-3.5">
+              <div className="grid grid-cols-5 gap-1.5" role="tablist" aria-label={lang === 'de' ? '5-Tage-Vorschau' : '5-day forecast'}>
+                {forecast.days.map((day, idx) => {
+                  const pill = formatDayPill(day, idx, lang)
+                  const active = idx === selectedDayIdx
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setSelectedDayIdx(idx)
+                        setSelectedHourOfDay(idx === 0 ? Number(forecast.current.time.slice(11, 13)) : 12)
+                      }}
+                      className={
+                        'flex flex-col items-center rounded-2xl py-1.5 text-center transition-colors ' +
+                        (active ? 'bg-accent text-[var(--accent-fg)] shadow-xs' : 'bg-surface text-ink')
+                      }
+                    >
+                      <span className="text-[10px] font-semibold leading-tight">{pill.top}</span>
+                      <span className="font-mono-num text-xs font-bold">{pill.num}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Kombiniertes SVG: 24h-Stroemungsbalken + Gezeitenkurve */}
+              <div className="mt-3">
+                <svg viewBox={'0 0 ' + W + ' ' + H} className="h-32 w-full select-none" role="img" aria-label={lang === 'de' ? 'Gezeiten- und Strömungsverlauf' : 'Tide and current chart'}>
+                  {/* 24 Stuendliche Balken */}
+                  {dayHours.map((p, i) => {
+                    const x = PAD_X + i * barStep + (barStep - barW) / 2
+                    const barH = Math.max(8, (p.velocityKn / maxKn) * (plotH - 6))
+                    const y = PAD_TOP + plotH - barH
+                    const isSel = i === activeHourIdx
+                    const bm = strengthMeta(p.strength, lang)
+                    return (
+                      <g key={p.time} onClick={() => setSelectedHourOfDay(i)} style={{ cursor: 'pointer' }}>
+                        <rect
+                          x={x}
+                          y={y}
+                          width={barW}
+                          height={barH}
+                          rx="3"
+                          fill={bm.color}
+                          fillOpacity={isSel ? 0.95 : 0.42}
+                          stroke={isSel ? 'var(--ink)' : 'none'}
+                          strokeWidth={isSel ? 1.5 : 0}
+                        />
+                      </g>
+                    )
+                  })}
+
+                  {/* Gezeitenkurve */}
+                  {tideCurvePath && (
+                    <path
+                      d={tideCurvePath}
+                      fill="none"
+                      stroke="var(--ink)"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.85"
+                    />
+                  )}
+
+                  {/* Punkt auf der Gezeitenkurve fuer aktive Stunde */}
+                  {dayHours[activeHourIdx]?.seaLevelM != null && (
+                    <circle
+                      cx={PAD_X + activeHourIdx * barStep + barStep / 2}
+                      cy={PAD_TOP + plotH - ((dayHours[activeHourIdx].seaLevelM! - minMsl) / mslSpan) * (plotH - 8) - 4}
+                      r="4"
+                      fill="var(--surface)"
+                      stroke="var(--ink)"
+                      strokeWidth="2"
+                    />
+                  )}
+
+                  {/* H / L Marker */}
+                  {dayExtrema.slice(0, 4).map((ex) => {
+                    const hr = Number(ex.hourLabel.slice(0, 2))
+                    const x = Math.max(26, Math.min(W - 26, PAD_X + hr * barStep + barStep / 2))
+                    const y = ex.type === 'H' ? 12 : H - 3
+                    return (
+                      <text
+                        key={ex.time}
+                        x={x}
+                        y={y}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fontWeight="700"
+                        fill="var(--ink)"
+                      >
+                        {ex.type + ' ' + ex.hourLabel}
+                      </text>
+                    )
+                  })}
+                </svg>
+                <div className="mt-1 flex items-center justify-between text-[10px] text-muted">
+                  <span>{lang === 'de' ? 'Balken: Strömung · Linie: Gezeiten' : 'Bars: current · Line: tide'}</span>
+                  <span>{lang === 'de' ? 'Balken antippen für Details' : 'Tap a bar for hour details'}</span>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Eigene lokale Skipper-Meldung */}
+        {ownReport && (
+          <div className="rounded-2xl border border-[var(--info-line)] bg-[var(--info-bg)] px-3.5 py-2.5 text-xs text-[var(--info-ink)]">
+            <span className="font-bold">{lang === 'de' ? 'Eigene Meldung: ' : 'Your report: '}</span>
+            {strengthMeta(ownReport.strength, lang).label} · {lang === 'de' ? 'Richtung ' : 'toward '}
+            {cardinalDirection(ownReport.directionDeg, lang)} ({formatAge(ownReport.reportedAt, lang)})
+          </div>
+        )}
+
+        {/* Kurzinfo zum Tauchplatz */}
+        <p className="text-xs leading-relaxed text-muted">
+          {lang === 'de' ? site.noteDe : site.noteEn}
+        </p>
+
+        {/* Inline-Formular fuer eigene Stroemungsmeldung */}
+        {reportOpen && (
+          <div className="space-y-3 rounded-3xl border border-line bg-surface-2 p-3.5">
+            <div className="text-xs font-bold uppercase tracking-wider text-muted">
+              {lang === 'de' ? 'Aktuelle Strömung vor Ort melden' : 'Report live current on site'}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {REPORT_STRENGTHS.map((st) => {
+                const sm = strengthMeta(st, lang)
+                const on = reportStrength === st
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setReportStrength(st)}
+                    className={'min-h-9 rounded-xl border px-2.5 text-xs font-bold ' + (on ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface text-ink')}
+                  >
+                    {sm.label}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {REPORT_DIRS.map((d) => {
+                const on = reportDir === d.deg
+                return (
+                  <button
+                    key={d.deg}
+                    type="button"
+                    onClick={() => setReportDir(d.deg)}
+                    className={'min-h-9 rounded-xl border text-xs font-bold ' + (on ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]' : 'border-line bg-surface text-ink')}
+                  >
+                    {lang === 'de' ? d.labelDe : d.labelEn}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleSaveReport}
+                className="min-h-10 flex-1 rounded-xl bg-accent px-4 text-xs font-bold text-[var(--accent-fg)]"
+              >
+                {lang === 'de' ? 'Meldung speichern' : 'Save report'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                className="min-h-10 rounded-xl border border-line bg-surface px-4 text-xs font-semibold text-ink"
+              >
+                {lang === 'de' ? 'Abbrechen' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Aktions-Buttons unten */}
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => setReportOpen((v) => !v)}
+            data-testid="dive-report-current"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface-2 px-3 text-xs font-bold text-ink transition-transform active:scale-[0.98]"
+          >
+            <Pencil className="size-4 text-teal" />
+            <span>{lang === 'de' ? 'Strömung melden' : 'Report current'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onAddToRoute(site)}
+            data-testid="dive-add-to-route"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent px-3 text-xs font-bold text-[var(--accent-fg)] shadow-xs transition-transform active:scale-[0.98]"
+          >
+            <Navigation className="size-4" />
+            <span>{lang === 'de' ? 'Als Ziel zur Route' : 'Boat route'}</span>
+          </button>
+        </div>
+      </div>
+    </BottomSheet>
+  )
+}

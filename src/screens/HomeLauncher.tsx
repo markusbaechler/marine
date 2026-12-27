@@ -37,6 +37,7 @@ const PWA_DISMISS_KEY = 'marine:pwa-dismissed-v1'
 
 const SEA_SPOT_NAMES: { label: string; lat: number; lon: number }[] = [
   { label: 'Elba · Mittelmeer', lat: 42.814, lon: 10.331 },
+  { label: 'Malediven · South Ari Atoll', lat: 3.56, lon: 72.93 },
   { label: 'Palma · Balearen', lat: 39.55, lon: 2.63 },
   { label: 'Korsika · Bonifacio', lat: 41.387, lon: 9.159 },
   { label: 'Split · Adria', lat: 43.508, lon: 16.44 },

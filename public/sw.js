@@ -1,5 +1,5 @@
-// Service Worker für marine.mb73.ch (Offline App-Shell v31 + Offline-Paket + Seekarten-Kachel-Cache)
-const SHELL = 'marine-shell-v31';
+// Service Worker für marine.mb73.ch (Offline App-Shell v32 + Offline-Paket + Seekarten-Kachel-Cache)
+const SHELL = 'marine-shell-v32';
 const TILES = 'marine-tiles-v1';
 const OFFLINE_TILES = 'marine-offline-tiles-v1';
 const MAX_TILES = 4000;

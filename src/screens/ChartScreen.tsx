@@ -35,6 +35,16 @@ import {
 } from 'lucide-react'
 import { BottomSheet } from '../components/BottomSheet'
 import { OfflinePackCard } from '../components/OfflinePackCard'
+import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
+import { CURATED_DIVE_SITES, fetchOverpassDiveSites, searchDiveSites, type DiveSite } from '../lib/diveSites'
+import {
+  classifyCurrentStrength,
+  currentStreamColor,
+  fetchViewportCurrentGrid,
+  sampleCurrentGridAt,
+  strengthMeta,
+  type ViewportCurrentGrid,
+} from '../lib/oceanCurrents'
 import { fetchOverpassSeaPois, formatPoiDistance, LAGO_SHORE_RULE, LAGO_SKIPPER_POIS, SEA_SKIPPER_POIS, windShelterHint, type SkipperPoi } from '../lib/skipperPois'
 import { buildTripLogbookPrefill, formatElapsed } from '../lib/tripHelpers'
 import { fetchWind, type WindNow } from '../lib/liveData'
@@ -162,7 +172,7 @@ function loadSeascapeStyle(safety: number): Promise<maplibregl.StyleSpecificatio
   }
   return pr
 }
-const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'route-legs', 'approach', 'cog-vector', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais']
+const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'route-legs', 'approach', 'cog-vector', 'anchor-ring', 'anchor-trail', 'pois', 'zones', 'ais', 'dive-sites']
 
 /** Standard-Start Meer: Elba · Mittelmeer */
 const SEA_START: LatLon = { lat: 42.814, lon: 10.331 }
@@ -232,6 +242,33 @@ const VESSEL_CATEGORIES: VesselCategory[] = [
   'aton',
   'other',
 ]
+
+/** Erzeugt einen scharfen Strömungspfeil (nach oben = 0° Nord, wird per icon-rotate gedreht) */
+function createDiveArrowIcon(fillColor: string): { width: number; height: number; data: Uint8Array } {
+  const size = 44
+  const c = document.createElement('canvas')
+  c.width = size
+  c.height = size
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, size, size)
+  ctx.fillStyle = fillColor
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)'
+  ctx.lineWidth = 2
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(22, 8)
+  ctx.lineTo(32, 24)
+  ctx.lineTo(25.5, 24)
+  ctx.lineTo(25.5, 35)
+  ctx.lineTo(18.5, 35)
+  ctx.lineTo(18.5, 24)
+  ctx.lineTo(12, 24)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  const img = ctx.getImageData(0, 0, size, size)
+  return { width: size, height: size, data: new Uint8Array(img.data.buffer) }
+}
 
 /** Erzeugt scharfe, vor-eingefärbte Non-SDF Schiffspfeile mit Kontrast-Umrandung für Tag & Nacht */
 function createShipIcon(
@@ -325,6 +362,7 @@ export function ChartScreen({
   const t = I18N[lang]
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const windCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const currentCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const precipCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const onChartViewChangeRef = useRef(onChartViewChange)
@@ -384,7 +422,16 @@ export function ChartScreen({
     pois: true,
     seaPois: true,
     zones: true,
+    currents: false,
+    diveSites: true,
   })
+  const [currentGrid, setCurrentGrid] = useState<ViewportCurrentGrid | null>(null)
+  const currentGridRef = useRef<ViewportCurrentGrid | null>(null)
+  currentGridRef.current = currentGrid
+  const [selectedDiveSite, setSelectedDiveSite] = useState<DiveSite | null>(null)
+  const [overpassDiveSites, setOverpassDiveSites] = useState<DiveSite[]>([])
+  const overpassDiveSitesRef = useRef<DiveSite[]>([])
+  overpassDiveSitesRef.current = overpassDiveSites
   const [selectedSkipperPoi, setSelectedSkipperPoi] = useState<SkipperPoi | null>(null)
   const [overpassPois, setOverpassPois] = useState<SkipperPoi[]>([])
   const overpassPoisRef = useRef<SkipperPoi[]>([])
@@ -591,6 +638,12 @@ export function ChartScreen({
       }
       if (!map.hasImage('ais-stale')) {
         map.addImage('ais-stale', createShipIcon('#94a3b8', 'vessel'), { pixelRatio: 2 })
+      }
+      for (const st of ['weak', 'moderate', 'strong', 'very_strong'] as const) {
+        const id = 'dive-arrow-' + st
+        if (!map.hasImage(id)) {
+          map.addImage(id, createDiveArrowIcon(strengthMeta(st, 'de').color), { pixelRatio: 2 })
+        }
       }
 
       // Basiskarten: Esri Ozean-Bathymetrie / Esri Satellit + OpenSeaMap-Seezeichen (unter allen Overlays)
@@ -802,6 +855,41 @@ export function ChartScreen({
           'circle-color': ['get', 'color'],
           'circle-stroke-width': 2,
           'circle-stroke-color': '#ffffff',
+        },
+      })
+
+      // Tauchplaetze im Meer: dunkler Ring in Stroemungsfarbe + gedrehter Stroemungspfeil + Name ab Zoom 11.5
+      map.addLayer({
+        id: 'dive-sites-circle',
+        type: 'circle',
+        source: 'dive-sites',
+        paint: {
+          'circle-radius': 14,
+          'circle-color': 'rgba(15, 23, 42, 0.76)',
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': ['get', 'ring'],
+        },
+      })
+      map.addLayer({
+        id: 'dive-sites-symbol',
+        type: 'symbol',
+        source: 'dive-sites',
+        layout: {
+          'icon-image': ['get', 'icon'],
+          'icon-size': 0.85,
+          'icon-rotate': ['get', 'dir'],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'text-field': ['step', ['zoom'], '', 11.5, ['get', 'name']],
+          'text-size': 11.5,
+          'text-offset': [0, 1.85],
+          'text-optional': true,
+        },
+        paint: {
+          'text-color': '#ffffff',
+          'text-halo-color': '#0f172a',
+          'text-halo-width': 2,
         },
       })
 
@@ -1095,6 +1183,185 @@ export function ChartScreen({
     }
   }, [mapReady, visible, layers.wind, hasWxGrid])
 
+  // Unterwasserstroemungs-Raster im Meer abrufen (Open-Meteo Marine Batch, 30-Min-Cache)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !visible || revier !== 'sea' || (!layers.currents && !layers.diveSites)) return
+    let cancelled = false
+    let timer: number | undefined
+    const load = () => {
+      const b = map.getBounds()
+      fetchViewportCurrentGrid({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() })
+        .then((g) => {
+          if (!cancelled) setCurrentGrid(g)
+        })
+        .catch(() => undefined)
+    }
+    const schedule = () => {
+      if (timer) window.clearTimeout(timer)
+      timer = window.setTimeout(load, 550)
+    }
+    load()
+    map.on('moveend', schedule)
+    return () => {
+      cancelled = true
+      if (timer) window.clearTimeout(timer)
+      map.off('moveend', schedule)
+    }
+  }, [mapReady, visible, revier, layers.currents, layers.diveSites])
+
+  // Optionaler OSM-Overpass-Abruf fuer weitere Tauchplaetze weltweit (gecacht)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !visible || revier !== 'sea' || !layers.diveSites) return
+    let cancelled = false
+    let timer: number | undefined
+    const load = () => {
+      if (map.getZoom() < 9.5) return
+      const b = map.getBounds()
+      fetchOverpassDiveSites({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() })
+        .then((sites) => {
+          if (!cancelled && sites.length) setOverpassDiveSites(sites)
+        })
+        .catch(() => undefined)
+    }
+    const schedule = () => {
+      if (timer) window.clearTimeout(timer)
+      timer = window.setTimeout(load, 900)
+    }
+    schedule()
+    map.on('moveend', schedule)
+    return () => {
+      cancelled = true
+      if (timer) window.clearTimeout(timer)
+      map.off('moveend', schedule)
+    }
+  }, [mapReady, visible, revier, layers.diveSites])
+
+  // GeoJSON-Daten fuer Tauchplaetze inkl. Live-Stroemungsrichtung & Staerke-Ring
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    const src = map.getSource('dive-sites') as maplibregl.GeoJSONSource | undefined
+    if (!src) return
+    if (revier !== 'sea' || !layers.diveSites) {
+      src.setData({ type: 'FeatureCollection', features: [] })
+      return
+    }
+    const seen = new Set<string>()
+    const features: GeoJSON.Feature[] = []
+    for (const site of [...CURATED_DIVE_SITES, ...overpassDiveSites]) {
+      const k = site.name.toLowerCase()
+      if (seen.has(k)) continue
+      seen.add(k)
+      const sample = currentGrid ? sampleCurrentGridAt(currentGrid, site.lat, site.lon) : null
+      const spd = sample ? sample.speedKn : 0.5
+      const dir = sample ? sample.directionDeg : 270
+      const st = classifyCurrentStrength(spd)
+      const meta = strengthMeta(st, 'de')
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [site.lon, site.lat] },
+        properties: {
+          id: site.id,
+          name: site.name,
+          dir: Math.round(dir),
+          ring: meta.ringColor,
+          icon: 'dive-arrow-' + st,
+        },
+      })
+    }
+    src.setData({ type: 'FeatureCollection', features })
+  }, [mapReady, revier, layers.diveSites, currentGrid, overpassDiveSites])
+
+  // Animierte Unterwasserstroemungs-Partikelspuren (Streamlines) auf der Meer-Karte
+  const hasCurrentGrid = currentGrid != null
+  useEffect(() => {
+    const canvas = currentCanvasRef.current
+    const map = mapRef.current
+    if (!canvas || !map || !mapReady || !visible || revier !== 'sea' || !layers.currents || !hasCurrentGrid) {
+      if (canvas) {
+        const ctx = canvas.getContext('2d')
+        ctx?.clearRect(0, 0, canvas.width, canvas.height)
+      }
+      return
+    }
+
+    const resize = () => {
+      const rect = map.getContainer().getBoundingClientRect()
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr))
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr))
+      const ctx = canvas.getContext('2d')
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
+    resize()
+    map.on('resize', resize)
+
+    const count = 210
+    const initRect = map.getContainer().getBoundingClientRect()
+    const particles = Array.from({ length: count }, () => ({
+      x: Math.random() * Math.max(1, initRect.width),
+      y: Math.random() * Math.max(1, initRect.height),
+      age: Math.floor(Math.random() * 55),
+    }))
+
+    let raf = 0
+    const ctx = canvas.getContext('2d')!
+    const clearOnMove = () => {
+      const w = map.getContainer().clientWidth
+      const h = map.getContainer().clientHeight
+      ctx.clearRect(0, 0, w, h)
+    }
+    map.on('movestart', clearOnMove)
+
+    const frame = () => {
+      const grid = currentGridRef.current
+      const w = map.getContainer().clientWidth
+      const h = map.getContainer().clientHeight
+      const isNight = document.documentElement.dataset.mode === 'night'
+      if (grid && w > 0 && h > 0) {
+        ctx.globalCompositeOperation = 'destination-in'
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.89)'
+        ctx.fillRect(0, 0, w, h)
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.lineWidth = 1.75
+        ctx.lineCap = 'round'
+
+        for (const p of particles) {
+          const ll = map.unproject([p.x, p.y])
+          const s = sampleCurrentGridAt(grid, ll.lat, ll.lng)
+          const spdBoost = Math.max(0.45, Math.min(2.6, s.speedKn * 1.45))
+          const mag = Math.max(0.001, s.speedKn)
+          const nx = p.x + (s.u / mag) * spdBoost * 1.35
+          const ny = p.y - (s.v / mag) * spdBoost * 1.35
+          ctx.strokeStyle = currentStreamColor(s.speedKn, isNight)
+          ctx.beginPath()
+          ctx.moveTo(p.x, p.y)
+          ctx.lineTo(nx, ny)
+          ctx.stroke()
+
+          p.x = nx
+          p.y = ny
+          p.age += 1
+          if (p.age > 55 || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
+            p.x = Math.random() * w
+            p.y = Math.random() * h
+            p.age = 0
+          }
+        }
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      map.off('resize', resize)
+      map.off('movestart', clearOnMove)
+    }
+  }, [mapReady, visible, revier, layers.currents, hasCurrentGrid])
+
   // Precipitation & Clouds Canvas Overlay (updates smoothly on move & moveend)
   useEffect(() => {
     const canvas = precipCanvasRef.current
@@ -1199,6 +1466,21 @@ export function ChartScreen({
         if (v) {
           setSelectedVessel(v)
           setSelectedPoi(null)
+          setSelectedSeamark(null)
+          return
+        }
+      }
+
+      // Tauchplatz-Tap (oeffnet Tauchbedingungen-Sheet)
+      const diveHit = map.queryRenderedFeatures(e.point, { layers: ['dive-sites-circle', 'dive-sites-symbol'] })
+      if (diveHit.length) {
+        const id = String(diveHit[0].properties?.id ?? '')
+        const ds = CURATED_DIVE_SITES.find((s) => s.id === id) ?? overpassDiveSitesRef.current.find((s) => s.id === id)
+        if (ds) {
+          setSelectedDiveSite(ds)
+          setSelectedSkipperPoi(null)
+          setSelectedPoi(null)
+          setSelectedVessel(null)
           setSelectedSeamark(null)
           return
         }
@@ -2087,12 +2369,25 @@ export function ChartScreen({
       setSearchResults([])
       return
     }
+    const diveMatches: GeocodeResult[] =
+      revierRef.current === 'sea'
+        ? searchDiveSites(q, 5).map((s) => ({
+            name: s.name + ' · ' + s.region,
+            lat: s.lat,
+            lon: s.lon,
+          }))
+        : []
     try {
-      const res = await geocodeSearch(q)
-      setSearchResults(res)
-      if (!res.length) setSearchErr('Keine Treffer gefunden.')
+      const geoRes = await geocodeSearch(q)
+      const combined = [...diveMatches, ...geoRes]
+      setSearchResults(combined)
+      if (!combined.length) setSearchErr('Keine Treffer gefunden.')
     } catch {
-      setSearchErr('Suche fehlgeschlagen.')
+      if (diveMatches.length) {
+        setSearchResults(diveMatches)
+      } else {
+        setSearchErr('Suche fehlgeschlagen.')
+      }
     }
   }
 
@@ -2476,6 +2771,7 @@ export function ChartScreen({
       )}
       <canvas ref={precipCanvasRef} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
       <canvas ref={windCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
+      <canvas ref={currentCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
 
       {/* Center crosshair when Drop-Waypoint mode or Route panel is open */}
       {(dropWaypointMode || panel === 'route') && (
@@ -2766,6 +3062,29 @@ export function ChartScreen({
             <button type="button" onClick={() => setGpsMsgDismissed(true)} aria-label={t.close} className="grid size-8 shrink-0 place-items-center rounded-full text-muted">
               <X className="size-4" />
             </button>
+          </div>
+        )}
+
+        {/* Kompakte Stroemungs-Badge auf der Meer-Karte (wie Screenshot 2) */}
+        {revier === 'sea' && layers.currents && currentGrid && (
+          <div className="flex justify-end">
+            {(() => {
+              const st = classifyCurrentStrength(currentGrid.maxKn)
+              const sm = strengthMeta(st, lang)
+              return (
+                <button
+                  type="button"
+                  onClick={() => setPanel('layers')}
+                  data-testid="current-strength-pill"
+                  style={{ backgroundColor: sm.pillBg, color: sm.pillText }}
+                  className="pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md transition-transform active:scale-95"
+                >
+                  <span className="h-3 w-1 rounded-full" style={{ backgroundColor: sm.color }} />
+                  <span>{sm.label}</span>
+                  <span className="font-mono-num opacity-90">· {currentGrid.maxKn.toFixed(1)} kn</span>
+                </button>
+              )
+            })()}
           </div>
         )}
 
@@ -3451,7 +3770,11 @@ export function ChartScreen({
                         ['pois', 'Tank, Steg & POIs', MapPin],
                         ['zones', '300-m-Uferzone', Anchor],
                       ]
-                    : [['seaPois', 'Buchten & Häfen', Anchor]]),
+                    : [
+                        ['currents', lang === 'de' ? 'Strömungen' : 'Currents', Waves],
+                        ['diveSites', lang === 'de' ? 'Tauchplätze' : 'Dive sites', Compass],
+                        ['seaPois', lang === 'de' ? 'Buchten & Häfen' : 'Bays & Harbours', Anchor],
+                      ]),
                 ] as [keyof typeof layers, string, typeof Wind][]
               ).map(([key, label, Icon]) => {
                 const on = layers[key]
@@ -3974,6 +4297,18 @@ export function ChartScreen({
           </div>
         )}
       </BottomSheet>
+      {/* Tauchbedingungen-Sheet (Unterwasserstroemungen, Gezeitenkurve, 5-Tage-Vorschau) */}
+      <DiveConditionsSheet
+        site={selectedDiveSite}
+        onClose={() => setSelectedDiveSite(null)}
+        onAddToRoute={(site) => {
+          onChangeWaypoints(appendWaypoint(waypoints, site.lat, site.lon, site.name))
+          setSelectedDiveSite(null)
+        }}
+        userPos={fix}
+        lang={lang}
+      />
+
       {/* Detail Popups for POI / AIS Vessel / Seamark */}
       {(selectedPoi || selectedVessel || selectedSeamark) && (
         <div className="absolute top-20 right-3 left-3 z-20 mx-auto max-w-sm rounded-2xl border border-line bg-surface/98 p-4 text-xs shadow-2xl backdrop-blur-xl">
