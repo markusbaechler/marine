@@ -78,6 +78,14 @@ export interface ViewportCurrentGrid {
   fetchedAt: number
   maxKn: number
   medianKn: number
+  /** 48 stuendliche Zeitstempel (ISO, lokale Zeitzone) */
+  hours?: string[]
+  /** Pro Stunde (0..47) rohe Gitterzellen (valid=false fuer Land bleibt strikt erhalten) */
+  hourlyCells?: CurrentGridCell[][]
+  /** Stuendlicher Wasserstand (MSL m) am Kartenmittelpunkt */
+  centerSeaLevelM?: (number | null)[]
+  /** Stuendliche Wellenhoehe (m) am Kartenmittelpunkt */
+  centerWaveM?: (number | null)[]
 }
 
 export interface SkipperCurrentReport {
@@ -116,7 +124,7 @@ export interface DynamicDivePlan {
 const CACHE_TTL_MS = 30 * 60 * 1000
 const COAST_TTL_MS = 24 * 60 * 60 * 1000
 const SITE_CACHE_PREFIX = 'marine:current-site-v2:'
-const GRID_CACHE_PREFIX = 'marine:current-grid-v1:'
+const GRID_CACHE_PREFIX = 'marine:current-grid-v2:'
 const COAST_CACHE_PREFIX = 'marine:coast-reef-v1:'
 const REPORTS_KEY = 'marine:dive-current-reports-v1'
 
@@ -688,6 +696,58 @@ export function smoothCurrentCells(cells: CurrentGridCell[], cols: number, rows:
 
   return cur.map(({ u: _u, v: _v, ...rest }) => rest)
 }
+const smoothedHourMemo = new WeakMap<ViewportCurrentGrid, Map<number, CurrentGridCell[]>>()
+
+/** Liefert die geglaetteten Gitterzellen fuer Stunde hourIndex (0..47), memoisiert und strikt ohne Land-Auffuellung */
+export function getSmoothedCellsForHour(grid: ViewportCurrentGrid, hourIndex = 0): CurrentGridCell[] {
+  if (!grid.hourlyCells || grid.hourlyCells.length === 0) return grid.cells
+  const idx = Math.max(0, Math.min(grid.hourlyCells.length - 1, Math.floor(hourIndex)))
+  let byHour = smoothedHourMemo.get(grid)
+  if (!byHour) {
+    byHour = new Map<number, CurrentGridCell[]>()
+    smoothedHourMemo.set(grid, byHour)
+  }
+  const cached = byHour.get(idx)
+  if (cached) return cached
+  const smoothed = smoothCurrentCells(grid.hourlyCells[idx], grid.cols, grid.rows)
+  byHour.set(idx, smoothed)
+  return smoothed
+}
+
+export interface GridHourSummary {
+  maxKn: number
+  medianKn: number
+  centerSpeedKn: number
+  centerSpeedMs: number
+  centerDirDeg: number
+  timeIso: string | null
+  seaLevelM: number | null
+  waveM: number | null
+}
+
+export function getGridSummaryForHour(grid: ViewportCurrentGrid, hourIndex = 0): GridHourSummary {
+  const cells = getSmoothedCellsForHour(grid, hourIndex)
+  const valid = cells.filter((c) => c.valid)
+  const speeds = valid.map((c) => c.velocityKn).sort((a, b) => a - b)
+  const maxKn = speeds.length ? speeds[speeds.length - 1] : grid.maxKn
+  const medianKn = speeds.length ? speeds[Math.floor(speeds.length / 2)] : grid.medianKn
+  const centerIdx = Math.floor(grid.rows / 2) * grid.cols + Math.floor(grid.cols / 2)
+  const cCell = cells[centerIdx]?.valid ? cells[centerIdx] : valid[Math.floor(valid.length / 2)]
+  const centerSpeedKn = cCell ? cCell.velocityKn : medianKn
+  const centerDirDeg = cCell ? cCell.directionDeg : 0
+  const idx = grid.hours?.length ? Math.max(0, Math.min(grid.hours.length - 1, Math.floor(hourIndex))) : 0
+  return {
+    maxKn,
+    medianKn,
+    centerSpeedKn,
+    centerSpeedMs: centerSpeedKn * 0.514444,
+    centerDirDeg,
+    timeIso: grid.hours?.[idx] ?? null,
+    seaLevelM: grid.centerSeaLevelM?.[idx] ?? null,
+    waveM: grid.centerWaveM?.[idx] ?? null,
+  }
+}
+
 export async function fetchViewportCurrentGrid(
   bounds: {
     south: number
@@ -714,7 +774,7 @@ export async function fetchViewportCurrentGrid(
   const mem = memGridCache.get(cacheKey)
   if (mem && Date.now() - mem.fetchedAt <= CACHE_TTL_MS) return mem
   const disk = readLocalCache<ViewportCurrentGrid>(cacheKey, CACHE_TTL_MS, false)
-  if (disk) {
+  if (disk && Array.isArray(disk.cells) && Array.isArray(disk.hours) && Array.isArray(disk.hourlyCells)) {
     memGridCache.set(cacheKey, disk)
     return disk
   }
@@ -732,7 +792,7 @@ export async function fetchViewportCurrentGrid(
   const lonStr = pts.map((p) => p.lon.toFixed(3)).join(',')
   const url =
     'https://marine-api.open-meteo.com/v1/marine?latitude=' + latStr + '&longitude=' + lonStr +
-    '&current=ocean_current_velocity,ocean_current_direction'
+    '&hourly=ocean_current_velocity,ocean_current_direction,sea_level_height_msl,wave_height&forecast_hours=48&timezone=auto'
 
   try {
     const res = await fetch(url)
@@ -740,24 +800,44 @@ export async function fetchViewportCurrentGrid(
     const raw = await res.json()
     const arr = Array.isArray(raw) ? raw : [raw]
 
-    const rawCells: CurrentGridCell[] = pts.map((p, i) => {
-      const cur = arr[i]?.current
-      const vel = cur?.ocean_current_velocity
-      const dir = cur?.ocean_current_direction
-      if (vel == null || dir == null || !Number.isFinite(Number(vel)) || !Number.isFinite(Number(dir))) {
-        return { lat: p.lat, lon: p.lon, velocityKn: 0, directionDeg: 0, valid: false }
-      }
-      return {
-        lat: p.lat,
-        lon: p.lon,
-        velocityKn: kmhToKn(Number(vel)),
-        directionDeg: Number(dir),
-        valid: true,
-      }
+    const firstWithTime = arr.find((item: { hourly?: { time?: string[] } }) => Array.isArray(item?.hourly?.time) && item.hourly.time.length > 0)
+    const hours: string[] = Array.isArray(firstWithTime?.hourly?.time) ? firstWithTime.hourly.time.slice(0, 48) : []
+    const hourCount = Math.max(1, hours.length)
+
+    // Pro Stunde (0..47) rohe Zellen aufbauen: null-Werte bleiben STRIKT valid:false (Land)!
+    const hourlyCells: CurrentGridCell[][] = []
+    for (let h = 0; h < hourCount; h++) {
+      const cellsAtH: CurrentGridCell[] = pts.map((p, i) => {
+        const hh = arr[i]?.hourly
+        const vel = hh?.ocean_current_velocity?.[h]
+        const dir = hh?.ocean_current_direction?.[h]
+        if (vel == null || dir == null || !Number.isFinite(Number(vel)) || !Number.isFinite(Number(dir))) {
+          return { lat: p.lat, lon: p.lon, velocityKn: 0, directionDeg: 0, valid: false }
+        }
+        return {
+          lat: p.lat,
+          lon: p.lon,
+          velocityKn: kmhToKn(Number(vel)),
+          directionDeg: Number(dir),
+          valid: true,
+        }
+      })
+      hourlyCells.push(cellsAtH)
+    }
+
+    const centerIdx = Math.floor(rows / 2) * cols + Math.floor(cols / 2)
+    const centerHourly = arr[centerIdx]?.hourly ?? firstWithTime?.hourly ?? {}
+    const centerSeaLevelM: (number | null)[] = Array.from({ length: hourCount }, (_, h) => {
+      const v = centerHourly.sea_level_height_msl?.[h]
+      return v != null && Number.isFinite(Number(v)) ? Number(v) : null
+    })
+    const centerWaveM: (number | null)[] = Array.from({ length: hourCount }, (_, h) => {
+      const v = centerHourly.wave_height?.[h]
+      return v != null && Number.isFinite(Number(v)) ? Number(v) : null
     })
 
     // Landzellen (valid=false / null) STRIKT als Land behalten – niemals ueber Land auffuellen!
-    const smoothedCells = smoothCurrentCells(rawCells, cols, rows)
+    const smoothedCells = smoothCurrentCells(hourlyCells[0], cols, rows)
     const validSmoothed = smoothedCells.filter((c) => c.valid)
     const speeds = validSmoothed.map((c) => c.velocityKn).sort((a, b) => a - b)
     const maxKn = speeds.length ? speeds[speeds.length - 1] : 0
@@ -774,6 +854,10 @@ export async function fetchViewportCurrentGrid(
       fetchedAt: Date.now(),
       maxKn,
       medianKn,
+      hours,
+      hourlyCells,
+      centerSeaLevelM,
+      centerWaveM,
     }
 
     memGridCache.set(cacheKey, grid)
@@ -864,7 +948,8 @@ export async function fetchViewportCoastAndReefs(bounds: {
 export function sampleCurrentGridAt(
   grid: ViewportCurrentGrid,
   lat: number,
-  lon: number
+  lon: number,
+  hourIndex = 0
 ): { u: number; v: number; speedKn: number; directionDeg: number } | null {
   const fx = Math.max(0, Math.min(1, (lon - grid.west) / Math.max(1e-6, grid.east - grid.west))) * (grid.cols - 1)
   const fy = Math.max(0, Math.min(1, (lat - grid.south) / Math.max(1e-6, grid.north - grid.south))) * (grid.rows - 1)
@@ -876,7 +961,8 @@ export function sampleCurrentGridAt(
   const tx = fx - c0
   const ty = fy - r0
 
-  const cell = (r: number, c: number) => grid.cells[r * grid.cols + c]
+  const activeCells = getSmoothedCellsForHour(grid, hourIndex)
+  const cell = (r: number, c: number) => activeCells[r * grid.cols + c]
   const cl00 = cell(r0, c0)
   const cl10 = cell(r0, c1)
   const cl01 = cell(r1, c0)
@@ -923,6 +1009,35 @@ export function currentStreamColor(speedKn: number, nightMode = false): string {
   if (speedKn >= 0.8) return 'rgba(45, 212, 191, 0.66)'
   if (speedKn >= 0.3) return 'rgba(94, 234, 212, 0.56)'
   return 'rgba(148, 240, 236, 0.44)'
+}
+
+/** Nautische Geschwindigkeits-Farbskala (kontrastangepasst fuer helle Seekarte, dunkles Satellitenbild und Nachtmodus) */
+export function currentSpeedColor(speedKn: number, isDarkBase: boolean, isNight = false): string {
+  if (isNight) {
+    if (speedKn >= 1.5) return '#f87171'
+    if (speedKn >= 1.0) return '#ef4444'
+    if (speedKn >= 0.5) return '#dc2626'
+    return '#b91c1c'
+  }
+  if (isDarkBase) {
+    if (speedKn >= 1.5) return '#fb7185'
+    if (speedKn >= 1.0) return '#fbbf24'
+    if (speedKn >= 0.5) return '#34d399'
+    return '#22d3ee'
+  }
+  if (speedKn >= 1.5) return '#dc2626'
+  if (speedKn >= 1.0) return '#d97706'
+  if (speedKn >= 0.5) return '#059669'
+  return '#0891b2'
+}
+
+export function currentLegendStops(isDarkBase: boolean, isNight = false): Array<{ label: string; color: string }> {
+  return [
+    { label: '<0.5', color: currentSpeedColor(0.2, isDarkBase, isNight) },
+    { label: '0.5–1.0', color: currentSpeedColor(0.75, isDarkBase, isNight) },
+    { label: '1.0–1.5', color: currentSpeedColor(1.25, isDarkBase, isNight) },
+    { label: '>1.5 kn', color: currentSpeedColor(1.8, isDarkBase, isNight) },
+  ]
 }
 
 export function readAllCurrentReports(): Record<string, SkipperCurrentReport> {

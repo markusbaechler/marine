@@ -22,6 +22,9 @@ import {
   oceanDirToUV,
   sampleCurrentGridAt,
   FALLBACK_LAND_POLYGONS,
+  getSmoothedCellsForHour,
+  currentSpeedColor,
+  currentLegendStops,
   uvToDirDeg,
   type HourlyCurrentPoint,
   type ViewportCurrentGrid,
@@ -305,5 +308,42 @@ describe('global land mask & strict null-land-cell handling', () => {
     )
     expect(splitHtml).toContain('svg')
     expect(splitHtml).not.toContain('NaN')
+  })
+
+  it('smooths 48h hourly grid slices while strictly preserving null land cells and returns basemap-aware speed colors', () => {
+    const h0 = [
+      { lat: 10, lon: 60, velocityKn: 0.6, directionDeg: 250, valid: true },
+      { lat: 10, lon: 70, velocityKn: 0, directionDeg: 0, valid: false },
+      { lat: 20, lon: 60, velocityKn: 0.7, directionDeg: 260, valid: true },
+      { lat: 20, lon: 70, velocityKn: 0.65, directionDeg: 255, valid: true },
+    ]
+    const h12 = [
+      { lat: 10, lon: 60, velocityKn: 1.4, directionDeg: 90, valid: true },
+      { lat: 10, lon: 70, velocityKn: 0, directionDeg: 0, valid: false },
+      { lat: 20, lon: 60, velocityKn: 1.2, directionDeg: 100, valid: true },
+      { lat: 20, lon: 70, velocityKn: 1.3, directionDeg: 95, valid: true },
+    ]
+    const grid: ViewportCurrentGrid = {
+      cols: 2, rows: 2, south: 10, west: 60, north: 20, east: 70,
+      cells: smoothCurrentCells(h0, 2, 2),
+      fetchedAt: Date.now(), maxKn: 0.7, medianKn: 0.65,
+      hours: ['2026-12-27T22:00', '2026-12-28T10:00'],
+      hourlyCells: [h0, h12],
+    }
+    const s0 = getSmoothedCellsForHour(grid, 0)
+    const s1 = getSmoothedCellsForHour(grid, 1)
+    expect(s0[1].valid).toBe(false)
+    expect(s1[1].valid).toBe(false)
+    expect(s1[0].velocityKn).toBeGreaterThan(1.0)
+    expect(sampleCurrentGridAt(grid, 11, 69.5, 1)).toBeNull()
+    expect(sampleCurrentGridAt(grid, 12, 61, 1)?.speedKn).toBeGreaterThan(1.0)
+
+    expect(currentSpeedColor(0.3, false)).toBe('#0891b2')
+    expect(currentSpeedColor(0.8, false)).toBe('#059669')
+    expect(currentSpeedColor(1.2, false)).toBe('#d97706')
+    expect(currentSpeedColor(1.8, false)).toBe('#dc2626')
+    expect(currentSpeedColor(0.3, true)).toBe('#22d3ee')
+    expect(currentSpeedColor(1.8, true)).toBe('#fb7185')
+    expect(currentLegendStops(false).length).toBe(4)
   })
 })
