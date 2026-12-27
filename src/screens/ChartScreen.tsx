@@ -39,10 +39,10 @@ import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
 import { CURATED_DIVE_SITES, fetchOverpassDiveSites, searchDiveSites, type DiveSite } from '../lib/diveSites'
 import {
   classifyCurrentStrength,
-  currentStreamColor,
   FALLBACK_LAND_POLYGONS,
   fetchViewportCoastAndReefs,
   fetchViewportCurrentGrid,
+  pointInPolygon,
   type CoastAndReefData,
   sampleCurrentGridAt,
   strengthMeta,
@@ -1340,7 +1340,7 @@ export function ChartScreen({
     src.setData({ type: 'FeatureCollection', features })
   }, [mapReady, revier, layers.currents, layers.diveSites, coastData])
 
-  // Ruhige, aquatische Unterwasserstroemungs-Streamlines (langsam, cyan/meergrün, Inseln sauber ausmaskiert)
+  // Nautische Ozean-Stroemungsvektoren (sauberes, geographisch eingerastetes Pfeil-Raster – KEINE Wind-Partikel!)
   const hasCurrentGrid = currentGrid != null
   useEffect(() => {
     const canvas = currentCanvasRef.current
@@ -1364,104 +1364,146 @@ export function ChartScreen({
     resize()
     map.on('resize', resize)
 
-    const count = 64
-    const initRect = map.getContainer().getBoundingClientRect()
-    const particles = Array.from({ length: count }, (_, idx) => ({
-      x: Math.random() * Math.max(1, initRect.width),
-      y: Math.random() * Math.max(1, initRect.height),
-      age: Math.floor(Math.random() * 95),
-      hasArrow: idx % 5 === 0,
-    }))
-
-    let raf = 0
     const ctx = canvas.getContext('2d')!
-    const clearOnMove = () => {
-      const w = map.getContainer().clientWidth
-      const h = map.getContainer().clientHeight
-      ctx.clearRect(0, 0, w, h)
-    }
-    map.on('movestart', clearOnMove)
+    let raf = 0
+    let lastDraw = 0
 
-    const frame = () => {
+    const drawVectors = (now: number) => {
+      raf = requestAnimationFrame(drawVectors)
+      // Ruhige 16-fps-Phase fuer sanftes harmonisches Schimmern (kein Flackern, null Wind-Look)
+      if (now - lastDraw < 62) return
+      lastDraw = now
+
       const grid = currentGridRef.current
       const w = map.getContainer().clientWidth
       const h = map.getContainer().clientHeight
-      const isNight = document.documentElement.dataset.mode === 'night'
-      if (grid && w > 0 && h > 0) {
-        // Sanftes Ausblenden fuer ruhige Wasser-Spuren
-        ctx.globalCompositeOperation = 'destination-in'
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.94)'
-        ctx.fillRect(0, 0, w, h)
-        ctx.globalCompositeOperation = 'source-over'
-        ctx.lineWidth = 1.65
-        ctx.lineCap = 'round'
+      if (!grid || w <= 0 || h <= 0) return
 
-        for (const p of particles) {
-          const ll = map.unproject([p.x, p.y])
-          const s = sampleCurrentGridAt(grid, ll.lat, ll.lng)
-          // Ruhige, traege Wasserbewegung (ca. 0.4x von Wind)
-          const spdPx = Math.max(0.32, Math.min(1.05, s.speedKn * 0.68))
-          const mag = Math.max(0.001, s.speedKn)
-          const dx = (s.u / mag) * spdPx
-          const dy = -(s.v / mag) * spdPx
-          const nx = p.x + dx
-          const ny = p.y + dy
-          const col = currentStreamColor(s.speedKn, isNight)
-          ctx.strokeStyle = col
+      ctx.clearRect(0, 0, w, h)
+      const isNight = document.documentElement.dataset.mode === 'night'
+      const b = map.getBounds()
+      const dLat = Math.max(1e-4, b.getNorth() - b.getSouth())
+      const dLon = Math.max(1e-4, b.getEast() - b.getWest())
+
+      // Geographischer Raster-Schritt (~78 px Abstand am Screen), fest auf Lat/Lon eingerastet -> kein Zittern beim Pannen
+      const targetPx = 78
+      const rawStepLat = (dLat * targetPx) / h
+      const rawStepLon = (dLon * targetPx) / w
+      const snap = (v: number) => {
+        const p = Math.pow(10, Math.floor(Math.log10(v)))
+        const m = v / p
+        if (m < 1.5) return p
+        if (m < 3.5) return 2 * p
+        if (m < 7.5) return 5 * p
+        return 10 * p
+      }
+      const stepLat = snap(rawStepLat)
+      const stepLon = snap(rawStepLon)
+
+      const startLat = Math.floor(b.getSouth() / stepLat) * stepLat
+      const startLon = Math.floor(b.getWest() / stepLon) * stepLon
+      const polys = coastDataRef.current.landPolygons
+      const phase = now * 0.0018
+
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+
+      for (let lat = startLat; lat <= b.getNorth() + stepLat; lat += stepLat) {
+        for (let lon = startLon; lon <= b.getEast() + stepLon; lon += stepLon) {
+          // Punkt auf Insel/Land sofort ueberspringen
+          let onLand = false
+          for (const ring of polys) {
+            if (ring.length >= 3 && pointInPolygon(lon, lat, ring)) {
+              onLand = true
+              break
+            }
+          }
+          if (onLand) continue
+
+          const pt = map.project([lon, lat])
+          if (pt.x < -20 || pt.x > w + 20 || pt.y < -20 || pt.y > h + 20) continue
+
+          const s = sampleCurrentGridAt(grid, lat, lon)
+          const st = classifyCurrentStrength(s.speedKn)
+          const baseCol = isNight
+            ? st === 'very_strong' ? '#ff4d4d' : st === 'strong' ? '#e53935' : '#c62828'
+            : strengthMeta(st, 'de').color
+
+          // Sanfte harmonische Opazitaetswelle entlang der Stroemungsrichtung
+          const rad = (s.directionDeg * Math.PI) / 180
+          const waveCoord = (pt.x * Math.sin(rad) - pt.y * Math.cos(rad)) * 0.025
+          const alpha = 0.52 + 0.24 * Math.sin(phase - waveCoord)
+
+          // Hydrodynamischer Doppel-Chevron-Vektorpfeil (skaliert dezent nach Geschwindigkeit)
+          const len = Math.max(14, Math.min(24, 13 + s.speedKn * 7))
+          const wing = Math.max(5, len * 0.32)
+
+          ctx.save()
+          ctx.translate(pt.x, pt.y)
+          ctx.rotate(rad)
+          ctx.globalAlpha = alpha
+
+          // Dezente dunkle Kontur fuer scharfe Lesbarkeit ueber hellem Satelliten-Riff
+          ctx.strokeStyle = 'rgba(5, 23, 36, 0.55)'
+          ctx.lineWidth = 4.2
           ctx.beginPath()
-          ctx.moveTo(p.x, p.y)
-          ctx.lineTo(nx, ny)
+          ctx.moveTo(0, len * 0.45)
+          ctx.lineTo(0, -len * 0.5)
+          ctx.moveTo(-wing, -len * 0.12)
+          ctx.lineTo(0, -len * 0.54)
+          ctx.lineTo(wing, -len * 0.12)
           ctx.stroke()
 
-          // Dezenter Richtungs-Pfeilkopf auf ausgewaehlten Wasserlinien
-          if (p.hasArrow && p.age === 48) {
-            const ang = Math.atan2(dy, dx)
-            const headLen = 5.5
-            ctx.beginPath()
-            ctx.moveTo(nx, ny)
-            ctx.lineTo(nx - headLen * Math.cos(ang - 0.55), ny - headLen * Math.sin(ang - 0.55))
-            ctx.moveTo(nx, ny)
-            ctx.lineTo(nx - headLen * Math.cos(ang + 0.55), ny - headLen * Math.sin(ang + 0.55))
-            ctx.stroke()
-          }
+          // Aquatischer Hauptpfeil + feiner Doppel-Chevron
+          ctx.strokeStyle = baseCol
+          ctx.lineWidth = 2.1
+          ctx.beginPath()
+          ctx.moveTo(0, len * 0.45)
+          ctx.lineTo(0, -len * 0.5)
+          ctx.moveTo(-wing, -len * 0.12)
+          ctx.lineTo(0, -len * 0.54)
+          ctx.lineTo(wing, -len * 0.12)
+          ctx.stroke()
 
-          p.x = nx
-          p.y = ny
-          p.age += 1
-          if (p.age > 95 || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
-            p.x = Math.random() * w
-            p.y = Math.random() * h
-            p.age = 0
-          }
-        }
+          ctx.globalAlpha = alpha * 0.65
+          ctx.lineWidth = 1.6
+          ctx.beginPath()
+          ctx.moveTo(-wing * 0.78, len * 0.24)
+          ctx.lineTo(0, -len * 0.14)
+          ctx.lineTo(wing * 0.78, len * 0.24)
+          ctx.stroke()
 
-        // Land & Inseln sauber ausmaskieren -> niemals Stroemungslinien ueber Dhigurah oder anderen Inseln!
-        const polys = coastDataRef.current.landPolygons
-        if (polys.length > 0) {
-          ctx.globalCompositeOperation = 'destination-out'
-          ctx.fillStyle = 'rgba(0, 0, 0, 1)'
-          for (const ring of polys) {
-            if (ring.length < 3) continue
-            ctx.beginPath()
-            for (let i = 0; i < ring.length; i++) {
-              const pt = map.project([ring[i][0], ring[i][1]])
-              if (i === 0) ctx.moveTo(pt.x, pt.y)
-              else ctx.lineTo(pt.x, pt.y)
-            }
-            ctx.closePath()
-            ctx.fill()
-          }
-          ctx.globalCompositeOperation = 'source-over'
+          ctx.restore()
         }
       }
-      raf = requestAnimationFrame(frame)
+
+      // Zusaetzliche exakte Land-Ausmaskierung (destination-out) fuer Pfeilspitzen an der Uferkante
+      if (polys.length > 0) {
+        ctx.globalCompositeOperation = 'destination-out'
+        ctx.fillStyle = 'rgba(0, 0, 0, 1)'
+        for (const ring of polys) {
+          if (ring.length < 3) continue
+          ctx.beginPath()
+          for (let i = 0; i < ring.length; i++) {
+            const pt = map.project([ring[i][0], ring[i][1]])
+            if (i === 0) ctx.moveTo(pt.x, pt.y)
+            else ctx.lineTo(pt.x, pt.y)
+          }
+          ctx.closePath()
+          ctx.fill()
+        }
+        ctx.globalCompositeOperation = 'source-over'
+      }
     }
-    raf = requestAnimationFrame(frame)
+
+    raf = requestAnimationFrame(drawVectors)
+    const onMove = () => { lastDraw = 0 }
+    map.on('move', onMove)
 
     return () => {
       cancelAnimationFrame(raf)
       map.off('resize', resize)
-      map.off('movestart', clearOnMove)
+      map.off('move', onMove)
     }
   }, [mapReady, visible, revier, layers.currents, hasCurrentGrid])
 

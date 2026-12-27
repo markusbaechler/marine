@@ -6,7 +6,9 @@ import {
   cardinalDirection,
   classifyAtollFlow,
   classifyCurrentStrength,
+  computeReefSplit,
   currentConfidence,
+  pointInPolygon,
   kmhToKn,
   kmhToMs,
   oceanDirToUV,
@@ -152,5 +154,26 @@ describe('curated dive sites & enriched metadata', () => {
     expect(searchDiveSites('Dhangethi')[0]?.name).toBe('Dhangethi Thila')
     expect(searchDiveSites('Kudarah')[0]?.name).toBe('Kudarah Thila')
     expect(searchDiveSites('Dhigurah').length).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('reef splits & land polygon masking', () => {
+  it('computes split point, both split flanks and lee accurately from live current', () => {
+    const kudarah = CURATED_DIVE_SITES.find((s) => s.id === 'mv-sa-kudarah-thila')!
+    const sp = computeReefSplit(270, 0.9, kudarah, 'de')
+    expect(sp.incomingFromDeg).toBe(90)
+    expect(sp.splitPointCard).toBe('O')
+    expect(sp.leeCard).toBe('W')
+    expect(sp.leftSplitDeg).toBe(215)
+    expect(sp.rightSplitDeg).toBe(325)
+    expect(sp.splitIntensity).toBe('strong')
+    expect(sp.leftSplitLabel).toContain('-Split')
+    expect(sp.rightSplitLabel).toContain('-Split')
+  })
+
+  it('detects points inside vs outside an island polygon', () => {
+    const sq: [number, number][] = [[72.91, 3.51], [72.93, 3.51], [72.93, 3.53], [72.91, 3.53], [72.91, 3.51]]
+    expect(pointInPolygon(72.92, 3.52, sq)).toBe(true)
+    expect(pointInPolygon(72.95, 3.52, sq)).toBe(false)
   })
 })

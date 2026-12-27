@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Compass, Navigation, Pencil, RefreshCw, ShieldAlert, Sparkles, Thermometer, Waves } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
+import { ReefSplitDiagram } from './ReefSplitDiagram'
 import { distNm, formatDistance, type LatLon } from '../lib/geo'
 import type { Lang } from '../lib/i18n'
 import { difficultyLabel, diveSiteTypeLabel, type DiveSite } from '../lib/diveSites'
@@ -352,6 +353,15 @@ export function DiveConditionsSheet({
                 {conf.note} ({forecast.source} · {formatAge(forecast.fetchedAt, lang)})
               </div>
             </div>
+
+            {/* Splits am Riff (Nord-oben SVG-Diagramm, rotiert live mit gewaehlter Stunde) */}
+            <ReefSplitDiagram
+              site={site}
+              directionDeg={activePoint.directionDeg}
+              velocityKn={activePoint.velocityKn}
+              strength={activePoint.strength}
+              lang={lang}
+            />
 
             {/* Dynamischer Tauchplan & Einstiegsempfehlung */}
             {divePlan && (

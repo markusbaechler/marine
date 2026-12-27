@@ -885,3 +885,75 @@ export function saveCurrentReport(
   } catch {}
   return report
 }
+
+
+export interface ReefSplitAnalysis {
+  /** Richtung, aus der die Strömung auf das Riff trifft (Split-Punkt / Luv) */
+  incomingFromDeg: number
+  /** Richtung hinter das Riff (Stromschatten / Lee) */
+  leeDeg: number
+  /** Linker Split-Ast (Blick stromabwärts links / Backbord-Flanke) */
+  leftSplitDeg: number
+  /** Rechter Split-Ast (Blick stromabwärts rechts / Steuerbord-Flanke) */
+  rightSplitDeg: number
+  splitIntensity: 'calm' | 'clear' | 'strong'
+  splitPointCard: string
+  leeCard: string
+  leftSplitCard: string
+  rightSplitCard: string
+  splitPointLabel: string
+  leftSplitLabel: string
+  rightSplitLabel: string
+  leeLabel: string
+}
+
+/** Berechnet Split-Punkt, beide Riff-Flanken-Splits und Stromschatten (Lee) aus der Live-Strömung */
+export function computeReefSplit(
+  directionDeg: number,
+  velocityKn: number,
+  _site: DiveSite,
+  lang: Lang = 'de'
+): ReefSplitAnalysis {
+  const leeDeg = ((directionDeg % 360) + 360) % 360
+  const incomingFromDeg = (leeDeg + 180) % 360
+  const leftSplitDeg = (leeDeg - 55 + 360) % 360
+  const rightSplitDeg = (leeDeg + 55) % 360
+
+  const splitPointCard = cardinalDirection(incomingFromDeg, lang)
+  const leeCard = cardinalDirection(leeDeg, lang)
+  const leftSplitCard = cardinalDirection(leftSplitDeg, lang)
+  const rightSplitCard = cardinalDirection(rightSplitDeg, lang)
+
+  const splitIntensity: 'calm' | 'clear' | 'strong' =
+    velocityKn >= 0.8 ? 'strong' : velocityKn >= 0.3 ? 'clear' : 'calm'
+
+  return {
+    incomingFromDeg,
+    leeDeg,
+    leftSplitDeg,
+    rightSplitDeg,
+    splitIntensity,
+    splitPointCard,
+    leeCard,
+    leftSplitCard,
+    rightSplitCard,
+    splitPointLabel: (lang === 'de' ? 'Split-Punkt ' : 'Split point ') + splitPointCard,
+    leftSplitLabel: leftSplitCard + '-Split',
+    rightSplitLabel: rightSplitCard + '-Split',
+    leeLabel: (lang === 'de' ? 'Lee · ' : 'Lee · ') + leeCard,
+  }
+}
+
+/** Schneller Ray-Casting Point-in-Polygon Test für Land-/Insel-Maskierung */
+export function pointInPolygon(lon: number, lat: number, ring: [number, number][]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0]
+    const yi = ring[i][1]
+    const xj = ring[j][0]
+    const yj = ring[j][1]
+    const intersect = yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi
+    if (intersect) inside = !inside
+  }
+  return inside
+}
