@@ -760,8 +760,8 @@ export async function fetchViewportCurrentGrid(
   const dLat = Math.max(0.06, bounds.north - bounds.south)
   const dLon = Math.max(0.06, bounds.east - bounds.west)
   const isWide = (opts?.zoom != null && opts.zoom < 7) || dLat > 6 || dLon > 6
-  const cols = isWide ? 5 : 3
-  const rows = isWide ? 5 : 3
+  const cols = isWide ? 6 : 3
+  const rows = isWide ? 6 : 3
   const south = bounds.south
   const west = bounds.west
   const north = south + dLat
@@ -968,33 +968,52 @@ export function sampleCurrentGridAt(
   const cl01 = cell(r1, c0)
   const cl11 = cell(r1, c1)
 
-  // Naechste Zelle oder mehr als 1 Ecke auf Land -> Land (null)!
-  const nearest = cell(ty < 0.5 ? r0 : r1, tx < 0.5 ? c0 : c1)
-  if (!nearest?.valid) return null
+  // Kuestennahe Wasserflaechen lueckenlos interpolieren (Land wird pixelgenau durch seamap/land + world-land-50m maskiert)
   const corners = [
     { cl: cl00, w: (1 - tx) * (1 - ty) },
     { cl: cl10, w: tx * (1 - ty) },
     { cl: cl01, w: (1 - tx) * ty },
     { cl: cl11, w: tx * ty },
   ]
-  const invalidCount = corners.filter((x) => !x.cl?.valid).length
-  if (invalidCount > 1) return null
 
   let sumU = 0
   let sumV = 0
   let sumW = 0
+  let fallbackDir = 0
   for (const { cl, w } of corners) {
-    if (!cl?.valid || w <= 0) continue
+    if (!cl?.valid) continue
+    const effW = Math.max(0.02, w)
     const uv = oceanDirToUV(cl.velocityKn, cl.directionDeg)
-    sumU += uv.u * w
-    sumV += uv.v * w
-    sumW += w
+    sumU += uv.u * effW
+    sumV += uv.v * effW
+    sumW += effW
+    fallbackDir = cl.directionDeg
   }
-  if (sumW <= 0) return null
+
+  // Falls alle 4 Ecken Land sind (z. B. schmale Meeresbuchten / Persischer Golf bei 500 nm): naechste gueltige Wasserzelle <= 1.6 Zellen
+  if (sumW <= 0) {
+    let bestD = 1.6
+    let bestCell: CurrentGridCell | null = null
+    for (let r = 0; r < grid.rows; r++) {
+      for (let c = 0; c < grid.cols; c++) {
+        const cand = cell(r, c)
+        if (!cand?.valid) continue
+        const d = Math.hypot(r - fy, c - fx)
+        if (d <= bestD) {
+          bestD = d
+          bestCell = cand
+        }
+      }
+    }
+    if (!bestCell) return null
+    const uv = oceanDirToUV(bestCell.velocityKn, bestCell.directionDeg)
+    return { u: uv.u, v: uv.v, speedKn: bestCell.velocityKn, directionDeg: bestCell.directionDeg }
+  }
+
   const u = sumU / sumW
   const v = sumV / sumW
   const speedKn = Math.hypot(u, v)
-  const directionDeg = speedKn > 0.001 ? uvToDirDeg(u, v) : nearest.directionDeg
+  const directionDeg = speedKn > 0.001 ? uvToDirDeg(u, v) : fallbackDir
 
   return { u, v, speedKn, directionDeg }
 }
@@ -1058,6 +1077,68 @@ export function currentLegendStops(isDarkBase: boolean, isNight = false): Array<
     { label: '1.0–1.5', color: currentSpeedColor(1.25, isDarkBase, isNight) },
     { label: '>1.5 kn', color: currentSpeedColor(1.8, isDarkBase, isNight) },
   ]
+}
+
+/** Transluzenter Ozean-Geschwindigkeits-Wash (Layer A, smooth RGBA 0..255 fuer Offscreen-Heatmap) */
+export function currentWashRgba(speedKn: number, isDarkBase: boolean, isNight = false): [number, number, number, number] {
+  const s = Math.max(0, Math.min(2.4, speedKn))
+  const stops: Array<[number, number, number, number, number]> = isNight
+    ? [
+        [0.0, 220, 38, 38, 0.03],
+        [0.5, 220, 38, 38, 0.10],
+        [1.0, 220, 38, 38, 0.18],
+        [1.5, 239, 68, 68, 0.24],
+        [2.2, 248, 113, 113, 0.28],
+      ]
+    : isDarkBase
+      ? [
+          [0.0, 56, 189, 248, 0.04],
+          [0.25, 56, 189, 248, 0.06],
+          [0.5, 34, 211, 238, 0.14],
+          [1.0, 20, 184, 166, 0.24],
+          [1.5, 59, 130, 246, 0.30],
+          [2.0, 168, 85, 247, 0.35],
+        ]
+      : [
+          [0.0, 14, 165, 233, 0.02],
+          [0.25, 14, 165, 233, 0.04],
+          [0.5, 6, 182, 212, 0.13],
+          [1.0, 13, 148, 136, 0.22],
+          [1.5, 29, 78, 216, 0.28],
+          [2.0, 109, 40, 217, 0.33],
+        ]
+
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i]
+    const b = stops[i + 1]
+    if (s <= b[0] || i === stops.length - 2) {
+      const t = Math.max(0, Math.min(1, (s - a[0]) / Math.max(0.001, b[0] - a[0])))
+      return [
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t),
+        Math.round(a[3] + (b[3] - a[3]) * t),
+        Math.round((a[4] + (b[4] - a[4]) * t) * 255),
+      ]
+    }
+  }
+  return [14, 165, 233, 10]
+}
+
+/** Kontraststarke Filament- & Kopf-Farben fuer seidig verjuengte Geodaesie-Stromlinien ueber dem Velocity-Wash */
+export function currentFilamentColors(speedKn: number, isDarkBase: boolean, isNight = false): { rgb: string; dot: string } {
+  if (isNight) {
+    return speedKn >= 1.2 ? { rgb: '248, 113, 113', dot: '#fca5a5' } : { rgb: '220, 38, 38', dot: '#f87171' }
+  }
+  if (isDarkBase) {
+    if (speedKn >= 1.5) return { rgb: '233, 213, 255', dot: '#ffffff' }
+    if (speedKn >= 1.0) return { rgb: '191, 219, 254', dot: '#f0f9ff' }
+    if (speedKn >= 0.5) return { rgb: '153, 246, 228', dot: '#ecfeff' }
+    return { rgb: '186, 230, 253', dot: '#e0f2fe' }
+  }
+  if (speedKn >= 1.5) return { rgb: '76, 29, 149', dot: '#6d28d9' }
+  if (speedKn >= 1.0) return { rgb: '30, 58, 138', dot: '#1d4ed8' }
+  if (speedKn >= 0.5) return { rgb: '15, 118, 110', dot: '#0d9488' }
+  return { rgb: '3, 105, 161', dot: '#0284c7' }
 }
 
 export function readAllCurrentReports(): Record<string, SkipperCurrentReport> {

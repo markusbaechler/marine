@@ -25,6 +25,8 @@ import {
   getSmoothedCellsForHour,
   currentSpeedColor,
   currentLegendStops,
+  currentWashRgba,
+  currentFilamentColors,
   uvToDirDeg,
   type HourlyCurrentPoint,
   type ViewportCurrentGrid,
@@ -240,7 +242,14 @@ describe('global land mask & strict null-land-cell handling', () => {
       cols: 2, rows: 2, south: 10, west: 60, north: 20, east: 70,
       cells: smoothed, fetchedAt: Date.now(), maxKn: 0.8, medianKn: 0.8,
     }
-    expect(sampleCurrentGridAt(grid, 19, 69)).toBeNull()
+    // Coastal point near valid water corner interpolates cleanly (no 300km coastal dead zone!)
+    expect(sampleCurrentGridAt(grid, 12, 62)?.speedKn).toBeGreaterThan(0.5)
+    // All-land grid still strictly returns null
+    const allLand: ViewportCurrentGrid = {
+      ...grid,
+      cells: grid.cells.map((c) => ({ ...c, valid: false, velocityKn: 0 })),
+    }
+    expect(sampleCurrentGridAt(allLand, 15, 65)).toBeNull()
   })
 
   it('accurately detects continents (Iran, India, Saudi Arabia, Switzerland) vs open ocean', () => {
@@ -335,7 +344,10 @@ describe('global land mask & strict null-land-cell handling', () => {
     expect(s0[1].valid).toBe(false)
     expect(s1[1].valid).toBe(false)
     expect(s1[0].velocityKn).toBeGreaterThan(1.0)
-    expect(sampleCurrentGridAt(grid, 11, 69.5, 1)).toBeNull()
+    // Valid-corner coastal interpolation avoids coastal dead zones while preserving land cell valid=false
+    expect(sampleCurrentGridAt(grid, 11, 69.5, 1)?.speedKn).toBeGreaterThan(0.5)
+    expect(currentWashRgba(1.0, false)[3]).toBeGreaterThan(30)
+    expect(currentFilamentColors(1.2, true).dot).toBe('#f0f9ff')
     expect(sampleCurrentGridAt(grid, 12, 61, 1)?.speedKn).toBeGreaterThan(1.0)
 
     expect(currentSpeedColor(0.3, false)).toBe('#0ea5e9')
