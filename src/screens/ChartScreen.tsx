@@ -37,7 +37,7 @@ import { BottomSheet } from '../components/BottomSheet'
 import { OfflinePackCard } from '../components/OfflinePackCard'
 import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
 import { CURATED_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, searchDiveSites, type DiveSite } from '../lib/diveSites'
-import { extractLandRingsFromFeatures, getVisibleWorldLandRings, isPointOnLand, loadWorldLandRings, type WorldLandRing } from '../lib/worldLand'
+import { extractLandRingsFromFeatures, getVisibleWorldLandRings, getWorldLandRings, isPointOnLand, loadWorldLandRings, type WorldLandRing } from '../lib/worldLand'
 import {
   cardinalDirection,
   classifyCurrentStrength,
@@ -140,6 +140,111 @@ import {
 
 import type { LogbookPrefill } from './LogbuchScreen'
 
+
+// Weite Zoomstufen: OSM-Raster zeigt Binnenseen blau und pixelige Treppenkuesten.
+// Kacheln bis Zoom 7 werden anhand der Natural-Earth-Aussenringe nachgefaerbt,
+// damit Binnenseen Landfarbe bekommen und die Kueste der Vektorkueste folgt.
+let landFixProtocolReady = false
+function ensureLandFixProtocol() {
+  if (landFixProtocolReady || typeof maplibregl.addProtocol !== 'function') return
+  landFixProtocolReady = true
+  maplibregl.addProtocol('landfix', async (params) => {
+    const raw = params.url.replace(/^landfix:\/\//, 'https://')
+    const res = await fetch(raw)
+    const buf = await res.arrayBuffer()
+    const m = raw.match(/\/(\d+)\/(\d+)\/(\d+)\.png/)
+    if (!m) return { data: buf }
+    const z = Number(m[1])
+    const tx = Number(m[2])
+    const ty = Number(m[3])
+    if (z > 7) return { data: buf }
+    let rings = getWorldLandRings()
+    if (!rings.length) rings = await loadWorldLandRings()
+    if (!rings.length) return { data: buf }
+    try {
+      const bmp = await createImageBitmap(new Blob([buf]))
+      const c = document.createElement('canvas')
+      c.width = bmp.width
+      c.height = bmp.height
+      const ctx = c.getContext('2d', { willReadFrequently: true })
+      if (!ctx) return { data: buf }
+      ctx.drawImage(bmp, 0, 0)
+      bmp.close()
+      const img = ctx.getImageData(0, 0, c.width, c.height)
+      recolorLowZoomBasemap(img, z, tx, ty, rings)
+      ctx.putImageData(img, 0, 0)
+      const out = await createImageBitmap(c)
+      return { data: out }
+    } catch {
+      return { data: buf }
+    }
+  })
+}
+
+function recolorLowZoomBasemap(
+  img: ImageData,
+  z: number,
+  tx: number,
+  ty: number,
+  rings: WorldLandRing[],
+) {
+  const w = img.width
+  const h = img.height
+  const data = img.data
+  const n = 2 ** z
+  const landMask = new Uint8Array(w * h)
+  for (let py = 0; py < h; py++) {
+    const y = (ty + (py + 0.5) / h) / n
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
+    for (let px = 0; px < w; px++) {
+      const lon = ((tx + (px + 0.5) / w) / n) * 360 - 180
+      landMask[py * w + px] = isPointOnLand(lat, lon, [], rings, []) ? 1 : 0
+    }
+  }
+  let lr = 0, lg = 0, lb = 0, ln = 0
+  let wr = 0, wg = 0, wb = 0, wn = 0
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4
+    const r = data[o], g = data[o + 1], b = data[o + 2]
+    const landTone = r > 188 && g > 170 && b > 140 && r > b + 6 && g >= b - 2
+    const blue = b > r + 16 && b >= g - 2 && b > 105
+    if (landMask[i] && landTone) { lr += r; lg += g; lb += b; ln++ }
+    if (!landMask[i] && blue) { wr += r; wg += g; wb += b; wn++ }
+  }
+  const landCol = ln ? [Math.round(lr / ln), Math.round(lg / ln), Math.round(lb / ln)] : [241, 232, 207]
+  const waterCol = wn ? [Math.round(wr / wn), Math.round(wg / wn), Math.round(wb / wn)] : [186, 216, 232]
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4
+    const r = data[o], g = data[o + 1], b = data[o + 2]
+    const blue = b > r + 14 && b >= g - 4 && b > 95
+    const landTone = r > 186 && g > 168 && b > 138 && r > b + 5 && g >= b - 4
+    if (landMask[i] && blue) {
+      data[o] = landCol[0]
+      data[o + 1] = landCol[1]
+      data[o + 2] = landCol[2]
+    } else if (!landMask[i] && landTone) {
+      data[o] = waterCol[0]
+      data[o + 1] = waterCol[1]
+      data[o + 2] = waterCol[2]
+    }
+  }
+}
+
+
+function worldLandToGeoJSON(rings: WorldLandRing[]): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = []
+  for (const ring of rings) {
+    const p = ring.p
+    if (p.length < 6) continue
+    const coords: [number, number][] = []
+    for (let i = 0; i < p.length; i += 2) coords.push([p[i], p[i + 1]])
+    const first = coords[0]
+    const last = coords[coords.length - 1]
+    if (first[0] !== last[0] || first[1] !== last[1]) coords.push([first[0], first[1]])
+    features.push({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [coords] } })
+  }
+  return { type: 'FeatureCollection', features }
+}
 const SEAMAP_STYLE = 'https://tiles.openwaters.io/seamap/style.json'
 
 export type { ChartStyle } from '../lib/chartStyle'
@@ -644,6 +749,7 @@ export function ChartScreen({
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return
     const start = revier === 'lago' ? LAGO_START : SEA_START
+    ensureLandFixProtocol()
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: SEAMAP_STYLE,
@@ -715,6 +821,10 @@ export function ChartScreen({
           const layer = { ...l, id, source: SEASCAPE_PREFIX + (l as { source: string }).source, layout: { ...(l.layout ?? {}), visibility: 'none' } }
           map.addLayer(layer as maplibregl.LayerSpecification, 'bm-seamarks')
         }
+        const osmSrc = map.getSource('ss-osm') as maplibregl.RasterTileSource | undefined
+        if (osmSrc && typeof osmSrc.setTiles === 'function') {
+          osmSrc.setTiles(['landfix://tile.openstreetmap.org/{z}/{x}/{y}.png'])
+        }
       } catch {}
 
       // Unsichtbare Vektor-Landmaske (Open Waters seamap/land, Zoom 0-22 weltweit) fuer pixelgenaues Stroemungs-Clipping auf allen Basiskarten
@@ -726,6 +836,32 @@ export function ChartScreen({
           'source-layer': 'land',
           paint: { 'fill-color': '#000000', 'fill-opacity': 0.001 },
         })
+      }
+
+      // Weite Zoomstufen: Tiefen-Relief (nearest) zeichnet Binnenseen blau und Treppenkuesten.
+      // Natural-Earth-Aussenringe decken Land bis Zoom 8 mit Landfarbe ab, Beschriftung bleibt darunter lesbar wenn Deckkraft < 1.
+      if (!map.getSource('world-land-cover')) {
+        map.addSource('world-land-cover', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      }
+      if (!map.getLayer('world-land-cover')) {
+        map.addLayer({
+          id: 'world-land-cover',
+          type: 'fill',
+          source: 'world-land-cover',
+          maxzoom: 8,
+          paint: {
+            'fill-color': '#f1e8cf',
+            'fill-opacity': 0,
+            'fill-antialias': true,
+          },
+        })
+      }
+      loadWorldLandRings().then((rings) => {
+        const src = map.getSource('world-land-cover') as maplibregl.GeoJSONSource | undefined
+        if (src && rings.length) src.setData(worldLandToGeoJSON(rings))
+      })
+      if (map.getLayer('ss-depth-shading')) {
+        try { map.setPaintProperty('ss-depth-shading', 'resampling', 'linear') } catch {}
       }
 
       const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -1645,6 +1781,8 @@ export function ChartScreen({
     }
 
     const streamlines: Streamline[] = Array.from({ length: COUNT }, () => spawnStreamline(initRect.width, initRect.height, true))
+    let lastTrailGrid: ViewportCurrentGrid | null = currentGridRef.current
+    let lastTrailHour = currentHourIdxRef.current
     const ctx = canvas.getContext('2d')!
     let isMoving = false
 
@@ -1705,6 +1843,14 @@ export function ChartScreen({
       if (isMoving) return
 
       const hIdx = currentHourIdxRef.current
+      if (grid !== lastTrailGrid || hIdx !== lastTrailHour) {
+        lastTrailGrid = grid
+        lastTrailHour = hIdx
+        washDirty = true
+        for (let i = 0; i < streamlines.length; i++) {
+          streamlines[i] = spawnStreamline(w, h, true)
+        }
+      }
       const mode = document.documentElement.dataset.mode
       const isNight = mode === 'night'
       const isDarkBase = mode === 'dusk' || chartStyleRef.current === 'satellite'
@@ -2280,9 +2426,12 @@ export function ChartScreen({
         map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
       } catch {}
     }
+    const wide = map.getZoom() < 7.5
     for (const id of SEASCAPE_LAYERS) {
       if (!map.getLayer(id)) continue
-      const on = chartStyle === 'ocean' && (id === 'ss-osm-base' || layers.depths)
+      // Unter Zoom 7.5 faerbt das Tiefenrelief (nearest) Binnenseen blau und macht Kueste treppig.
+      const depthOk = layers.depths && !(wide && id !== 'ss-osm-base')
+      const on = chartStyle === 'ocean' && (id === 'ss-osm-base' || depthOk)
       try {
         map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
       } catch {}
@@ -2297,6 +2446,21 @@ export function ChartScreen({
           try { map.setLayoutProperty(l.id, 'visibility', layers.seamarks ? 'visible' : 'none') } catch {}
         }
       }
+    }
+    const onZoomDepth = () => {
+      const wide = map.getZoom() < 7.5
+      for (const id of SEASCAPE_LAYERS) {
+        if (!map.getLayer(id)) continue
+        const depthOk = layers.depths && !(wide && id !== 'ss-osm-base')
+        const on = chartStyle === 'ocean' && (id === 'ss-osm-base' || depthOk)
+        try {
+          map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+        } catch {}
+      }
+    }
+    map.on('zoom', onZoomDepth)
+    return () => {
+      map.off('zoom', onZoomDepth)
     }
   }, [mapReady, chartStyle, layers.depths, layers.seamarks])
 
