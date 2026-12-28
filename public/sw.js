@@ -1,5 +1,5 @@
 // Service Worker für marine.mb73.ch (Offline App-Shell v36 + Offline-Paket + Seekarten-Kachel-Cache)
-const SHELL = 'marine-shell-v41';
+const SHELL = 'marine-shell-v42';
 const TILES = 'marine-tiles-v1';
 const OFFLINE_TILES = 'marine-offline-tiles-v1';
 const MAX_TILES = 4000;
@@ -28,13 +28,3 @@ self.addEventListener('activate', (e) => {
       for (const k of await caches.keys()) {
         if (!keep.includes(k)) await caches.delete(k);
       }
-      await self.clients.claim();
-    })()
-  );
-});
-
-let putCount = 0;
-async function trimTiles() {
-  const c = await caches.open(TILES);
-  const keys = await c.keys();
-  for (let i = 0; i < keys.length - MAX_TILES; i++) {

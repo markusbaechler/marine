@@ -990,9 +990,9 @@ export function sampleCurrentGridAt(
     fallbackDir = cl.directionDeg
   }
 
-  // Falls alle 4 Ecken Land sind (z. B. schmale Meeresbuchten / Persischer Golf bei 500 nm): naechste gueltige Wasserzelle <= 1.6 Zellen
+  // Falls alle 4 Ecken Land sind (z. B. schmale Meeresbuchten / Persischer Golf bei 500 nm): naechste gueltige Wasserzelle <= 0.9 Zellen
   if (sumW <= 0) {
-    let bestD = 1.6
+    let bestD = 0.9
     let bestCell: CurrentGridCell | null = null
     for (let r = 0; r < grid.rows; r++) {
       for (let c = 0; c < grid.cols; c++) {

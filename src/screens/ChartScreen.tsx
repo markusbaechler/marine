@@ -1458,8 +1458,9 @@ export function ChartScreen({
     map.on('resize', resize)
 
     const initRect = map.getContainer().getBoundingClientRect()
-    const COUNT = initRect.width < 640 ? 280 : 400
-    const MAX_TRAIL = 18
+    const COUNT = initRect.width < 640 ? 185 : 290
+    const MAX_TRAIL = 50
+    const TRAIL_STEP = 1.65
     interface Streamline {
       x: number
       y: number
@@ -1467,6 +1468,42 @@ export function ChartScreen({
       age: number
       maxAge: number
       speedKn: number
+      distAcc: number
+    }
+
+    const fieldStep = (
+      x: number,
+      y: number,
+      stepPx: number,
+      hIdx: number
+    ): { x: number; y: number; speedKn: number } | null => {
+      const grid = currentGridRef.current
+      if (!grid) return null
+      const ll = map.unproject([x, y])
+      if (isPointOnLand(ll.lat, ll.lng, coastDataRef.current.landPolygons, worldLandRef.current, vectorLandRef.current)) return null
+      const s = sampleCurrentGridAt(grid, ll.lat, ll.lng, hIdx)
+      if (!s) return null
+      const mag = Math.max(0.001, s.speedKn)
+      const nx = x + (s.u / mag) * stepPx
+      const ny = y - (s.v / mag) * stepPx
+      const nextLl = map.unproject([nx, ny])
+      if (isPointOnLand(nextLl.lat, nextLl.lng, coastDataRef.current.landPolygons, worldLandRef.current, vectorLandRef.current)) return null
+      return { x: nx, y: ny, speedKn: s.speedKn }
+    }
+
+    const seedTrail = (st: Streamline, hIdx: number) => {
+      st.pts = [{ x: st.x, y: st.y }]
+      // 36–48 Schritte à ~1.65 px entlang des echten (u,v)-Feldes -> sofort 55–90 px lange Kurven
+      const steps = 40 + Math.floor(Math.random() * 8)
+      for (let k = 0; k < steps; k++) {
+        const nxt = fieldStep(st.x, st.y, TRAIL_STEP, hIdx)
+        if (!nxt) break
+        st.x = nxt.x
+        st.y = nxt.y
+        st.speedKn = nxt.speedKn
+        st.pts.push({ x: st.x, y: st.y })
+        if (st.pts.length > MAX_TRAIL) st.pts.shift()
+      }
     }
 
     const spawnStreamline = (w: number, h: number, randomAge = false): Streamline => {
@@ -1489,15 +1526,18 @@ export function ChartScreen({
         x = Math.random() * Math.max(1, w)
         y = Math.random() * Math.max(1, h)
       }
-      const maxAge = 90 + Math.floor(Math.random() * 80)
-      return {
+      const maxAge = 220 + Math.floor(Math.random() * 140)
+      const st: Streamline = {
         x,
         y,
         pts: [{ x, y }],
         age: randomAge ? Math.floor(Math.random() * maxAge) : 0,
         maxAge,
         speedKn,
+        distAcc: 0,
       }
+      seedTrail(st, hIdx)
+      return st
     }
 
     const clipLandOn = (targetCtx: CanvasRenderingContext2D, w: number, h: number, strokePad: number) => {
@@ -1513,12 +1553,12 @@ export function ChartScreen({
       targetCtx.save()
       targetCtx.globalCompositeOperation = 'destination-out'
       targetCtx.globalAlpha = 1
+      targetCtx.filter = 'none'
       targetCtx.fillStyle = 'rgba(0, 0, 0, 1)'
       targetCtx.strokeStyle = 'rgba(0, 0, 0, 1)'
       targetCtx.lineWidth = strokePad
-      for (const vr of vecLand) {
-        const p = vr.p
-        if (p.length < 6) continue
+      const drawFlat = (p: number[]) => {
+        if (p.length < 6) return
         targetCtx.beginPath()
         for (let k = 0; k < p.length; k += 2) {
           const pt = map.project([p[k], p[k + 1]])
@@ -1529,18 +1569,10 @@ export function ChartScreen({
         targetCtx.fill()
         if (strokePad > 0) targetCtx.stroke()
       }
-      for (const wr of visWorld) {
-        const p = wr.p
-        if (p.length < 6) continue
-        targetCtx.beginPath()
-        for (let k = 0; k < p.length; k += 2) {
-          const pt = map.project([p[k], p[k + 1]])
-          if (k === 0) targetCtx.moveTo(pt.x, pt.y)
-          else targetCtx.lineTo(pt.x, pt.y)
-        }
-        targetCtx.closePath()
-        targetCtx.fill()
-      }
+      // Nur Aussenringe: world-land-50m speichert Landmassen ohne separate Loch-Ringe;
+      // jeder Ring wird als solide Landflaeche gefuellt, damit Binnenseen mit ausmaskiert bleiben.
+      for (const vr of vecLand) drawFlat(vr.p)
+      for (const wr of visWorld) drawFlat(wr.p)
       for (const ring of polys) {
         if (ring.length < 3) continue
         targetCtx.beginPath()
@@ -1556,13 +1588,13 @@ export function ChartScreen({
       targetCtx.restore()
     }
 
-    // Layer A: schnelles 96x144 Offscreen-Geschwindigkeitsfeld (nur bei moveend/zoomend/hourIndex neu berechnet -> 0 ms/Frame!)
+    // Layer A: 96px breites Offscreen-Geschwindigkeitsfeld, hochwertig hochskaliert + weichgezeichnet, DANACH scharfe Vektor-Landmaske
     const rebuildWash = (w: number, h: number, hIdx: number, isDarkBase: boolean, isNight: boolean) => {
       const grid = currentGridRef.current
       const wCtx = washCache.getContext('2d')
       if (!grid || !wCtx || w <= 0 || h <= 0) return
-      const sw = 72
-      const sh = Math.max(48, Math.round((h / Math.max(1, w)) * sw))
+      const sw = 96
+      const sh = Math.max(64, Math.round((h / Math.max(1, w)) * sw))
       washSmall.width = sw
       washSmall.height = sh
       const sCtx = washSmall.getContext('2d')
@@ -1602,8 +1634,11 @@ export function ChartScreen({
       }
       wCtx.clearRect(0, 0, washCache.width, washCache.height)
       wCtx.imageSmoothingEnabled = true
+      wCtx.imageSmoothingQuality = 'high'
+      wCtx.filter = 'blur(7px)'
       wCtx.drawImage(washSmall, 0, 0, washCache.width, washCache.height)
-      clipLandOn(wCtx, washCache.width, washCache.height, 2)
+      wCtx.filter = 'none'
+      clipLandOn(wCtx, washCache.width, washCache.height, 1.5)
       washDirty = false
       lastWashHour = hIdx
       lastWashStyle = (isNight ? 'n' : isDarkBase ? 'd' : 'l')
@@ -1632,8 +1667,7 @@ export function ChartScreen({
           streamlines[i] = spawnStreamline(w, h, false)
           continue
         }
-        // Ruhiges, exaktes geodaetisches Gleiten entlang des (u,v)-Feldes (0.40–0.90 px/Frame, KEIN kuenstliches Zappeln!)
-        const spdPx = Math.max(0.40, Math.min(0.90, 0.36 + s.speedKn * 0.38))
+        const spdPx = Math.max(0.55, Math.min(1.05, 0.50 + s.speedKn * 0.38))
         const mag = Math.max(0.001, s.speedKn)
         const nx = st.x + (s.u / mag) * spdPx
         const ny = st.y - (s.v / mag) * spdPx
@@ -1641,16 +1675,27 @@ export function ChartScreen({
         const nextLl = map.unproject([nx, ny])
         const hitLand = isPointOnLand(nextLl.lat, nextLl.lng, polys, wRings, vRings)
         st.age += 1
-        if (hitLand || st.age >= st.maxAge || nx < -10 || nx > w + 10 || ny < -10 || ny > h + 10) {
+        if (hitLand || st.age >= st.maxAge || nx < -12 || nx > w + 12 || ny < -12 || ny > h + 12) {
           streamlines[i] = spawnStreamline(w, h, false)
           continue
         }
+        st.distAcc += Math.hypot(nx - st.x, ny - st.y)
         st.x = nx
         st.y = ny
         st.speedKn = s.speedKn
-        st.pts.push({ x: nx, y: ny })
-        if (st.pts.length > MAX_TRAIL) st.pts.shift()
+        if (st.distAcc >= TRAIL_STEP) {
+          st.distAcc = 0
+          st.pts.push({ x: nx, y: ny })
+          if (st.pts.length > MAX_TRAIL) st.pts.shift()
+        } else if (st.pts.length > 0) {
+          st.pts[st.pts.length - 1] = { x: nx, y: ny }
+        }
       }
+    }
+
+    const ribbonWidth = (t: number) => {
+      if (t < 0.86) return 0.35 + (1.75 - 0.35) * (t / 0.86)
+      return 1.75 - (1.75 - 0.7) * ((t - 0.86) / 0.14)
     }
 
     const renderFrame = (w: number, h: number) => {
@@ -1669,10 +1714,8 @@ export function ChartScreen({
         rebuildWash(w, h, hIdx, isDarkBase, isNight)
       }
 
-      // Layer A: sanfter Ozean-Geschwindigkeits-Wash
       ctx.drawImage(washCache, 0, 0, w, h)
 
-      // Layer B: seidig verjuengte Geodaesie-Stromlinien mit hellem Fuehrungs-Tropfen (Richtung auch statisch sofort lesbar!)
       advectOnce(w, h, hIdx)
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
@@ -1680,40 +1723,36 @@ export function ChartScreen({
       for (let i = 0; i < streamlines.length; i++) {
         const st = streamlines[i]
         const n = st.pts.length
-        if (n < 3) continue
+        if (n < 4) continue
         const lifeAlpha = Math.sin((st.age / st.maxAge) * Math.PI)
         if (lifeAlpha <= 0.04) continue
 
         const col = currentFilamentColors(st.speedKn, isDarkBase, isNight)
-        // 4 verjuengte Segmente von Schweif (0.6 px, alpha 0) zu Kopf (2.2 px, alpha 0.85)
-        const segs = 4
-        for (let seg = 0; seg < segs; seg++) {
-          const i0 = Math.floor((seg / segs) * (n - 1))
-          const i1 = Math.floor(((seg + 1) / segs) * (n - 1))
-          if (i1 <= i0) continue
-          const t = (seg + 1) / segs
-          const segAlpha = lifeAlpha * (0.12 + 0.72 * t * t)
-          ctx.strokeStyle = 'rgba(' + col.rgb + ', ' + segAlpha.toFixed(3) + ')'
-          ctx.lineWidth = 0.6 + 1.6 * t
+        for (let k = 1; k < n; k++) {
+          const t = k / (n - 1)
+          const segAlpha = lifeAlpha * (0.02 + 0.83 * Math.pow(t, 1.15))
+          ctx.strokeStyle = 'rgba(' + col.rgb + ', ' + Math.min(0.88, segAlpha).toFixed(3) + ')'
+          ctx.lineWidth = ribbonWidth(t)
+          const p0 = st.pts[k - 1]
+          const p1 = st.pts[k]
           ctx.beginPath()
-          ctx.moveTo(st.pts[i0].x, st.pts[i0].y)
-          for (let k = i0 + 1; k <= i1; k++) {
-            ctx.lineTo(st.pts[k].x, st.pts[k].y)
+          if (k > 1 && k < n - 1) {
+            const prev = st.pts[k - 2]
+            const mx0 = (prev.x + p0.x) / 2
+            const my0 = (prev.y + p0.y) / 2
+            const mx1 = (p0.x + p1.x) / 2
+            const my1 = (p0.y + p1.y) / 2
+            ctx.moveTo(mx0, my0)
+            ctx.quadraticCurveTo(p0.x, p0.y, mx1, my1)
+          } else {
+            ctx.moveTo(p0.x, p0.y)
+            ctx.lineTo(p1.x, p1.y)
           }
           ctx.stroke()
         }
-
-        // Heller Fuehrungspunkt am Kopf der Stromlinie fuer eindeutige Stroemungsrichtung
-        const head = st.pts[n - 1]
-        ctx.fillStyle = col.dot
-        ctx.globalAlpha = Math.min(0.92, lifeAlpha * 0.9)
-        ctx.beginPath()
-        ctx.arc(head.x, head.y, 1.55, 0, Math.PI * 2)
-        ctx.fill()
       }
       ctx.globalAlpha = 1
 
-      // Pixelgenaue finale Land-Ausmaskierung (Fill + 3 px Kuestenpuffer -> 0.0 px auf Land!)
       clipLandOn(ctx, w, h, 3)
     }
 
@@ -1732,8 +1771,6 @@ export function ChartScreen({
       for (let i = 0; i < streamlines.length; i++) {
         streamlines[i] = spawnStreamline(w, h, true)
       }
-      const hIdx = currentHourIdxRef.current
-      for (let warm = 0; warm < 16; warm++) advectOnce(w, h, hIdx)
     }
     map.on('movestart', onMoveStart)
     map.on('move', onMoveStart)
@@ -1761,12 +1798,6 @@ export function ChartScreen({
     map.on('moveend', syncVectorLand)
     map.on('zoomend', syncVectorLand)
     map.on('sourcedata', onSourceData)
-
-    // 18 Schritte vorwaermen, damit der erste Frame sofort seidige Stromlinien mit Richtungskopf zeigt
-    if (initRect.width > 0 && initRect.height > 0) {
-      const hIdx = currentHourIdxRef.current
-      for (let warm = 0; warm < 18; warm++) advectOnce(initRect.width, initRect.height, hIdx)
-    }
 
     let raf = 0
     const frame = () => {
@@ -3713,7 +3744,7 @@ export function ChartScreen({
               </span>
               <span className="truncate font-mono-num text-[10.5px] font-semibold text-muted">
                 · {summary.centerSpeedKn.toFixed(1)} kn {dirCard}
-                {scrubberExpanded && summary.waveM != null ? ' · ' + summary.waveM.toFixed(1) + 'm' : ''}
+                
               </span>
               <button
                 type="button"
@@ -3764,6 +3795,11 @@ export function ChartScreen({
                   <span>+36h</span>
                   <span>+48h</span>
                 </div>
+                {summary.waveM != null && (
+                  <div className="mb-1 font-mono-num text-[10px] font-semibold text-muted" data-testid="current-wave-readout">
+                    {lang === 'de' ? 'Welle' : 'Wave'} {summary.waveM.toFixed(1)} m
+                  </div>
+                )}
                 <div className="mt-1.5 flex items-center gap-1.5 font-mono-num text-[9.5px] text-muted" data-testid="current-color-legend">
                   {legend.map((stop) => (
                     <span key={stop.label} className="flex flex-1 items-center gap-1">
