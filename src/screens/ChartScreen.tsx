@@ -161,6 +161,9 @@ function ensureLandFixProtocol() {
     let rings = getWorldLandRings()
     if (!rings.length) rings = await loadWorldLandRings()
     if (!rings.length) return { data: buf }
+    const cacheKey = z + '/' + tx + '/' + ty
+    const cached = landFixCache.get(cacheKey)
+    if (cached) return { data: cached.slice(0) }
     try {
       const bmp = await createImageBitmap(new Blob([buf]))
       const c = document.createElement('canvas')
@@ -171,36 +174,86 @@ function ensureLandFixProtocol() {
       ctx.drawImage(bmp, 0, 0)
       bmp.close()
       const img = ctx.getImageData(0, 0, c.width, c.height)
-      recolorLowZoomBasemap(img, z, tx, ty, rings)
+      const landMask = rasterizeLandMask(z, tx, ty, c.width, c.height, rings)
+      recolorLowZoomBasemap(img, landMask)
       ctx.putImageData(img, 0, 0)
-      const out = await createImageBitmap(c)
-      return { data: out }
+      const outBuf = await canvasPngBuffer(c)
+      if (landFixCache.size > 96) {
+        const first = landFixCache.keys().next().value
+        if (first) landFixCache.delete(first)
+      }
+      landFixCache.set(cacheKey, outBuf)
+      return { data: outBuf.slice(0) }
     } catch {
       return { data: buf }
     }
   })
 }
 
-function recolorLowZoomBasemap(
-  img: ImageData,
+const landFixCache = new Map<string, ArrayBuffer>()
+
+function canvasPngBuffer(c: HTMLCanvasElement): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    c.toBlob((blob) => {
+      if (!blob) reject(new Error('png'))
+      else blob.arrayBuffer().then(resolve, reject)
+    }, 'image/png')
+  })
+}
+
+/** Rasterisiert Natural-Earth-Aussenringe einmal als Pfad statt Punkt-in-Polygon pro Pixel (~1 s/Kachel). */
+function rasterizeLandMask(
   z: number,
   tx: number,
   ty: number,
+  w: number,
+  h: number,
   rings: WorldLandRing[],
-) {
+): Uint8Array {
+  const mask = new Uint8Array(w * h)
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return mask
+  const n = 2 ** z
+  const lonL = (tx / n) * 360 - 180
+  const lonR = ((tx + 1) / n) * 360 - 180
+  const yTop = ty / n
+  const yBot = (ty + 1) / n
+  const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
+  const north = latOf(yTop)
+  const south = latOf(yBot)
+  ctx.fillStyle = '#000'
+  ctx.beginPath()
+  for (let i = 0; i < rings.length; i++) {
+    const ring = rings[i]
+    const b = ring.b
+    if (b[2] < lonL || b[0] > lonR || b[3] < south || b[1] > north) continue
+    const p = ring.p
+    if (p.length < 6) continue
+    for (let k = 0; k < p.length; k += 2) {
+      const lon = p[k]
+      const lat = Math.max(-85.05, Math.min(85.05, p[k + 1]))
+      const x = ((lon - lonL) / (lonR - lonL)) * w
+      const latRad = (lat * Math.PI) / 180
+      const merc = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2
+      const y = ((merc - yTop) / (yBot - yTop)) * h
+      if (k === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.closePath()
+  }
+  ctx.fill('nonzero')
+  const pix = ctx.getImageData(0, 0, w, h).data
+  for (let i = 0; i < w * h; i++) mask[i] = pix[i * 4 + 3] >= 128 ? 1 : 0
+  return mask
+}
+
+function recolorLowZoomBasemap(img: ImageData, landMask: Uint8Array) {
   const w = img.width
   const h = img.height
   const data = img.data
-  const n = 2 ** z
-  const landMask = new Uint8Array(w * h)
-  for (let py = 0; py < h; py++) {
-    const y = (ty + (py + 0.5) / h) / n
-    const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
-    for (let px = 0; px < w; px++) {
-      const lon = ((tx + (px + 0.5) / w) / n) * 360 - 180
-      landMask[py * w + px] = isPointOnLand(lat, lon, [], rings, []) ? 1 : 0
-    }
-  }
   let lr = 0, lg = 0, lb = 0, ln = 0
   let wr = 0, wg = 0, wb = 0, wn = 0
   for (let i = 0; i < w * h; i++) {
@@ -229,7 +282,6 @@ function recolorLowZoomBasemap(
     }
   }
 }
-
 
 function worldLandToGeoJSON(rings: WorldLandRing[]): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = []
@@ -1579,16 +1631,40 @@ export function ChartScreen({
     let lastWashHour = -1
     let lastWashStyle = ''
 
+    const landMaskCanvas = document.createElement('canvas')
+    let landMaskDirty = true
+    let landMaskBits: Uint8Array | null = null
+    let landMaskW = 0
+    let landMaskH = 0
+    const screenOnLand = (x: number, y: number): boolean | null => {
+      if (!landMaskBits || landMaskW <= 0 || landMaskH <= 0) return null
+      const px = Math.floor(x)
+      const py = Math.floor(y)
+      if (px < 0 || py < 0 || px >= landMaskW || py >= landMaskH) return false
+      return landMaskBits[py * landMaskW + px] === 1
+    }
+    const pointOnLand = (x: number, y: number, lat: number, lon: number) => {
+      const cached = screenOnLand(x, y)
+      if (cached != null) return cached
+      return isPointOnLand(lat, lon, coastDataRef.current.landPolygons, worldLandRef.current, vectorLandRef.current)
+    }
+    const overlayDpr = () => {
+      const mobile = Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.maxTouchPoints > 1 && window.innerWidth < 1024)
+      return Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2)
+    }
     const resize = () => {
       const rect = map.getContainer().getBoundingClientRect()
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = overlayDpr()
       canvas.width = Math.max(1, Math.floor(rect.width * dpr))
       canvas.height = Math.max(1, Math.floor(rect.height * dpr))
       const ctx = canvas.getContext('2d')
       ctx?.setTransform(dpr, 0, 0, dpr, 0, 0)
       washCache.width = Math.max(1, Math.floor(rect.width))
       washCache.height = Math.max(1, Math.floor(rect.height))
+      landMaskCanvas.width = Math.max(1, Math.floor(rect.width))
+      landMaskCanvas.height = Math.max(1, Math.floor(rect.height))
       washDirty = true
+      landMaskDirty = true
     }
     resize()
     map.on('resize', resize)
@@ -1616,14 +1692,14 @@ export function ChartScreen({
       const grid = currentGridRef.current
       if (!grid) return null
       const ll = map.unproject([x, y])
-      if (isPointOnLand(ll.lat, ll.lng, coastDataRef.current.landPolygons, worldLandRef.current, vectorLandRef.current)) return null
+      if (pointOnLand(x, y, ll.lat, ll.lng)) return null
       const s = sampleCurrentGridAt(grid, ll.lat, ll.lng, hIdx)
       if (!s) return null
       const mag = Math.max(0.001, s.speedKn)
       const nx = x + (s.u / mag) * stepPx
       const ny = y - (s.v / mag) * stepPx
       const nextLl = map.unproject([nx, ny])
-      if (isPointOnLand(nextLl.lat, nextLl.lng, coastDataRef.current.landPolygons, worldLandRef.current, vectorLandRef.current)) return null
+      if (pointOnLand(nx, ny, nextLl.lat, nextLl.lng)) return null
       return { x: nx, y: ny, speedKn: s.speedKn }
     }
 
@@ -1643,9 +1719,6 @@ export function ChartScreen({
     }
 
     const spawnStreamline = (w: number, h: number, randomAge = false): Streamline => {
-      const polys = coastDataRef.current.landPolygons
-      const wRings = worldLandRef.current
-      const vRings = vectorLandRef.current
       const g = currentGridRef.current
       const hIdx = currentHourIdxRef.current
       let x = Math.random() * Math.max(1, w)
@@ -1653,7 +1726,7 @@ export function ChartScreen({
       let speedKn = 0.4
       for (let tries = 0; tries < 18; tries++) {
         const ll = map.unproject([x, y])
-        const onLand = isPointOnLand(ll.lat, ll.lng, polys, wRings, vRings)
+        const onLand = pointOnLand(x, y, ll.lat, ll.lng)
         const sample = g ? sampleCurrentGridAt(g, ll.lat, ll.lng, hIdx) : null
         if (!onLand && sample) {
           speedKn = sample.speedKn
@@ -1676,7 +1749,7 @@ export function ChartScreen({
       return st
     }
 
-    const clipLandOn = (targetCtx: CanvasRenderingContext2D, w: number, h: number, strokePad: number) => {
+    const clipLandOn = (targetCtx: CanvasRenderingContext2D, w: number, h: number, strokePad: number, composite: GlobalCompositeOperation = 'destination-out') => {
       if (w <= 0 || h <= 0) return
       const polys = coastDataRef.current.landPolygons
       const b = map.getBounds()
@@ -1687,7 +1760,7 @@ export function ChartScreen({
       const vecLand = vectorLandRef.current
       if (vecLand.length === 0 && visWorld.length === 0 && polys.length === 0) return
       targetCtx.save()
-      targetCtx.globalCompositeOperation = 'destination-out'
+      targetCtx.globalCompositeOperation = composite
       targetCtx.globalAlpha = 1
       targetCtx.filter = 'none'
       targetCtx.fillStyle = 'rgba(0, 0, 0, 1)'
@@ -1737,9 +1810,6 @@ export function ChartScreen({
       if (!sCtx) return
       const img = sCtx.createImageData(sw, sh)
       const data = img.data
-      const polys = coastDataRef.current.landPolygons
-      const wRings = worldLandRef.current
-      const vRings = vectorLandRef.current
 
       for (let py = 0; py < sh; py++) {
         const sy = ((py + 0.5) / sh) * h
@@ -1747,7 +1817,7 @@ export function ChartScreen({
           const sx = ((px + 0.5) / sw) * w
           const ll = map.unproject([sx, sy])
           const off = (py * sw + px) * 4
-          if (isPointOnLand(ll.lat, ll.lng, polys, wRings, vRings)) {
+          if (pointOnLand(sx, sy, ll.lat, ll.lng)) {
             data[off + 3] = 0
             continue
           }
@@ -1771,32 +1841,35 @@ export function ChartScreen({
       wCtx.clearRect(0, 0, washCache.width, washCache.height)
       wCtx.imageSmoothingEnabled = true
       wCtx.imageSmoothingQuality = 'high'
-      wCtx.filter = 'blur(7px)'
-      wCtx.drawImage(washSmall, 0, 0, washCache.width, washCache.height)
       wCtx.filter = 'none'
-      clipLandOn(wCtx, washCache.width, washCache.height, 1.5)
+      wCtx.drawImage(washSmall, 0, 0, washCache.width, washCache.height)
       washDirty = false
       lastWashHour = hIdx
       lastWashStyle = (isNight ? 'n' : isDarkBase ? 'd' : 'l')
     }
 
-    const streamlines: Streamline[] = Array.from({ length: COUNT }, () => spawnStreamline(initRect.width, initRect.height, true))
     let lastTrailGrid: ViewportCurrentGrid | null = currentGridRef.current
     let lastTrailHour = currentHourIdxRef.current
     const ctx = canvas.getContext('2d')!
     let isMoving = false
+    let raf = 0
+    let resumeTimer: number | undefined
+    let loopRunning = false
+    const perf = { draws: 0, strokes: 0, drawMs: 0, lastDrawMs: 0 }
+    ;(window as unknown as { __marineCurrent?: typeof perf & { interacting: boolean } }).__marineCurrent = Object.assign(perf, { interacting: false })
+    canvas.style.pointerEvents = 'none'
+    canvas.style.willChange = 'opacity'
+    canvas.style.transition = 'opacity 200ms ease-in'
+    canvas.style.opacity = '1' 
 
     const advectOnce = (w: number, h: number, hIdx: number) => {
       const grid = currentGridRef.current
       if (!grid || w <= 0 || h <= 0) return
-      const polys = coastDataRef.current.landPolygons
-      const wRings = worldLandRef.current
-      const vRings = vectorLandRef.current
 
       for (let i = 0; i < streamlines.length; i++) {
         const st = streamlines[i]
         const ll = map.unproject([st.x, st.y])
-        if (isPointOnLand(ll.lat, ll.lng, polys, wRings, vRings)) {
+        if (pointOnLand(st.x, st.y, ll.lat, ll.lng)) {
           streamlines[i] = spawnStreamline(w, h, false)
           continue
         }
@@ -1811,7 +1884,7 @@ export function ChartScreen({
         const ny = st.y - (s.v / mag) * spdPx
 
         const nextLl = map.unproject([nx, ny])
-        const hitLand = isPointOnLand(nextLl.lat, nextLl.lng, polys, wRings, vRings)
+        const hitLand = pointOnLand(nx, ny, nextLl.lat, nextLl.lng)
         st.age += 1
         if (hitLand || st.age >= st.maxAge || nx < -12 || nx > w + 12 || ny < -12 || ny > h + 12) {
           streamlines[i] = spawnStreamline(w, h, false)
@@ -1836,11 +1909,42 @@ export function ChartScreen({
       return 1.75 - (1.75 - 0.7) * ((t - 0.86) / 0.14)
     }
 
+    const rebuildLandMask = (w: number, h: number) => {
+      const mctx = landMaskCanvas.getContext('2d')
+      if (!mctx || w <= 0 || h <= 0) return
+      if (landMaskCanvas.width !== Math.max(1, Math.floor(w)) || landMaskCanvas.height !== Math.max(1, Math.floor(h))) {
+        landMaskCanvas.width = Math.max(1, Math.floor(w))
+        landMaskCanvas.height = Math.max(1, Math.floor(h))
+      }
+      mctx.setTransform(1, 0, 0, 1, 0, 0)
+      mctx.clearRect(0, 0, landMaskCanvas.width, landMaskCanvas.height)
+      mctx.globalCompositeOperation = 'source-over'
+      clipLandOn(mctx, landMaskCanvas.width, landMaskCanvas.height, 3, 'source-over')
+      const pix = mctx.getImageData(0, 0, landMaskCanvas.width, landMaskCanvas.height).data
+      landMaskW = landMaskCanvas.width
+      landMaskH = landMaskCanvas.height
+      landMaskBits = new Uint8Array(landMaskW * landMaskH)
+      for (let i = 0; i < landMaskBits.length; i++) landMaskBits[i] = pix[i * 4 + 3] > 20 ? 1 : 0
+      landMaskDirty = false
+    }
+
+    rebuildLandMask(initRect.width, initRect.height)
+    const streamlines: Streamline[] = Array.from({ length: COUNT }, () => spawnStreamline(initRect.width, initRect.height, true))
+
+    const colorBucket = (speedKn: number, isNight: boolean) => {
+      if (isNight) return speedKn >= 1.2 ? 1 : 0
+      if (speedKn >= 1.5) return 3
+      if (speedKn >= 1.0) return 2
+      if (speedKn >= 0.5) return 1
+      return 0
+    }
+
     const renderFrame = (w: number, h: number) => {
+      const t0 = performance.now()
       const grid = currentGridRef.current
       if (!grid || w <= 0 || h <= 0) return
-      ctx.clearRect(0, 0, w, h)
       if (isMoving) return
+      ctx.clearRect(0, 0, w, h)
 
       const hIdx = currentHourIdxRef.current
       if (grid !== lastTrailGrid || hIdx !== lastTrailHour) {
@@ -1856,6 +1960,8 @@ export function ChartScreen({
       const isDarkBase = mode === 'dusk' || chartStyleRef.current === 'satellite'
       const styleKey = isNight ? 'n' : isDarkBase ? 'd' : 'l'
 
+      if (landMaskDirty) rebuildLandMask(w, h)
+
       if (washDirty || hIdx !== lastWashHour || styleKey !== lastWashStyle) {
         rebuildWash(w, h, hIdx, isDarkBase, isNight)
       }
@@ -1866,105 +1972,181 @@ export function ChartScreen({
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
 
+      // 5 Bandbreiten x 4 Farbklassen x 2 Lebensphasen, je ein Pfad -> hoechstens 40 stroke() statt ~9000
+      const BANDS = 5
+      const buckets: Path2D[] = Array.from({ length: BANDS * 4 * 2 }, () => new Path2D())
+      const used = new Uint8Array(buckets.length)
+      const bandT = [0.12, 0.36, 0.58, 0.80, 0.94]
+      const bandLife = [0.38, 0.88]
+
       for (let i = 0; i < streamlines.length; i++) {
         const st = streamlines[i]
         const n = st.pts.length
         if (n < 4) continue
         const lifeAlpha = Math.sin((st.age / st.maxAge) * Math.PI)
         if (lifeAlpha <= 0.04) continue
-
-        const col = currentFilamentColors(st.speedKn, isDarkBase, isNight)
+        const lifeBin = lifeAlpha < 0.62 ? 0 : 1
+        const colBin = colorBucket(st.speedKn, isNight)
         for (let k = 1; k < n; k++) {
           const t = k / (n - 1)
-          const segAlpha = lifeAlpha * (0.02 + 0.83 * Math.pow(t, 1.15))
-          ctx.strokeStyle = 'rgba(' + col.rgb + ', ' + Math.min(0.88, segAlpha).toFixed(3) + ')'
-          ctx.lineWidth = ribbonWidth(t)
+          const band = t < 0.24 ? 0 : t < 0.48 ? 1 : t < 0.70 ? 2 : t < 0.88 ? 3 : 4
+          const bi = (lifeBin * 4 + colBin) * BANDS + band
+          const path = buckets[bi]
+          used[bi] = 1
           const p0 = st.pts[k - 1]
           const p1 = st.pts[k]
-          ctx.beginPath()
           if (k > 1 && k < n - 1) {
             const prev = st.pts[k - 2]
             const mx0 = (prev.x + p0.x) / 2
             const my0 = (prev.y + p0.y) / 2
             const mx1 = (p0.x + p1.x) / 2
             const my1 = (p0.y + p1.y) / 2
-            ctx.moveTo(mx0, my0)
-            ctx.quadraticCurveTo(p0.x, p0.y, mx1, my1)
+            path.moveTo(mx0, my0)
+            path.quadraticCurveTo(p0.x, p0.y, mx1, my1)
           } else {
-            ctx.moveTo(p0.x, p0.y)
-            ctx.lineTo(p1.x, p1.y)
+            path.moveTo(p0.x, p0.y)
+            path.lineTo(p1.x, p1.y)
           }
-          ctx.stroke()
         }
+      }
+
+      let strokes = 0
+      for (let bi = 0; bi < buckets.length; bi++) {
+        if (!used[bi]) continue
+        const band = bi % BANDS
+        const colBin = Math.floor(bi / BANDS) % 4
+        const lifeBin = Math.floor(bi / (BANDS * 4))
+        const speedSample = [0.25, 0.75, 1.25, 1.8][colBin]
+        const col = currentFilamentColors(isNight && colBin === 0 ? 0.4 : speedSample, isDarkBase, isNight)
+        const t = bandT[band]
+        const segAlpha = bandLife[lifeBin] * (0.02 + 0.83 * Math.pow(t, 1.15))
+        ctx.strokeStyle = 'rgba(' + col.rgb + ', ' + Math.min(0.88, segAlpha).toFixed(3) + ')'
+        ctx.lineWidth = ribbonWidth(t)
+        ctx.stroke(buckets[bi])
+        strokes++
       }
       ctx.globalAlpha = 1
 
-      clipLandOn(ctx, w, h, 3)
+      if (landMaskDirty) rebuildLandMask(w, h)
+      ctx.save()
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.drawImage(landMaskCanvas, 0, 0, w, h)
+      ctx.restore()
+
+      const dt = performance.now() - t0
+      perf.draws++
+      perf.strokes += strokes
+      perf.drawMs += dt
+      perf.lastDrawMs = dt
     }
 
-    const onMoveStart = () => {
-      isMoving = true
-      const w = map.getContainer().clientWidth
-      const h = map.getContainer().clientHeight
-      ctx.clearRect(0, 0, w, h)
+    const stopLoop = () => {
+      if (raf) cancelAnimationFrame(raf)
+      raf = 0
+      loopRunning = false
     }
-    const onMoveEnd = () => {
-      isMoving = false
-      washDirty = true
+    const startLoop = () => {
+      if (loopRunning || isMoving) return
+      loopRunning = true
+      raf = requestAnimationFrame(frame)
+    }
+    const onMoveStart = () => {
+      if (resumeTimer != null) {
+        window.clearTimeout(resumeTimer)
+        resumeTimer = undefined
+      }
+      isMoving = true
+      const dbg = (window as unknown as { __marineCurrent?: { interacting: boolean } }).__marineCurrent
+      if (dbg) dbg.interacting = true
+      stopLoop()
+      canvas.style.transition = 'opacity 120ms ease-out'
+      canvas.style.opacity = '0'
+    }
+    const finishMove = () => {
+      resumeTimer = undefined
+      if (map.isMoving()) {
+        resumeTimer = window.setTimeout(finishMove, 120)
+        return
+      }
       const w = map.getContainer().clientWidth
       const h = map.getContainer().clientHeight
-      ctx.clearRect(0, 0, w, h)
+      washDirty = true
+      landMaskDirty = true
+      syncVectorLand(true)
       for (let i = 0; i < streamlines.length; i++) {
         streamlines[i] = spawnStreamline(w, h, true)
       }
+      isMoving = false
+      const dbg = (window as unknown as { __marineCurrent?: { interacting: boolean } }).__marineCurrent
+      if (dbg) dbg.interacting = false
+      renderFrame(w, h)
+      canvas.style.transition = 'opacity 200ms ease-in'
+      canvas.style.opacity = '1'
+      startLoop()
+    }
+    const onMoveEnd = () => {
+      if (resumeTimer != null) window.clearTimeout(resumeTimer)
+      resumeTimer = window.setTimeout(finishMove, 120)
     }
     map.on('movestart', onMoveStart)
-    map.on('move', onMoveStart)
-    map.on('zoom', onMoveStart)
+    map.on('zoomstart', onMoveStart)
     map.on('moveend', onMoveEnd)
+    map.on('zoomend', onMoveEnd)
 
     let lastProbeAt = 0
-    const syncVectorLand = () => {
+    let vectorLandSig = ''
+    const syncVectorLand = (force = false) => {
+      if (isMoving && !force) return
       if (!map.getLayer('current-land-probe')) return
       try {
         const feats = map.queryRenderedFeatures({ layers: ['current-land-probe'] })
-        vectorLandRef.current = extractLandRingsFromFeatures(feats as unknown as Array<{ geometry?: { type?: string; coordinates?: unknown } | null }>)
+        const rings = extractLandRingsFromFeatures(feats as unknown as Array<{ geometry?: { type?: string; coordinates?: unknown } | null }>)
+        let sig = String(rings.length)
+        for (let i = 0; i < rings.length; i++) sig += ':' + rings[i].p.length + ':' + rings[i].b[0].toFixed(4)
+        if (sig === vectorLandSig) return
+        vectorLandSig = sig
+        vectorLandRef.current = rings
         washDirty = true
+        landMaskDirty = true
       } catch {}
     }
     const onSourceData = (e: { sourceId?: string }) => {
+      if (isMoving) return
       if (e.sourceId !== 'seamap') return
       const now = performance.now()
       if (now - lastProbeAt < 160) return
       lastProbeAt = now
       syncVectorLand()
     }
-    syncVectorLand()
+    syncVectorLand(true)
     map.on('idle', syncVectorLand)
-    map.on('moveend', syncVectorLand)
-    map.on('zoomend', syncVectorLand)
     map.on('sourcedata', onSourceData)
 
-    let raf = 0
     const frame = () => {
+      if (isMoving) {
+        loopRunning = false
+        raf = 0
+        return
+      }
       const w = map.getContainer().clientWidth
       const h = map.getContainer().clientHeight
       renderFrame(w, h)
       raf = requestAnimationFrame(frame)
     }
-    raf = requestAnimationFrame(frame)
+    startLoop()
 
     return () => {
       cancelAnimationFrame(raf)
       map.off('resize', resize)
+      if (resumeTimer != null) window.clearTimeout(resumeTimer)
       map.off('movestart', onMoveStart)
-      map.off('move', onMoveStart)
-      map.off('zoom', onMoveStart)
+      map.off('zoomstart', onMoveStart)
       map.off('moveend', onMoveEnd)
+      map.off('zoomend', onMoveEnd)
       map.off('idle', syncVectorLand)
-      map.off('moveend', syncVectorLand)
-      map.off('zoomend', syncVectorLand)
       map.off('sourcedata', onSourceData)
+      canvas.style.opacity = '1'
+      canvas.style.transition = '' 
       ctx.clearRect(0, 0, canvas.width, canvas.height)
     }
   }, [mapReady, visible, revier, layers.currents, hasCurrentGrid])
@@ -2447,8 +2629,11 @@ export function ChartScreen({
         }
       }
     }
+    let depthWide = map.getZoom() < 7.5
     const onZoomDepth = () => {
       const wide = map.getZoom() < 7.5
+      if (wide === depthWide) return
+      depthWide = wide
       for (const id of SEASCAPE_LAYERS) {
         if (!map.getLayer(id)) continue
         const depthOk = layers.depths && !(wide && id !== 'ss-osm-base')
