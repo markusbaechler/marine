@@ -1677,8 +1677,8 @@ export function ChartScreen({
       return isPointOnLand(lat, lon, coastDataRef.current.landPolygons, worldLandRef.current, vectorLandRef.current)
     }
     const overlayDpr = () => {
-      const mobile = Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.maxTouchPoints > 1 && window.innerWidth < 1024)
-      return Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2)
+      // DPR bis 2: gestochen scharfe Stromlinien auf Retina-Smartphones (DPR 3), Wash bleibt leichtgewichtig gecacht
+      return Math.min(window.devicePixelRatio || 1, 2)
     }
     const resize = () => {
       const rect = map.getContainer().getBoundingClientRect()
@@ -1826,7 +1826,7 @@ export function ChartScreen({
     }
 
     // Layer A: 96px breites Offscreen-Geschwindigkeitsfeld, hochwertig hochskaliert + weichgezeichnet, DANACH scharfe Vektor-Landmaske
-    const rebuildWash = (w: number, h: number, hIdx: number, isDarkBase: boolean, isNight: boolean) => {
+    const rebuildWash = (w: number, h: number, hIdx: number, isDarkBase: boolean, isNight: boolean, isSatellite = false) => {
       const grid = currentGridRef.current
       const wCtx = washCache.getContext('2d')
       if (!grid || !wCtx || w <= 0 || h <= 0) return
@@ -1854,7 +1854,9 @@ export function ChartScreen({
             data[off + 3] = 0
             continue
           }
-          const [r, g, b, a] = currentWashRgba(sample.speedKn, isDarkBase, isNight)
+          const [r, g, b, aRaw] = currentWashRgba(sample.speedKn, isDarkBase, isNight)
+          // Satellit: dezenter Wash, damit Riffe und Lagunenfarben sichtbar bleiben
+          const a = isSatellite && !isNight ? Math.round(aRaw * 0.5) : aRaw
           data[off] = r
           data[off + 1] = g
           data[off + 2] = b
@@ -1873,7 +1875,7 @@ export function ChartScreen({
       wCtx.drawImage(washSmall, 0, 0, washCache.width, washCache.height)
       washDirty = false
       lastWashHour = hIdx
-      lastWashStyle = (isNight ? 'n' : isDarkBase ? 'd' : 'l')
+      lastWashStyle = isNight ? 'n' : isSatellite ? 's' : isDarkBase ? 'd' : 'l'
     }
 
     let lastTrailGrid: ViewportCurrentGrid | null = currentGridRef.current
@@ -1932,10 +1934,6 @@ export function ChartScreen({
       }
     }
 
-    const ribbonWidth = (t: number) => {
-      if (t < 0.86) return 0.35 + (1.75 - 0.35) * (t / 0.86)
-      return 1.75 - (1.75 - 0.7) * ((t - 0.86) / 0.14)
-    }
 
     const rebuildLandMask = (w: number, h: number) => {
       const mctx = landMaskCanvas.getContext('2d')
@@ -1985,13 +1983,14 @@ export function ChartScreen({
       }
       const mode = document.documentElement.dataset.mode
       const isNight = mode === 'night'
-      const isDarkBase = mode === 'dusk' || chartStyleRef.current === 'satellite'
-      const styleKey = isNight ? 'n' : isDarkBase ? 'd' : 'l'
+      const isSatellite = chartStyleRef.current === 'satellite'
+      const isDarkBase = mode === 'dusk' || isSatellite
+      const styleKey = isNight ? 'n' : isSatellite ? 's' : isDarkBase ? 'd' : 'l'
 
       if (landMaskDirty) rebuildLandMask(w, h)
 
       if (washDirty || hIdx !== lastWashHour || styleKey !== lastWashStyle) {
-        rebuildWash(w, h, hIdx, isDarkBase, isNight)
+        rebuildWash(w, h, hIdx, isDarkBase, isNight, isSatellite)
       }
 
       ctx.drawImage(washCache, 0, 0, w, h)
@@ -2000,12 +1999,46 @@ export function ChartScreen({
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
 
-      // 5 Bandbreiten x 4 Farbklassen x 2 Lebensphasen, je ein Pfad -> hoechstens 40 stroke() statt ~9000
-      const BANDS = 5
-      const buckets: Path2D[] = Array.from({ length: BANDS * 4 * 2 }, () => new Path2D())
+      // Seidiger Kopf-zu-Schwanz-Verlauf: jede Stromlinie wird als BANDS ineinanderliegende
+      // Teilstuecke gezeichnet (Schwanz..Kopf, Schwanz+1..Kopf, ..., nur Kopf). Jedes Teilstueck ist ein
+      // zusammenhaengender Pfad; die Deckkraft summiert sich zur Spitze hin auf, die Breite waechst mit.
+      // Gruppiert nach Teilstueck x Farbklasse x Lebensphase -> hoechstens ~72 stroke() pro Frame.
+      const BANDS = 6
+      const LIFE = 3
+      const buckets: Path2D[] = Array.from({ length: BANDS * 4 * LIFE }, () => new Path2D())
       const used = new Uint8Array(buckets.length)
-      const bandT = [0.12, 0.36, 0.58, 0.80, 0.94]
-      const bandLife = [0.38, 0.88]
+      const haloPaths: Path2D[] = Array.from({ length: LIFE * BANDS }, () => new Path2D())
+      const haloUsed = new Uint8Array(LIFE * BANDS)
+      const satLook = isSatellite && !isNight
+      // Anteil der Deckkraft, den jedes Teilstueck beitraegt (Summe = 1)
+      const passShare = [0.05, 0.08, 0.12, 0.17, 0.24, 0.34]
+      const passWidth = [0.45, 0.75, 1.05, 1.35, 1.62, 1.75]
+      const lifeRep = [0.5, 0.8, 1]
+      const bandStart = (n: number, b: number) => 1 + Math.floor((b * (n - 1)) / BANDS)
+
+      const traceRange = (path: Path2D, pts: { x: number; y: number }[], n: number, k0: number) => {
+        for (let k = Math.max(1, k0); k < n; k++) {
+          const p0 = pts[k - 1]
+          const p1 = pts[k]
+          if (k > 1 && k < n - 1) {
+            const prev = pts[k - 2]
+            const mx0 = (prev.x + p0.x) / 2
+            const my0 = (prev.y + p0.y) / 2
+            const mx1 = (p0.x + p1.x) / 2
+            const my1 = (p0.y + p1.y) / 2
+            if (k === k0) path.moveTo(mx0, my0)
+            path.quadraticCurveTo(p0.x, p0.y, mx1, my1)
+          } else if (k === 1) {
+            if (k === k0) path.moveTo(p0.x, p0.y)
+            path.lineTo(p1.x, p1.y)
+          } else {
+            // letztes Segment: vom Mittelpunkt davor bis zur Spitze
+            const prev = pts[k - 2]
+            if (k === k0) path.moveTo((prev.x + p0.x) / 2, (prev.y + p0.y) / 2)
+            path.quadraticCurveTo(p0.x, p0.y, p1.x, p1.y)
+          }
+        }
+      }
 
       for (let i = 0; i < streamlines.length; i++) {
         const st = streamlines[i]
@@ -2013,43 +2046,55 @@ export function ChartScreen({
         if (n < 4) continue
         const lifeAlpha = Math.sin((st.age / st.maxAge) * Math.PI)
         if (lifeAlpha <= 0.04) continue
-        const lifeBin = lifeAlpha < 0.62 ? 0 : 1
+        const lifeBin = lifeAlpha < 0.45 ? 0 : lifeAlpha < 0.8 ? 1 : 2
         const colBin = colorBucket(st.speedKn, isNight)
-        for (let k = 1; k < n; k++) {
-          const t = k / (n - 1)
-          const band = t < 0.24 ? 0 : t < 0.48 ? 1 : t < 0.70 ? 2 : t < 0.88 ? 3 : 4
-          const bi = (lifeBin * 4 + colBin) * BANDS + band
-          const path = buckets[bi]
+        for (let b = 0; b < BANDS; b++) {
+          const k0 = bandStart(n, b)
+          const k1 = bandStart(n, b + 1)
+          if (b < BANDS - 1 && k1 <= k0) continue
+          const bi = (lifeBin * 4 + colBin) * BANDS + b
+          traceRange(buckets[bi], st.pts, n, k0)
           used[bi] = 1
-          const p0 = st.pts[k - 1]
-          const p1 = st.pts[k]
-          if (k > 1 && k < n - 1) {
-            const prev = st.pts[k - 2]
-            const mx0 = (prev.x + p0.x) / 2
-            const my0 = (prev.y + p0.y) / 2
-            const mx1 = (p0.x + p1.x) / 2
-            const my1 = (p0.y + p1.y) / 2
-            path.moveTo(mx0, my0)
-            path.quadraticCurveTo(p0.x, p0.y, mx1, my1)
-          } else {
-            path.moveTo(p0.x, p0.y)
-            path.lineTo(p1.x, p1.y)
+        }
+        if (satLook) {
+          // Kontrast-Unterstrich folgt denselben Teilstuecken, damit auch er sich zur Spitze verjuengt
+          for (let b = 0; b < BANDS; b++) {
+            const hi = lifeBin * BANDS + b
+            traceRange(haloPaths[hi], st.pts, n, bandStart(n, b))
+            haloUsed[hi] = 1
           }
         }
       }
 
       let strokes = 0
+      if (satLook) {
+        // Satellit: sanfter dunkler Kontrast-Unterstrich, damit helle Stromlinien auf tuerkisen Riffen lesbar bleiben
+        ctx.lineCap = 'round'
+        for (let hi = 0; hi < haloPaths.length; hi++) {
+          if (!haloUsed[hi]) continue
+          const lb = Math.floor(hi / BANDS)
+          const b = hi % BANDS
+          const haloAlpha = lifeRep[lb] * (0.06 + 0.2 * (b / (BANDS - 1)))
+          ctx.strokeStyle = 'rgba(2, 16, 32, ' + haloAlpha.toFixed(3) + ')'
+          ctx.lineWidth = passWidth[b] * 1.15 + 1.1
+          ctx.stroke(haloPaths[hi])
+          strokes++
+        }
+      }
       for (let bi = 0; bi < buckets.length; bi++) {
         if (!used[bi]) continue
         const band = bi % BANDS
         const colBin = Math.floor(bi / BANDS) % 4
         const lifeBin = Math.floor(bi / (BANDS * 4))
         const speedSample = [0.25, 0.75, 1.25, 1.8][colBin]
-        const col = currentFilamentColors(isNight && colBin === 0 ? 0.4 : speedSample, isDarkBase, isNight)
-        const t = bandT[band]
-        const segAlpha = bandLife[lifeBin] * (0.02 + 0.83 * Math.pow(t, 1.15))
-        ctx.strokeStyle = 'rgba(' + col.rgb + ', ' + Math.min(0.88, segAlpha).toFixed(3) + ')'
-        ctx.lineWidth = ribbonWidth(t)
+        let rgb = currentFilamentColors(isNight && colBin === 0 ? 0.4 : speedSample, isDarkBase, isNight).rgb
+        if (satLook) rgb = ['214, 240, 255', '190, 250, 240', '214, 232, 255', '236, 226, 255'][colBin]
+        const peak = satLook ? 1.25 : 1.2
+        const floor = satLook ? 0.16 : 0.05
+        // Grunddeckkraft nur im ersten (ganzen) Teilstueck, damit sie sich nicht pro Durchgang aufsummiert
+        const segAlpha = lifeRep[lifeBin] * ((peak - floor) * passShare[band] + (band === 0 ? floor : 0))
+        ctx.strokeStyle = 'rgba(' + rgb + ', ' + Math.min(0.9, segAlpha).toFixed(3) + ')'
+        ctx.lineWidth = passWidth[band] * (satLook ? 1.15 : 1.08)
         ctx.stroke(buckets[bi])
         strokes++
       }
