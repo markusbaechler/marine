@@ -85,6 +85,42 @@ export const CURATED_DIVE_SITES: DiveSite[] = [
   { id: 'mv-baa-hanifaru', name: 'Hanifaru Bay', region: 'Baa Atoll (UNESCO)', lat: 5.1715, lon: 73.1458, siteType: 'reef', depthRange: '5–18 m', topDepthM: 5, maxDepthM: 18, difficulty: 'beginner', currentExposure: 'low', atollSide: 'east', highlightsDe: ['UNESCO-Schutzzone', 'Manta-Ansammlungen', 'Walhaie', 'Nur Schnorcheln'], highlightsEn: ['UNESCO sanctuary', 'Manta aggregations', 'Whale sharks', 'Snorkel only'], noteDe: 'UNESCO-Biosphärenreservat (Schnorchel-Schutzzone) – weltberühmt für riesige Manta-Ansammlungen.', noteEn: 'UNESCO Biosphere Reserve (snorkel-only sanctuary) – world-famous for manta aggregations.' },
   { id: 'mv-vv-alimathaa', name: 'Alimathaa House Reef', region: 'Vaavu Atoll', lat: 3.5955, lon: 73.4978, siteType: 'reef', depthRange: '8–20 m', topDepthM: 8, maxDepthM: 20, difficulty: 'beginner', currentExposure: 'low', atollSide: 'east', highlightsDe: ['Ammenhaie', 'Nachttauch-Ikone', 'Stachelrochen', 'Makrelen'], highlightsEn: ['Nurse sharks', 'Night dive icon', 'Stingrays', 'Trevallies'], noteDe: 'Weltbekannter Nachttauchplatz mit Dutzenden Ammenhaien, Stachelrochen und grossen Makrelen.', noteEn: 'World-famous night dive with dozens of nurse sharks, stingrays and giant trevallies.' },
   { id: 'mv-vv-miyaru-kandu', name: 'Miyaru Kandu', region: 'Vaavu Atoll', lat: 3.5882, lon: 73.4935, siteType: 'channel', depthRange: '14–30 m', topDepthM: 14, maxDepthM: 30, difficulty: 'advanced', currentExposure: 'high', atollSide: 'channel', highlightsDe: ['Hai-Kanal', 'Graue Riffhaie', 'Adlerrochen', 'Strömungshaken'], highlightsEn: ['Shark channel', 'Grey reef sharks', 'Eagle rays', 'Reef hook'], noteDe: 'Klassischer Hai-Kanal im Vaavu-Atoll – bei eingehender Strömung patrouillieren viele Graue Riffhaie an der Kante.', noteEn: 'Classic shark channel in Vaavu Atoll – grey reef sharks patrol the mouth on incoming current.' },
+  // WEITERE VERIFIZIERTE SOUTH ARI ATOLL SPOTS (lueckenlose Abdeckung)
+  { id: 'mv-sa-vilamendhoo-housereef', reefShape: 'wall', reefAxisDeg: 80, name: 'Vilamendhoo House Reef', region: 'South Ari Atoll', lat: 3.6318, lon: 72.9522, siteType: 'reef', depthRange: '5–30 m', topDepthM: 5, maxDepthM: 30, difficulty: 'beginner', currentExposure: 'low', atollSide: 'east', highlightsDe: ['Hausriff', 'Schildkröten', 'Adlerrochen', 'Riffhaie'], highlightsEn: ['House reef', 'Turtles', 'Eagle rays', 'Reef sharks'], noteDe: 'Berühmtes, gut zugängliches Hausriff direkt vor Vilamendhoo mit Steilwand, Schildkröten und Adlerrochen.', noteEn: 'Famous accessible house reef off Vilamendhoo with drop-off, turtles and eagle rays.' },
+  { id: 'mv-sa-kudimaa-wreck', reefShape: 'wreck', reefAxisDeg: 15, name: 'Kudimaa Wreck', region: 'South Ari Atoll', lat: 3.5978, lon: 72.9005, siteType: 'wreck', depthRange: '18–30 m', topDepthM: 18, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'low', atollSide: 'east', highlightsDe: ['52-m-Stahlwrack', 'Fledermausfische', 'Kugelfische', 'Geschützte Lagune'], highlightsEn: ['52 m steel wreck', 'Batfish', 'Pufferfish', 'Sheltered lagoon'], noteDe: 'Aufrecht liegendes 52-m-Frachtschiff-Wrack in ruhiger Lagune nahe Machchafushi – üppig bewachsen und voller Fledermausfische.', noteEn: 'Upright 52 m cargo wreck resting in a sheltered lagoon near Machchafushi – encrusted with corals and schooling batfish.' },
+  { id: 'mv-sa-fenfushi-corner', reefShape: 'corner', reefAxisDeg: 65, name: 'Fenfushi Corner', region: 'South Ari Atoll', lat: 3.4882, lon: 72.7795, siteType: 'wall', depthRange: '10–30 m', topDepthM: 10, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'west', highlightsDe: ['Aussenriff-Ecke', 'Mantas', 'Schildkröten', 'Weichkorallen'], highlightsEn: ['Outer reef corner', 'Mantas', 'Turtles', 'Soft corals'], noteDe: 'Markante Riffecke bei Fenfushi im Südwesten des Atolls – gute Chancen auf Mantas und vorbeiziehende Grossfische.', noteEn: 'Prominent reef corner near Fenfushi in SW South Ari – good manta and pelagic encounters.' },
+  { id: 'mv-sa-angaga-thila', reefShape: 'thila', reefAxisDeg: 40, name: 'Angaga Thila', region: 'South Ari Atoll', lat: 3.6685, lon: 72.8185, siteType: 'thila', depthRange: '8–26 m', topDepthM: 8, maxDepthM: 26, difficulty: 'beginner', currentExposure: 'low', atollSide: 'west', highlightsDe: ['Bunte Korallenkuppe', 'Füsiliere', 'Rochen', 'Nacht- & Makrospot'], highlightsEn: ['Colorful pinnacle', 'Fusiliers', 'Stingrays', 'Macro life'], noteDe: 'Abwechslungsreiche Lagunen-Thila nahe Angaga mit intakten Korallenblöcken, Schwarmfisch und entspannter Strömung.', noteEn: 'Scenic lagoon pinnacle near Angaga with healthy coral heads, schooling fish and gentle flow.' },
+  { id: 'mv-sa-reethi-thila', reefShape: 'thila', reefAxisDeg: 30, name: 'Reethi Thila', region: 'South Ari Atoll', lat: 3.6945, lon: 72.8625, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Steile Kuppe', 'Weichkorallen', 'Weissspitzen-Riffhaie', 'Überhänge'], highlightsEn: ['Steep pinnacle', 'Soft corals', 'Whitetip sharks', 'Overhangs'], noteDe: 'Schöne zentrale Thila mit farbenfrohen Überhängen und ruhigen Riffhaien an der Luv-Seite.', noteEn: 'Vibrant central South Ari pinnacle with colorful overhangs and cruising reef sharks on the up-current side.' },
+  { id: 'mv-sa-vakarufalhi-kandu', reefShape: 'channel', reefAxisDeg: 95, name: 'Vakarufalhi Kandu', region: 'South Ari Atoll', lat: 3.5795, lon: 72.9052, siteType: 'channel', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'advanced', currentExposure: 'high', atollSide: 'channel', highlightsDe: ['Strömungskanal', 'Graue Riffhaie', 'Adlerrochen', 'Thunfische'], highlightsEn: ['Current channel', 'Grey reef sharks', 'Eagle rays', 'Tuna'], noteDe: 'Lebhafter Kanal zwischen Vakarufalhi und Kudarah – bei einströmender Flut patrouillieren Riffhaie und Adlerrochen an der Kante.', noteEn: 'Lively channel near Vakarufalhi – incoming tides bring grey reef sharks and eagle rays to the channel lip.' },
+  { id: 'mv-sa-7th-heaven', reefShape: 'thila', reefAxisDeg: 15, name: '7th Heaven (Kuda Miaru)', region: 'South Ari Atoll', lat: 3.6512, lon: 72.9315, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Bunte Weichkorallen', 'Fächerkorallen', 'Schildkröten', 'Überhänge'], highlightsEn: ['Lush soft corals', 'Sea fans', 'Turtles', 'Overhangs'], noteDe: 'Farbenprächtige Thila im östlichen Süd-Ari mit grossen Fächerkorallen, Überhängen und vielen Schwarmfischen.', noteEn: 'Vibrant eastern South Ari thila adorned with large sea fans, overhangs and dense reef fish.' },
+  { id: 'mv-sa-kuda-thila', reefShape: 'thila', reefAxisDeg: 50, name: 'Kuda Thila', region: 'South Ari Atoll', lat: 3.6115, lon: 72.9365, siteType: 'thila', depthRange: '10–28 m', topDepthM: 10, maxDepthM: 28, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Kompakte Thila', 'Blaustreifen-Schnapper', 'Muränen', 'Füsiliere'], highlightsEn: ['Compact pinnacle', 'Blue-striped snappers', 'Morays', 'Fusiliers'], noteDe: 'Kompakte, fischreiche Kuppe zwischen Dhangethi und Vilamendhoo – in einem Tauchgang gut umrundbar.', noteEn: 'Compact, fish-packed pinnacle between Dhangethi and Vilamendhoo – easily circled in one dive.' },
+  { id: 'mv-sa-mahibadhoo-rock', reefShape: 'thila', reefAxisDeg: 20, name: 'Mahibadhoo Rock', region: 'South Ari Atoll', lat: 3.7585, lon: 72.9685, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Manta-Putzstation', 'Riffhaie', 'Überhänge', 'Ost-Aussenriff'], highlightsEn: ['Manta cleaning station', 'Reef sharks', 'Overhangs', 'East outer reef'], noteDe: 'Bekannte Putzstation vor Mahibadhoo an der Ostkante – saisonal Mantas, sonst Riffhaie und grosse Fischschwärme.', noteEn: 'Well-known cleaning station off Mahibadhoo on the east rim – seasonal mantas, year-round reef sharks.' },
+  { id: 'mv-sa-omadhoo-south', reefShape: 'wall', reefAxisDeg: 110, name: 'Omadhoo South', region: 'South Ari Atoll', lat: 3.7765, lon: 72.9565, siteType: 'wall', depthRange: '8–30 m', topDepthM: 8, maxDepthM: 30, difficulty: 'beginner', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Steilwand-Drift', 'Schildkröten', 'Adlerrochen', 'Fächerkorallen'], highlightsEn: ['Wall drift', 'Turtles', 'Eagle rays', 'Sea fans'], noteDe: 'Schöne Aussenriff-Steilwand südlich von Omadhoo mit entspanntem Drift, Schildkröten und Fächerkorallen.', noteEn: 'Scenic outer-reef wall south of Omadhoo offering relaxed drift diving with turtles and sea fans.' },
+  { id: 'mv-sa-lily-beach-reef', reefShape: 'wall', reefAxisDeg: 75, name: 'Lily Beach (Huvahendhoo Reef)', region: 'South Ari Atoll', lat: 3.6538, lon: 72.9565, siteType: 'reef', depthRange: '6–28 m', topDepthM: 6, maxDepthM: 28, difficulty: 'beginner', currentExposure: 'low', atollSide: 'east', highlightsDe: ['Hausriff', 'Schildkröten', 'Riffhaie', 'Korallengarten'], highlightsEn: ['House reef', 'Turtles', 'Reef sharks', 'Coral garden'], noteDe: 'Geschütztes, fischreiches Riff bei Huvahendhoo mit buntem Korallengarten und vielen Schildkröten.', noteEn: 'Sheltered, fish-rich reef off Huvahendhoo with colorful coral gardens and frequent turtles.' },
+  { id: 'mv-sa-himendhoo-thila', reefShape: 'thila', reefAxisDeg: 10, name: 'Himendhoo Thila', region: 'South Ari Atoll', lat: 3.9185, lon: 72.7395, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'west', highlightsDe: ['Manta-Putzstation', 'Blaue Weichkorallen', 'Riffhaie', 'West-Atoll'], highlightsEn: ['Manta cleaning station', 'Blue soft corals', 'Reef sharks', 'West atoll'], noteDe: 'Berühmte Manta-Putzstation im Nordwesten des Ari-Atolls mit markanten Überhängen und Weichkorallen.', noteEn: 'Famous manta cleaning station in NW Ari Atoll with dramatic overhangs and soft corals.' },
+  { id: 'mv-sa-digga-thila', reefShape: 'thila', reefAxisDeg: 45, name: 'Digga Thila', region: 'South Ari Atoll', lat: 3.6425, lon: 72.8845, siteType: 'thila', depthRange: '10–28 m', topDepthM: 10, maxDepthM: 28, difficulty: 'beginner', currentExposure: 'low', atollSide: 'east', highlightsDe: ['Zentrale Lagunen-Thila', 'Glasfische', 'Karettschildkröten', 'Korallenblöcke'], highlightsEn: ['Central lagoon thila', 'Glassfish', 'Hawksbill turtles', 'Coral bommies'], noteDe: 'Ruhige Innen-Thila im Herzen von Süd-Ari mit grossen Korallenblöcken und vielen Glasfischen.', noteEn: 'Calm inner-atoll pinnacle in central South Ari with coral bommies and clouds of glassfish.' },
+  { id: 'mv-sa-maamigili-corner', reefShape: 'corner', reefAxisDeg: 115, name: 'Maamigili Corner', region: 'South Ari Atoll', lat: 3.4585, lon: 72.8615, siteType: 'wall', depthRange: '10–30 m', topDepthM: 10, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'open', highlightsDe: ['Walhai-Zone', 'Süd-Aussenriff', 'Adlerrochen', 'Drift'], highlightsEn: ['Whale shark zone', 'South outer reef', 'Eagle rays', 'Drift'], noteDe: 'Südöstliche Aussenriff-Ecke bei Maamigili im Walhai-Schutzgebiet mit schöner Drift-Kante.', noteEn: 'SE outer-reef corner off Maamigili inside the whale shark marine park with scenic drift ledges.' },
+
+  // NORTH ARI, RASDHOO, NORTH & SOUTH MALE, VAAVU & BAA ATOLL (weitere Top-Spots)
+  { id: 'mv-na-halaveli-wreck', reefShape: 'wreck', reefAxisDeg: 15, name: 'Halaveli Wreck', region: 'North Ari Atoll', lat: 4.0345, lon: 72.9225, siteType: 'wreck', depthRange: '18–28 m', topDepthM: 18, maxDepthM: 28, difficulty: 'intermediate', currentExposure: 'low', atollSide: 'east', highlightsDe: ['38-m-Frachtwrack', 'Stachelrochen', 'Fledermausfische', 'Weichkorallen'], highlightsEn: ['38 m cargo wreck', 'Stingrays', 'Batfish', 'Soft corals'], noteDe: 'Bekanntes Wrack im Nord-Ari-Atoll, umgeben von grossen Stachelrochen und neugierigen Fledermausfischen.', noteEn: 'Popular North Ari cargo wreck surrounded by marble stingrays and friendly batfish.' },
+  { id: 'mv-na-fesdu-wreck', reefShape: 'wreck', reefAxisDeg: 35, name: 'Fesdu Wreck', region: 'North Ari Atoll', lat: 4.0065, lon: 72.8115, siteType: 'wreck', depthRange: '18–30 m', topDepthM: 18, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'low', atollSide: 'west', highlightsDe: ['Fischtrawler-Wrack', 'Anglerfische', 'Nachbar-Thila', 'Makro'], highlightsEn: ['Fishing trawler wreck', 'Frogfish', 'Adjacent thila', 'Macro life'], noteDe: 'Schön bewachsener Fischtrawler auf 28 m mit kleiner Nachbar-Thila zum Austauchen.', noteEn: 'Coral-encrusted trawler at 28 m paired with a lively adjacent thila for the safety stop.' },
+  { id: 'mv-na-bathala-maaga', reefShape: 'thila', reefAxisDeg: 85, name: 'Bathala Maaga Kan Thila', region: 'North Ari Atoll', lat: 4.0695, lon: 72.9525, siteType: 'thila', depthRange: '10–30 m', topDepthM: 10, maxDepthM: 30, difficulty: 'advanced', currentExposure: 'high', atollSide: 'channel', highlightsDe: ['Graue Riffhaie', 'Kanal-Thila', 'Adlerrochen', 'Strömungstauchgang'], highlightsEn: ['Grey reef sharks', 'Channel pinnacle', 'Eagle rays', 'Current dive'], noteDe: 'Actionreiche Kanal-Thila vor Bathala – bei einströmender Flut dicht besetzt mit Grauen Riffhaien.', noteEn: 'Action-packed channel pinnacle off Bathala – incoming flow brings dense schools of grey reef sharks.' },
+  { id: 'mv-na-hafza-thila', reefShape: 'thila', reefAxisDeg: 40, name: 'Hafza Thila', region: 'North Ari Atoll', lat: 4.0415, lon: 72.8525, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'open', highlightsDe: ['Graue Riffhaie', 'Schnapper-Schwärme', 'Anemonen', 'Überhänge'], highlightsEn: ['Grey reef sharks', 'Snapper schools', 'Anemones', 'Overhangs'], noteDe: 'Top-Thila im Nord-Ari mit beeindruckenden Schnapper-Schwärmen und neugierigen Riffhaien.', noteEn: 'Top North Ari pinnacle featuring dense snapper schools and curious grey reef sharks.' },
+  { id: 'mv-na-orimas-thila', reefShape: 'thila', reefAxisDeg: 55, name: 'Orimas Thila', region: 'North Ari Atoll', lat: 3.9885, lon: 72.9485, siteType: 'thila', depthRange: '14–30 m', topDepthM: 14, maxDepthM: 30, difficulty: 'advanced', currentExposure: 'high', atollSide: 'east', highlightsDe: ['Leopardenhaie', 'Graue Riffhaie', 'Tiefe Kuppe', 'Grossfisch'], highlightsEn: ['Leopard sharks', 'Grey reef sharks', 'Deep pinnacle', 'Pelagics'], noteDe: 'Markante Ost-Thila mit Chancen auf Leopardenhaie im Sand und Graue Riffhaie an der Strömungskante.', noteEn: 'Striking east-side thila with leopard sharks on the sand and grey reef sharks in the current.' },
+  { id: 'mv-na-donkalo-manta', reefShape: 'thila', reefAxisDeg: 100, name: 'Donkalo Thila (Manta Point)', region: 'North Ari Atoll', lat: 3.9915, lon: 72.7395, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'west', highlightsDe: ['Manta-Putzstation', 'West-Monsun', 'Überhänge', 'Putzerlippfische'], highlightsEn: ['Manta cleaning station', 'SW monsoon', 'Overhangs', 'Cleaner wrasse'], noteDe: 'Eine der besten Manta-Putzstationen im westlichen Nord-Ari-Atoll.', noteEn: 'One of the premier manta ray cleaning stations in western North Ari Atoll.' },
+  { id: 'mv-ra-kuramathi-reef', reefShape: 'wall', reefAxisDeg: 70, name: 'Kuramathi Reef', region: 'Rasdhoo Atoll', lat: 4.2535, lon: 72.9815, siteType: 'wall', depthRange: '8–30 m', topDepthM: 8, maxDepthM: 30, difficulty: 'beginner', currentExposure: 'medium', atollSide: 'open', highlightsDe: ['Aussenriff-Wand', 'Schildkröten', 'Riffhaie', 'Adlerrochen'], highlightsEn: ['Outer wall', 'Turtles', 'Reef sharks', 'Eagle rays'], noteDe: 'Abwechslungsreiche Aussenwand entlang Kuramathi mit Schildkröten, Riffhaien und guter Sicht.', noteEn: 'Scenic outer wall along Kuramathi with turtles, reef sharks and clear blue water.' },
+  { id: 'mv-nm-nassimo-thila', reefShape: 'thila', reefAxisDeg: 30, name: 'Nassimo Thila', region: 'North Malé Atoll', lat: 4.2745, lon: 73.5365, siteType: 'thila', depthRange: '14–30 m', topDepthM: 14, maxDepthM: 30, difficulty: 'advanced', currentExposure: 'high', atollSide: 'east', highlightsDe: ['Blaue Weichkorallen', 'Riesen-Überhänge', 'Graue Riffhaie', 'Schwarmfisch'], highlightsEn: ['Blue soft corals', 'Huge overhangs', 'Grey reef sharks', 'Schooling fish'], noteDe: 'Eines der farbenprächtigsten Riffe im Nord-Malé-Atoll mit gewaltigen Korallenblöcken und blauen Weichkorallen.', noteEn: 'One of North Malé’s most colorful reefs, packed with huge bommies and blue soft corals.' },
+  { id: 'mv-nm-okobe-thila', reefShape: 'thila', reefAxisDeg: 20, name: 'Okobe Thila', region: 'North Malé Atoll', lat: 4.2625, lon: 73.5245, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Drei Korallen-Türme', 'Füsiliere', 'Riffhaie', 'Weichkorallen'], highlightsEn: ['Three coral pinnacles', 'Fusiliers', 'Reef sharks', 'Soft corals'], noteDe: 'Drei markante Unterwasser-Türme voller Füsiliere, Schnapper und bunter Weichkorallen.', noteEn: 'Three striking submerged pinnacles teeming with fusiliers, snappers and soft corals.' },
+  { id: 'mv-nm-victory-wreck', reefShape: 'wreck', reefAxisDeg: 5, name: 'Maldives Victory Wreck', region: 'North Malé Atoll', lat: 4.1872, lon: 73.5242, siteType: 'wreck', depthRange: '15–35 m', topDepthM: 15, maxDepthM: 35, difficulty: 'advanced', currentExposure: 'high', atollSide: 'channel', highlightsDe: ['110-m-Frachtschiff', 'Starke Strömung', 'Schwämme & Korallen', 'Schildkröten'], highlightsEn: ['110 m cargo ship', 'Strong currents', 'Sponges & corals', 'Turtles'], noteDe: 'Legendäres 110-m-Wrack nahe Hulhulé/Malé – eindrucksvoll bewachsen, aber oft kräftige Kanalströmung.', noteEn: 'Legendary 110 m freighter near Malé – richly encrusted, often with brisk channel currents.' },
+  { id: 'mv-nm-kuda-haa', reefShape: 'thila', reefAxisDeg: 45, name: 'Kuda Haa', region: 'North Malé Atoll', lat: 4.2365, lon: 73.4495, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'beginner', currentExposure: 'low', atollSide: 'open', highlightsDe: ['Fischsuppe', 'Zwei Kuppen', 'Muränen', 'Karettschildkröten'], highlightsEn: ['Fish soup', 'Twin pinnacles', 'Morays', 'Hawksbill turtles'], noteDe: 'Zwei fischreiche Kuppen im geschützten Innenatoll – ideal für entspannte Tauchgänge mit enormer Artenvielfalt.', noteEn: 'Twin fish-packed pinnacles inside North Malé – ideal for relaxed dives with dense marine life.' },
+  { id: 'mv-sm-cocoa-corner', reefShape: 'corner', reefAxisDeg: 90, name: 'Cocoa Corner', region: 'South Malé Atoll', lat: 3.9215, lon: 73.4745, siteType: 'channel', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'advanced', currentExposure: 'high', atollSide: 'channel', highlightsDe: ['Kanal-Ecke', 'Graue Riffhaie', 'Adlerrochen', 'Drift'], highlightsEn: ['Channel corner', 'Grey reef sharks', 'Eagle rays', 'Drift'], noteDe: 'Klassischer Strömungs-Kanal im Süd-Malé-Atoll mit Hai-Patrouillen und Adlerrochen bei Flut.', noteEn: 'Classic South Malé channel corner with patrolling reef sharks and eagle rays on incoming tide.' },
+  { id: 'mv-sm-guraidhoo-corner', reefShape: 'corner', reefAxisDeg: 105, name: 'Guraidhoo Corner', region: 'South Malé Atoll', lat: 3.8965, lon: 73.4715, siteType: 'channel', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'advanced', currentExposure: 'high', atollSide: 'channel', highlightsDe: ['Starkströmungs-Spot', 'Graue Riffhaie', 'Adlerrochen', 'Napoleon'], highlightsEn: ['High-voltage drift', 'Grey reef sharks', 'Eagle rays', 'Napoleon wrasse'], noteDe: 'Berühmter Grossfisch-Kanal neben Kandooma – Riffhaken empfohlen bei starker Einstrom-Phase.', noteEn: 'Renowned pelagic channel beside Kandooma – reef hook handy during strong incoming phases.' },
+  { id: 'mv-sm-embudu-express', reefShape: 'channel', reefAxisDeg: 95, name: 'Embudu Express', region: 'South Malé Atoll', lat: 4.0845, lon: 73.5245, siteType: 'channel', depthRange: '14–30 m', topDepthM: 14, maxDepthM: 30, difficulty: 'advanced', currentExposure: 'high', atollSide: 'channel', highlightsDe: ['Schneller Kanal-Drift', 'Graue Riffhaie', 'Adlerrochen', 'Meeresschutzgebiet'], highlightsEn: ['Fast channel drift', 'Grey reef sharks', 'Eagle rays', 'MPA'], noteDe: 'Rasante Kanal-Durchfahrt im Norden von Süd-Malé mit reichlich Grossfisch an der 25-m-Kante.', noteEn: 'Thrilling channel drift in northern South Malé with abundant pelagics along the 25 m lip.' },
+  { id: 'mv-sm-kuda-giri', reefShape: 'wreck', reefAxisDeg: 25, name: 'Kuda Giri Wreck', region: 'South Malé Atoll', lat: 3.9825, lon: 73.4285, siteType: 'wreck', depthRange: '15–30 m', topDepthM: 15, maxDepthM: 30, difficulty: 'beginner', currentExposure: 'low', atollSide: 'open', highlightsDe: ['Geschütztes Wrack', 'Korallen-Giri', 'Glasfische', 'Schildkröten'], highlightsEn: ['Sheltered wreck', 'Coral giri', 'Glassfish', 'Turtles'], noteDe: 'Sehr entspanntes, geschütztes Wrack neben einer bunten Giri-Kuppe – perfekt für jedes Niveau.', noteEn: 'Relaxed, sheltered wreck beside a colorful giri pinnacle – great for all experience levels.' },
+  { id: 'mv-vv-fotteyo-kandu', reefShape: 'channel', reefAxisDeg: 110, name: 'Fotteyo Kandu', region: 'Vaavu Atoll', lat: 3.4485, lon: 73.7585, siteType: 'channel', depthRange: '12–35 m', topDepthM: 12, maxDepthM: 35, difficulty: 'advanced', currentExposure: 'high', atollSide: 'channel', highlightsDe: ['Östlichster Kanal', 'Gelbe Weichkorallen', 'Hammerhaie', 'Durchschwimm-Bögen'], highlightsEn: ['Easternmost channel', 'Yellow soft corals', 'Hammerheads', 'Swim-throughs'], noteDe: 'Gilt als einer der besten Kanäle der gesamten Malediven: gelbe Weichkorallen, Bögen, Riff- und saisonal Hammerhaie.', noteEn: 'Widely rated one of the Maldives’ finest channels: yellow soft corals, swim-throughs, reef and seasonal hammerhead sharks.' },
+  { id: 'mv-baa-dharavandhoo-thila', reefShape: 'thila', reefAxisDeg: 45, name: 'Dharavandhoo Thila', region: 'Baa Atoll', lat: 5.1585, lon: 73.1125, siteType: 'thila', depthRange: '10–28 m', topDepthM: 10, maxDepthM: 28, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Manta-Putzstation', 'UNESCO-Biosphäre', 'Weichkorallen', 'Schildkröten'], highlightsEn: ['Manta cleaning station', 'UNESCO Biosphere', 'Soft corals', 'Turtles'], noteDe: 'Beliebte Manta-Putzstation direkt neben Hanifaru Bay im UNESCO-Biosphärenreservat Baa-Atoll.', noteEn: 'Popular manta cleaning station right beside Hanifaru Bay in the Baa Atoll UNESCO Biosphere.' },
+  { id: 'mv-baa-nelivaru-haa', reefShape: 'thila', reefAxisDeg: 35, name: 'Nelivaru Haa', region: 'Baa Atoll', lat: 5.2065, lon: 73.1685, siteType: 'thila', depthRange: '10–30 m', topDepthM: 10, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Manta-Putzstation', 'Korallenblöcke', 'Füsiliere', 'Riffhaie'], highlightsEn: ['Manta cleaning station', 'Coral bommies', 'Fusiliers', 'Reef sharks'], noteDe: 'Schöne Unterwasser-Kuppe im Baa-Atoll mit Putzstation für Mantas und reichem Riffleben.', noteEn: 'Scenic Baa Atoll pinnacle featuring manta cleaning stations and abundant reef life.' },
+
   // MITTELMEER
   { id: 'med-elba-scoglietto', name: 'Scoglietto (Elba)', region: 'Elba · Mittelmeer', lat: 42.8265, lon: 10.3268, siteType: 'reef', depthRange: '5–35 m', topDepthM: 5, maxDepthM: 35, difficulty: 'beginner', currentExposure: 'low', atollSide: 'open', highlightsDe: ['Meeresschutzgebiet', 'Zackenbarsche', 'Barrakudas', 'Zahnbrassen'], highlightsEn: ['Marine reserve', 'Dusky groupers', 'Barracudas', 'Dentex'], noteDe: 'Meeresschutzgebiet direkt vor Portoferraio: zutrauliche Zackenbarsche, Barrakudas und Zahnbrassen in klarem Wasser.', noteEn: 'Marine reserve right off Portoferraio: friendly groupers, barracudas and dentex in clear water.' },
   { id: 'med-elba-pomonte', name: 'Relitto di Pomonte (Elviscot)', region: 'Elba · Mittelmeer', lat: 42.7422, lon: 10.1205, siteType: 'wreck', depthRange: '3–13 m', topDepthM: 3, maxDepthM: 13, difficulty: 'beginner', currentExposure: 'low', atollSide: 'open', highlightsDe: ['Frachter-Wrack (1972)', 'Flachwasser', 'Klare Sicht', 'Foto-Spot'], highlightsEn: ['Cargo wreck (1972)', 'Shallow water', 'Clear visibility', 'Photo spot'], noteDe: 'Sehr gut zugängliches Frachter-Wrack (1972 gesunken) in kristallklarem Flachwasser vor Pomonte.', noteEn: 'Easily accessible cargo wreck (sunk 1972) in crystal-clear shallow water off Pomonte.' },
@@ -121,8 +157,13 @@ export function searchDiveSites(query: string, limit = 6): DiveSite[] {
   return matches.slice(0, limit)
 }
 
-const OVERPASS_CACHE_PREFIX = 'marine:dive-osm-v2:'
+const OVERPASS_CACHE_PREFIX = 'marine:dive-osm-v3:'
 const OVERPASS_TTL_MS = 12 * 60 * 60 * 1000
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+]
 const memOverpass = new Map<string, { fetchedAt: number; sites: DiveSite[] }>()
 
 export async function fetchOverpassDiveSites(bounds: {
@@ -131,11 +172,11 @@ export async function fetchOverpassDiveSites(bounds: {
   north: number
   east: number
 }): Promise<DiveSite[]> {
-  if (bounds.north - bounds.south > 3.2 || bounds.east - bounds.west > 3.2) return []
+  if (bounds.north - bounds.south > 4.8 || bounds.east - bounds.west > 4.8) return []
 
-  const key =
-    OVERPASS_CACHE_PREFIX +
-    [bounds.south, bounds.west, bounds.north, bounds.east].map((v) => (Math.round(v * 4) / 4).toFixed(2)).join(',')
+  // 0.5°-Kacheln fuer stabiles Caching bereits ab Zoom 9
+  const tile = (v: number) => (Math.round(v * 2) / 2).toFixed(1)
+  const key = OVERPASS_CACHE_PREFIX + [bounds.south, bounds.west, bounds.north, bounds.east].map(tile).join(',')
 
   const mem = memOverpass.get(key)
   if (mem && Date.now() - mem.fetchedAt <= OVERPASS_TTL_MS) return mem.sites
@@ -144,7 +185,7 @@ export async function fetchOverpassDiveSites(bounds: {
     const raw = localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw) as { fetchedAt: number; sites: DiveSite[] }
-      if (parsed && Date.now() - parsed.fetchedAt <= OVERPASS_TTL_MS) {
+      if (parsed && Array.isArray(parsed.sites) && Date.now() - parsed.fetchedAt <= OVERPASS_TTL_MS) {
         memOverpass.set(key, parsed)
         return parsed.sites
       }
@@ -153,55 +194,72 @@ export async function fetchOverpassDiveSites(bounds: {
 
   const bbox = bounds.south.toFixed(3) + ',' + bounds.west.toFixed(3) + ',' + bounds.north.toFixed(3) + ',' + bounds.east.toFixed(3)
   const query =
-    '[out:json][timeout:10];(' +
-    'node["sport"="scuba_diving"]["name"](' + bbox + ');' +
+    '[out:json][timeout:12];(' +
+    'node["sport"="scuba_diving"](' + bbox + ');' +
+    'way["sport"="scuba_diving"](' + bbox + ');' +
+    'node["seamark:type"="dive_site"](' + bbox + ');' +
     'node["seamark:type"="wreck"]["name"](' + bbox + ');' +
-    ');out body 30;'
+    'node["scuba_diving:type"](' + bbox + ');' +
+    'node["tourism"="dive_site"](' + bbox + ');' +
+    ');out center 80;'
 
-  try {
-    const res = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-      body: 'data=' + encodeURIComponent(query),
-    })
-    if (!res.ok) return []
-    const json = await res.json()
-    const els: Array<{ id: number; lat?: number; lon?: number; tags?: Record<string, string> }> = json.elements ?? []
-    const sites: DiveSite[] = []
-    for (const el of els) {
-      if (el.lat == null || el.lon == null || !el.tags?.name) continue
-      const isWreck = el.tags['seamark:type'] === 'wreck' || /wreck|wrack|relitto/i.test(el.tags.name)
-      const depthNum = Number(el.tags['scuba_diving:maxdepth'] || el.tags['depth'] || 25)
-      const maxD = Number.isFinite(depthNum) && depthNum > 0 ? depthNum : 25
-      sites.push({
-        id: 'osm-dive-' + el.id,
-        name: el.tags.name,
-        region: 'OpenStreetMap',
-        lat: el.lat,
-        lon: el.lon,
-        siteType: isWreck ? 'wreck' : 'reef',
-        depthRange: '8–' + maxD + ' m',
-        topDepthM: 8,
-        maxDepthM: maxD,
-        difficulty: 'intermediate',
-        currentExposure: 'medium',
-        atollSide: 'open',
-        highlightsDe: [isWreck ? 'Wrack' : 'Tauchplatz', 'OpenStreetMap'],
-        highlightsEn: [isWreck ? 'Wreck' : 'Dive site', 'OpenStreetMap'],
-        noteDe: el.tags.description || 'Tauchplatz aus OpenStreetMap.',
-        noteEn: el.tags.description || 'Dive site from OpenStreetMap.',
-        source: 'osm',
-      })
-    }
-    const entry = { fetchedAt: Date.now(), sites }
-    memOverpass.set(key, entry)
+  for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
-      localStorage.setItem(key, JSON.stringify(entry))
-    } catch {}
-    return sites
-  } catch {
-    return []
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: 'data=' + encodeURIComponent(query),
+      })
+      if (!res.ok) continue
+      const json = await res.json()
+      const els: Array<{
+        id: number
+        lat?: number
+        lon?: number
+        center?: { lat: number; lon: number }
+        tags?: Record<string, string>
+      }> = json.elements ?? []
+      const sites: DiveSite[] = []
+      for (const el of els) {
+        const lat = el.lat ?? el.center?.lat
+        const lon = el.lon ?? el.center?.lon
+        if (lat == null || lon == null || !el.tags) continue
+        const name = el.tags.name || el.tags['seamark:name'] || el.tags['scuba_diving:name']
+        if (!name) continue
+        const isWreck = el.tags['seamark:type'] === 'wreck' || /wreck|wrack|relitto/i.test(name)
+        const depthNum = Number(el.tags['scuba_diving:maxdepth'] || el.tags['depth'] || 25)
+        const maxD = Number.isFinite(depthNum) && depthNum > 0 ? depthNum : 25
+        sites.push({
+          id: 'osm-dive-' + el.id,
+          name,
+          region: 'OpenStreetMap',
+          lat,
+          lon,
+          siteType: isWreck ? 'wreck' : 'reef',
+          depthRange: '8–' + maxD + ' m',
+          topDepthM: 8,
+          maxDepthM: maxD,
+          difficulty: 'intermediate',
+          currentExposure: 'medium',
+          atollSide: 'open',
+          highlightsDe: [isWreck ? 'Wrack' : 'Tauchplatz', 'OpenStreetMap'],
+          highlightsEn: [isWreck ? 'Wreck' : 'Dive site', 'OpenStreetMap'],
+          noteDe: el.tags.description || 'Tauchplatz aus OpenStreetMap.',
+          noteEn: el.tags.description || 'Dive site from OpenStreetMap.',
+          source: 'osm',
+        })
+      }
+      const entry = { fetchedAt: Date.now(), sites }
+      memOverpass.set(key, entry)
+      try {
+        localStorage.setItem(key, JSON.stringify(entry))
+      } catch {}
+      return sites
+    } catch {
+      continue
+    }
   }
+  return []
 }
 
 function approxDistMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -218,8 +276,8 @@ function approxDistMeters(lat1: number, lon1: number, lat2: number, lon2: number
 export function dedupeDiveSites(
   curated: DiveSite[],
   osm: DiveSite[],
-  curatedRadiusM = 450,
-  osmRadiusM = 350
+  curatedRadiusM = 220,
+  osmRadiusM = 200
 ): DiveSite[] {
   const kept: DiveSite[] = []
   const seenNames = new Set<string>()

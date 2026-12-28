@@ -42,7 +42,7 @@ import {
   cardinalDirection,
   classifyCurrentStrength,
   currentLegendStops,
-  currentSpeedColor,
+  currentSpeedRgba,
   getGridSummaryForHour,
   FALLBACK_LAND_POLYGONS,
   fetchViewportCoastAndReefs,
@@ -1267,7 +1267,7 @@ export function ChartScreen({
     let cancelled = false
     let timer: number | undefined
     const load = () => {
-      if (map.getZoom() < 12) return
+      if (map.getZoom() < 9) return
       const b = map.getBounds()
       fetchOverpassDiveSites({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() })
         .then((sites) => {
@@ -1409,12 +1409,13 @@ export function ChartScreen({
     map.on('resize', resize)
 
     const initRect = map.getContainer().getBoundingClientRect()
-    const COUNT = initRect.width < 640 ? 600 : 800
+    const COUNT = initRect.width < 640 ? 145 : 200
     interface Particle {
       x: number
       y: number
       age: number
       maxAge: number
+      phase: number
     }
 
     const spawnParticle = (w: number, h: number, randomAge = false): Particle => {
@@ -1433,12 +1434,13 @@ export function ChartScreen({
         x = Math.random() * Math.max(1, w)
         y = Math.random() * Math.max(1, h)
       }
-      const maxAge = 75 + Math.floor(Math.random() * 85)
+      const maxAge = 120 + Math.floor(Math.random() * 100)
       return {
         x,
         y,
         age: randomAge ? Math.floor(Math.random() * maxAge) : 0,
         maxAge,
+        phase: Math.random() * Math.PI * 2,
       }
     }
 
@@ -1526,7 +1528,7 @@ export function ChartScreen({
       const vRings = vectorLandRef.current
 
       ctx.lineCap = 'round'
-      ctx.lineWidth = isDarkBase ? 1.9 : 1.7
+      ctx.lineJoin = 'round'
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i]
@@ -1541,11 +1543,15 @@ export function ChartScreen({
           continue
         }
 
-        // Ruhige, schwere Wasserbewegung (~0.45–1.35 px/Frame)
-        const spdPx = Math.max(0.45, Math.min(1.35, 0.42 + s.speedKn * 0.62))
+        // Ruhige, schwere Unterwasser-Drift (3x langsamer als Wind: 0.18–0.45 px/Frame) + sanfte organische Wasser-Wellenbewegung
+        const spdPx = Math.max(0.18, Math.min(0.45, 0.16 + s.speedKn * 0.22))
         const mag = Math.max(0.001, s.speedKn)
-        const nx = p.x + (s.u / mag) * spdPx
-        const ny = p.y - (s.v / mag) * spdPx
+        const dirX = s.u / mag
+        const dirY = -s.v / mag
+        // Sanfte sinusfoermige Quer-Undulation (~±1.2 px Amplitude) fuer organische Wasserstroemung statt gerader Windnadeln
+        const ripple = Math.sin(p.phase + p.age * 0.11) * 0.16
+        const nx = p.x + dirX * spdPx - dirY * ripple
+        const ny = p.y + dirY * spdPx + dirX * ripple
 
         const nextLl = map.unproject([nx, ny])
         const hitLand = isPointOnLand(nextLl.lat, nextLl.lng, polys, wRings, vRings)
@@ -1556,8 +1562,9 @@ export function ChartScreen({
         }
 
         const lifeAlpha = Math.sin((p.age / p.maxAge) * Math.PI)
-        ctx.globalAlpha = Math.max(0.15, Math.min(0.95, lifeAlpha * 0.92))
-        ctx.strokeStyle = currentSpeedColor(s.speedKn, isDarkBase, isNight)
+        ctx.globalAlpha = Math.max(0.18, Math.min(0.95, lifeAlpha))
+        ctx.lineWidth = (isDarkBase ? 2.4 : 2.1) + lifeAlpha * 0.8
+        ctx.strokeStyle = currentSpeedRgba(s.speedKn, isDarkBase, isNight)
         ctx.beginPath()
         ctx.moveTo(p.x, p.y)
         ctx.lineTo(nx, ny)
@@ -1611,10 +1618,10 @@ export function ChartScreen({
     map.on('zoomend', syncVectorLand)
     map.on('sourcedata', onSourceData)
 
-    // 14 Schritte vorwaermen, damit der allererste sichtbare Frame bereits seidige Stromlinien zeigt
+    // 24 Schritte vorwaermen, damit der allererste sichtbare Frame bereits ruhige, geschwungene Wasserbaender zeigt
     if (initRect.width > 0 && initRect.height > 0) {
-      for (let warm = 0; warm < 14; warm++) {
-        stepAndDraw(initRect.width, initRect.height, 0.08)
+      for (let warm = 0; warm < 24; warm++) {
+        stepAndDraw(initRect.width, initRect.height, 0.055)
       }
     }
 
@@ -1622,7 +1629,7 @@ export function ChartScreen({
     const frame = () => {
       const w = map.getContainer().clientWidth
       const h = map.getContainer().clientHeight
-      stepAndDraw(w, h, 0.08)
+      stepAndDraw(w, h, 0.055)
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
@@ -3522,9 +3529,7 @@ export function ChartScreen({
           const d = new Date(timeStr)
           if (!Number.isNaN(d.getTime())) {
             const wd = d.toLocaleDateString(lang === 'de' ? 'de-CH' : 'en-GB', { weekday: 'short' }).replace('.', '')
-            const dd = String(d.getDate()).padStart(2, '0')
-            const mm = String(d.getMonth() + 1).padStart(2, '0')
-            timeLabel = wd + ' ' + dd + '.' + mm + '. · ' + hhmm
+            timeLabel = wd + ' ' + hhmm
           } else {
             timeLabel = '+' + hIdx + 'h'
           }
@@ -3546,7 +3551,7 @@ export function ChartScreen({
               >
                 {currentPlaying ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
               </button>
-              <span className="truncate font-mono-num font-bold text-ink" data-testid="current-scrubber-time">
+              <span className="shrink-0 whitespace-nowrap font-mono-num font-bold text-ink" data-testid="current-scrubber-time">
                 {timeLabel}
               </span>
               {hIdx > 0 && (
@@ -3561,8 +3566,8 @@ export function ChartScreen({
                   {lang === 'de' ? 'Jetzt' : 'Now'}
                 </button>
               )}
-              <span className="ml-auto shrink-0 font-mono-num text-[10.5px] font-semibold text-muted">
-                {summary.centerSpeedKn.toFixed(1)} kn · {summary.centerSpeedMs.toFixed(1)} m/s · {dirCard}
+              <span className="ml-auto truncate font-mono-num text-[10.5px] font-semibold text-muted">
+                {summary.centerSpeedKn.toFixed(1)} kn · {dirCard}
                 {summary.waveM != null ? ' · ' + summary.waveM.toFixed(1) + 'm' : ''}
               </span>
             </div>

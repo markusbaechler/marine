@@ -1011,24 +1011,44 @@ export function currentStreamColor(speedKn: number, nightMode = false): string {
   return 'rgba(148, 240, 236, 0.44)'
 }
 
-/** Nautische Geschwindigkeits-Farbskala (kontrastangepasst fuer helle Seekarte, dunkles Satellitenbild und Nachtmodus) */
+/** Ruhige aquatische Geschwindigkeits-Farbskala (Sky-Cyan -> Ocean-Teal -> Marine-Indigo -> Reef-Violett; kein grelles Wind-Orange) */
 export function currentSpeedColor(speedKn: number, isDarkBase: boolean, isNight = false): string {
   if (isNight) {
-    if (speedKn >= 1.5) return '#f87171'
-    if (speedKn >= 1.0) return '#ef4444'
-    if (speedKn >= 0.5) return '#dc2626'
-    return '#b91c1c'
+    if (speedKn >= 1.5) return '#ef4444'
+    if (speedKn >= 1.0) return '#dc2626'
+    if (speedKn >= 0.5) return '#b91c1c'
+    return '#991b1b'
   }
   if (isDarkBase) {
-    if (speedKn >= 1.5) return '#fb7185'
-    if (speedKn >= 1.0) return '#fbbf24'
-    if (speedKn >= 0.5) return '#34d399'
-    return '#22d3ee'
+    if (speedKn >= 1.5) return '#c084fc'
+    if (speedKn >= 1.0) return '#60a5fa'
+    if (speedKn >= 0.5) return '#2dd4bf'
+    return '#7dd3fc'
   }
-  if (speedKn >= 1.5) return '#dc2626'
-  if (speedKn >= 1.0) return '#d97706'
-  if (speedKn >= 0.5) return '#059669'
-  return '#0891b2'
+  if (speedKn >= 1.5) return '#7c3aed'
+  if (speedKn >= 1.0) return '#2563eb'
+  if (speedKn >= 0.5) return '#0d9488'
+  return '#0ea5e9'
+}
+
+/** Transluzente aquatische Stroemungsfarbe fuer sanfte Unterwasser-Baender auf dem Canvas */
+export function currentSpeedRgba(speedKn: number, isDarkBase: boolean, isNight = false): string {
+  if (isNight) {
+    if (speedKn >= 1.5) return 'rgba(239, 68, 68, 0.52)'
+    if (speedKn >= 1.0) return 'rgba(220, 38, 38, 0.44)'
+    if (speedKn >= 0.5) return 'rgba(185, 28, 28, 0.36)'
+    return 'rgba(153, 27, 27, 0.28)'
+  }
+  if (isDarkBase) {
+    if (speedKn >= 1.5) return 'rgba(192, 132, 252, 0.62)'
+    if (speedKn >= 1.0) return 'rgba(96, 165, 250, 0.56)'
+    if (speedKn >= 0.5) return 'rgba(45, 212, 191, 0.50)'
+    return 'rgba(125, 211, 252, 0.42)'
+  }
+  if (speedKn >= 1.5) return 'rgba(124, 58, 237, 0.56)'
+  if (speedKn >= 1.0) return 'rgba(37, 99, 235, 0.50)'
+  if (speedKn >= 0.5) return 'rgba(13, 148, 136, 0.44)'
+  return 'rgba(14, 165, 233, 0.36)'
 }
 
 export function currentLegendStops(isDarkBase: boolean, isNight = false): Array<{ label: string; color: string }> {
