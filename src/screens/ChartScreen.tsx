@@ -871,12 +871,10 @@ export function ChartScreen({
           id,
           type: 'raster',
           source: id,
-          ...(id === 'bm-esri' ? { minzoom: 13 } : {}),
           layout: { visibility: 'none' },
           paint: {
             'raster-fade-duration': 180,
             ...(id === 'bm-sat-ref' ? { 'raster-opacity': 0.85 } : {}),
-            ...(id === 'bm-esri' ? { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, 1] } : {}),
           },
         })
       }

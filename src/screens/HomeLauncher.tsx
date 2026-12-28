@@ -311,36 +311,6 @@ export function HomeLauncher({
           </div>
         </button>
 
-        {!pwaDismissed && (
-          <div
-            data-testid="pwa-install-banner"
-            className="home-pwa flex h-10 shrink-0 items-center gap-2 rounded-full pl-3.5 pr-1"
-          >
-            <Download className="size-3.5 shrink-0 text-accent" />
-            {installPrompt ? (
-              <button
-                type="button"
-                onClick={triggerInstall}
-                className="min-w-0 flex-1 truncate text-left text-xs font-semibold text-ink"
-              >
-                {de ? 'Als App installieren' : 'Install as app'}
-              </button>
-            ) : (
-              <p className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
-                {de ? 'Als App installieren' : 'Install as app'}
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={dismissPwa}
-              aria-label={de ? 'Schliessen' : 'Dismiss'}
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
-        )}
-
         {/* Karte 3: Tauchen · Weltweite Tauchplätze & Strömungen */}
         <button
           type="button"
@@ -405,6 +375,36 @@ export function HomeLauncher({
             </div>
           </div>
         </button>
+
+        {!pwaDismissed && (
+          <div
+            data-testid="pwa-install-banner"
+            className="home-pwa flex h-10 shrink-0 items-center gap-2 rounded-full pl-3.5 pr-1"
+          >
+            <Download className="size-3.5 shrink-0 text-accent" />
+            {installPrompt ? (
+              <button
+                type="button"
+                onClick={triggerInstall}
+                className="min-w-0 flex-1 truncate text-left text-xs font-semibold text-ink"
+              >
+                {de ? 'Als App installieren' : 'Install as app'}
+              </button>
+            ) : (
+              <p className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
+                {de ? 'Als App installieren' : 'Install as app'}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={dismissPwa}
+              aria-label={de ? 'Schliessen' : 'Dismiss'}
+              className="grid size-8 shrink-0 place-items-center rounded-full text-muted"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
       </main>
     </div>
   )

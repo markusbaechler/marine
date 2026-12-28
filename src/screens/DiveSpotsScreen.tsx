@@ -275,7 +275,7 @@ export function DiveSpotsScreen({ lang, referencePos, onSelectSite, onJumpToSite
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
                   <Waves className="size-3 text-teal" />
-                  {currentExposureLabel(site.currentExposure, lang).split(' ')[0]}
+                  {site.currentExposure === 'high' ? (de ? 'Stark' : 'Strong') : site.currentExposure === 'low' ? (de ? 'Schwach' : 'Mild') : de ? 'Mittel' : 'Moderate'}
                 </span>
               </div>
 
