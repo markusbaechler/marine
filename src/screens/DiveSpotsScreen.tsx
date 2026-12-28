@@ -3,7 +3,6 @@ import { ChevronRight, Compass, Gauge, MapPin, Search, Waves, X } from 'lucide-r
 import {
   bestMonthsForSite,
   CURATED_DIVE_SITES,
-  currentExposureLabel,
   difficultyLabel,
   distanceMeters,
   diveSiteTypeLabel,
