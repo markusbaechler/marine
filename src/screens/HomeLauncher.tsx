@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Download, Fuel, Moon, Sun, Sunrise, Thermometer, Waves, X } from 'lucide-react'
+import { ChevronRight, Compass, Download, Fuel, Moon, Satellite, Sun, Sunrise, Thermometer, Waves, X } from 'lucide-react'
 import type { DisplayMode } from '../hooks/useThemeMode'
 import { tankRange } from '../lib/boat'
 import { totalStats } from '../lib/calc'
@@ -27,6 +27,7 @@ interface HomeLauncherProps {
   entries: Entry[]
   onEnterMeer: () => void
   onEnterLago: () => void
+  onEnterDive: () => void
 }
 
 interface BeforeInstallPromptEvent extends Event {
@@ -74,6 +75,7 @@ export function HomeLauncher({
   entries,
   onEnterMeer,
   onEnterLago,
+  onEnterDive,
 }: HomeLauncherProps) {
   const de = lang === 'de'
   const [seaWind, setSeaWind] = useState<{ kn: number; dir: number; waveM: number | null } | null>(null)
@@ -209,14 +211,14 @@ export function HomeLauncher({
         </div>
       </header>
 
-      {/* Zwei atmosphärische Welt-Karten */}
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3.5 px-4 pt-3 pb-[max(0.9rem,env(safe-area-inset-bottom,0px))]">
-        {/* Karte 1: Lago Maggiore · Regal 2750 */}
+      {/* Drei klare Welten: Navigation See · Navigation Meer · Tauchen */}
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-2.5 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+        {/* Karte 1: Navigation See · Regal 2750 · Lago Maggiore */}
         <button
           type="button"
           onClick={onEnterLago}
           data-testid="home-card-lago"
-          className="home-card home-card-photo group relative flex min-h-[15rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[28px] p-5 text-left transition-transform active:scale-[0.985]"
+          className="home-card home-card-photo group relative flex min-h-[11rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[24px] p-4 text-left transition-transform active:scale-[0.985]"
         >
           <img
             src={import.meta.env.BASE_URL + 'images/card-lago.webp'}
@@ -235,11 +237,11 @@ export function HomeLauncher({
             </span>
           </div>
 
-          <div className="relative mt-auto pt-6">
-            <h2 className="font-display text-[2.15rem] font-bold leading-[1.02] tracking-tight">Lago Maggiore</h2>
-            <p className="home-sub mt-1.5 text-[15px] font-medium leading-tight">Regal 2750</p>
+          <div className="relative mt-auto pt-3">
+            <h2 className="font-display text-[1.75rem] font-bold leading-[1.05] tracking-tight">{de ? 'Navigation See' : 'Lake Navigation'}</h2>
+            <p className="home-sub mt-1 text-[13.5px] font-medium leading-tight">Regal 2750 · Lago Maggiore</p>
 
-            <div className="mt-4 flex flex-wrap gap-1.5">
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
               <span className="home-pill">
                 <span className={`size-2 shrink-0 rounded-full ${lagoDot}`} />
                 {lagoWindLabel}
@@ -260,12 +262,12 @@ export function HomeLauncher({
           </div>
         </button>
 
-        {/* Karte 2: Meer · Navigation & Törn */}
+        {/* Karte 2: Navigation Meer · Segeln & Motoryacht */}
         <button
           type="button"
           onClick={onEnterMeer}
           data-testid="home-card-meer"
-          className="home-card home-card-photo group relative flex min-h-[15rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[28px] p-5 text-left transition-transform active:scale-[0.985]"
+          className="home-card home-card-photo group relative flex min-h-[11rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[24px] p-4 text-left transition-transform active:scale-[0.985]"
         >
           <img
             src={import.meta.env.BASE_URL + 'images/card-meer.webp'}
@@ -284,13 +286,13 @@ export function HomeLauncher({
             </span>
           </div>
 
-          <div className="relative mt-auto pt-6">
-            <h2 className="font-display text-[2.15rem] font-bold leading-[1.02] tracking-tight">{de ? 'Meer' : 'Sea'}</h2>
-            <p className="home-sub mt-1.5 text-[15px] font-medium leading-tight">
-              {de ? 'Seekarte · Segeln · Weltweit' : 'Sea Chart · Sailing · Worldwide'}
+          <div className="relative mt-auto pt-3">
+            <h2 className="font-display text-[1.75rem] font-bold leading-[1.05] tracking-tight">{de ? 'Navigation Meer' : 'Sea Navigation'}</h2>
+            <p className="home-sub mt-1 text-[13.5px] font-medium leading-tight">
+              {de ? 'Segeln & Motoryacht · GPS' : 'Sailing & Motor Yacht · GPS'}
             </p>
 
-            <div className="mt-4 flex flex-wrap gap-1.5">
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
               <span className="home-pill">
                 <span className={`size-2 shrink-0 rounded-full ${seaDot}`} />
                 {seaWindLabel}
@@ -338,6 +340,71 @@ export function HomeLauncher({
             </button>
           </div>
         )}
+
+        {/* Karte 3: Tauchen · Weltweite Tauchplätze & Strömungen */}
+        <button
+          type="button"
+          onClick={onEnterDive}
+          data-testid="home-card-dive"
+          className="home-card home-card-photo group relative flex min-h-[11rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[24px] bg-gradient-to-br from-[#022c3a] via-[#045d63] to-[#0b8a8e] p-4 text-left transition-transform active:scale-[0.985]"
+        >
+          {/* Ikonische Unterwasser-Lichtstrahlen & Riff-Silhouette */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 400 220"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+          >
+            <defs>
+              <linearGradient id="diveRay" x1="0.2" y1="0" x2="0.6" y2="1">
+                <stop offset="0%" stopColor="#7ef9ff" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#022c3a" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id="diveGlow" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#042f2e" stopOpacity="0.65" />
+              </linearGradient>
+            </defs>
+            <rect width="400" height="220" fill="url(#diveGlow)" />
+            <polygon points="75,0 135,0 90,220 20,220" fill="url(#diveRay)" />
+            <polygon points="185,0 255,0 225,220 140,220" fill="url(#diveRay)" />
+            <polygon points="295,0 355,0 340,220 265,220" fill="url(#diveRay)" />
+            <path d="M0,188 Q65,165 130,178 T265,172 T400,184 L400,220 L0,220 Z" fill="#021f29" fillOpacity="0.55" />
+            <path d="M0,202 Q90,184 185,196 T400,194 L400,220 L0,220 Z" fill="#01151d" fillOpacity="0.72" />
+          </svg>
+          <span className="home-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+
+          <div className="relative flex items-start justify-between gap-3">
+            <span className="home-eyebrow text-[11px] font-semibold uppercase tracking-[0.18em]">
+              {de ? 'Tauchplätze & Strömung' : 'Dive Sites & Currents'}
+            </span>
+            <span className="home-chev grid size-9 shrink-0 place-items-center rounded-full" aria-hidden="true">
+              <ChevronRight className="size-[18px]" />
+            </span>
+          </div>
+
+          <div className="relative mt-auto pt-3">
+            <h2 className="font-display text-[1.75rem] font-bold leading-[1.05] tracking-tight">{de ? 'Tauchen' : 'Diving'}</h2>
+            <p className="home-sub mt-1 text-[13.5px] font-medium leading-tight">
+              {de ? 'Weltweite Tauchplätze · Strömungen' : 'Global Dive Sites · Currents'}
+            </p>
+
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <span className="home-pill">
+                <Compass className="size-3.5 shrink-0 opacity-85" />
+                {de ? "5'361 Spots" : '5,361 Sites'}
+              </span>
+              <span className="home-pill">
+                <Satellite className="size-3.5 shrink-0 opacity-85" />
+                {de ? 'Satellit' : 'Satellite'}
+              </span>
+              <span className="home-pill">
+                <Waves className="size-3.5 shrink-0 opacity-85" />
+                {de ? 'Strömung 48h' : 'Currents 48h'}
+              </span>
+            </div>
+          </div>
+        </button>
       </main>
     </div>
   )

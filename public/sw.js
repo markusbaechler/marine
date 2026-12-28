@@ -1,5 +1,5 @@
 // Service Worker für marine.mb73.ch (Offline App-Shell v36 + Offline-Paket + Seekarten-Kachel-Cache)
-const SHELL = 'marine-shell-v43';
+const SHELL = 'marine-shell-v44';
 const TILES = 'marine-tiles-v1';
 const OFFLINE_TILES = 'marine-offline-tiles-v1';
 const MAX_TILES = 4000;
@@ -16,7 +16,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(
     caches
       .open(SHELL)
-      .then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/images/card-lago.webp', '/images/card-meer.webp']).catch(() => undefined))
+      .then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/images/card-lago.webp', '/images/card-meer.webp', '/data/dive-sites-global.json']).catch(() => undefined))
   );
   self.skipWaiting();
 });

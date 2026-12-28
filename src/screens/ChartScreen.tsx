@@ -36,7 +36,7 @@ import {
 import { BottomSheet } from '../components/BottomSheet'
 import { OfflinePackCard } from '../components/OfflinePackCard'
 import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
-import { CURATED_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, searchDiveSites, type DiveSite } from '../lib/diveSites'
+import { CURATED_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, filterDiveSites, loadGlobalDiveSites, searchDiveSites, type DiveDifficulty, type DiveSite, type DiveSiteType } from '../lib/diveSites'
 import { extractLandRingsFromFeatures, getVisibleWorldLandRings, getWorldLandRings, isPointOnLand, loadWorldLandRings, type WorldLandRing } from '../lib/worldLand'
 import {
   cardinalDirection,
@@ -342,6 +342,7 @@ const CUSTOM_SOURCES = ['own', 'track', 'measure', 'route', 'route-legs', 'appro
 /** Standard-Start Meer: Elba · Mittelmeer */
 const SEA_START: LatLon = { lat: 42.814, lon: 10.331 }
 const LAGO_START: LatLon = { lat: 46.08, lon: 8.71 }
+const DIVE_START: LatLon = { lat: 3.56, lon: 72.90 }
 
 type ToolPanel = null | 'layers' | 'nav' | 'measure' | 'route' | 'tides' | 'anchor' | 'search' | 'navsettings'
 
@@ -374,7 +375,7 @@ interface ChartScreenProps {
   vessels: AisVessel[]
   onVesselsChange: (v: AisVessel[]) => void
   // External fly-to request (e.g. from ShipsScreen or RouteScreen)
-  flyTarget: { lat: number; lon: number; zoom?: number; vesselMmsi?: string; nonce: number } | null
+  flyTarget: { lat: number; lon: number; zoom?: number; vesselMmsi?: string; diveSiteId?: string; nonce: number } | null
   // Native navigation & cross-tab triggers
   onGoHome?: () => void
   dropWaypointRequest?: number
@@ -534,7 +535,7 @@ export function ChartScreen({
   onChartViewChangeRef.current = onChartViewChange
 
   const [mapReady, setMapReady] = useState(false)
-  const [center, setCenter] = useState<LatLon>(revier === 'lago' ? LAGO_START : SEA_START)
+  const [center, setCenter] = useState<LatLon>(revier === 'lago' ? LAGO_START : revier === 'dive' ? DIVE_START : SEA_START)
   const [follow, setFollow] = useState(false)
   const autoCenteredRef = useRef(false)
   // Lago: Nutzer hat die Lago-Karte selbst verschoben/gesucht oder bewusst per GPS/«Hier» positioniert
@@ -553,7 +554,9 @@ export function ChartScreen({
   const revierViewsRef = useRef<Record<Revier, { center: [number, number]; zoom: number }>>({
     sea: { center: [SEA_START.lon, SEA_START.lat], zoom: 10.2 },
     lago: { center: [LAGO_START.lon, LAGO_START.lat], zoom: 10.6 },
+    dive: { center: [DIVE_START.lon, DIVE_START.lat], zoom: 10.6 },
   })
+  const isMarine = revier === 'sea' || revier === 'dive'
 
   // Explicit tap-to-drop mode (so normal panning NEVER accidentally adds waypoints!)
   const [dropWaypointMode, setDropWaypointMode] = useState(false)
@@ -587,8 +590,8 @@ export function ChartScreen({
     pois: true,
     seaPois: true,
     zones: true,
-    currents: false,
-    diveSites: true,
+    currents: revier === 'dive',
+    diveSites: revier === 'dive',
   })
   const [currentGrid, setCurrentGrid] = useState<ViewportCurrentGrid | null>(null)
   const currentGridRef = useRef<ViewportCurrentGrid | null>(null)
@@ -599,16 +602,29 @@ export function ChartScreen({
   const [currentPlaying, setCurrentPlaying] = useState(false)
   const [scrubberExpanded, setScrubberExpanded] = useState(false)
   const [selectedDiveSite, setSelectedDiveSite] = useState<DiveSite | null>(null)
+  const [globalDiveSites, setGlobalDiveSites] = useState<DiveSite[]>(CURATED_DIVE_SITES)
+  const globalDiveSitesRef = useRef<DiveSite[]>(CURATED_DIVE_SITES)
+  globalDiveSitesRef.current = globalDiveSites
+  const [diveTypeFilter, setDiveTypeFilter] = useState<DiveSiteType | 'all'>('all')
+  const [diveDiffFilter, setDiveDiffFilter] = useState<DiveDifficulty | 'all'>('all')
   const [overpassDiveSites, setOverpassDiveSites] = useState<DiveSite[]>([])
   const overpassDiveSitesRef = useRef<DiveSite[]>([])
   overpassDiveSitesRef.current = overpassDiveSites
+  useEffect(() => {
+    if (!isMarine || !layers.diveSites) return
+    let active = true
+    loadGlobalDiveSites().then((all) => {
+      if (active && all.length > CURATED_DIVE_SITES.length) setGlobalDiveSites(all)
+    })
+    return () => { active = false }
+  }, [isMarine, layers.diveSites])
   const [coastData, setCoastData] = useState<CoastAndReefData>({ landPolygons: FALLBACK_LAND_POLYGONS, reefOutlines: [], fetchedAt: 0 })
   const coastDataRef = useRef<CoastAndReefData>(coastData)
   coastDataRef.current = coastData
   const worldLandRef = useRef<WorldLandRing[]>([])
   const vectorLandRef = useRef<WorldLandRing[]>([])
   useEffect(() => {
-    if (revier !== 'sea' || !layers.currents) return
+    if (!isMarine || !layers.currents) return
     loadWorldLandRings().then((rings) => {
       worldLandRef.current = rings
     })
@@ -789,6 +805,17 @@ export function ChartScreen({
     scaleCtrlRef.current?.setUnit(revier === 'lago' ? 'metric' : 'nautical')
     setChartStyleState(readChartStyle(revier))
     setFollow(false)
+    if (revier === 'dive') {
+      setLayers((prev) => ({ ...prev, currents: true, diveSites: true }))
+    } else if (revier === 'sea') {
+      setLayers((prev) => ({ ...prev, currents: false, diveSites: false }))
+    }
+    try {
+      const zMin = revier === 'dive' ? 5.5 : 7.5
+      for (const lid of ['dive-sites-clusters', 'dive-sites-cluster-count', 'dive-sites-circle', 'dive-sites-symbol']) {
+        if (map.getLayer(lid)) map.setLayerZoomRange(lid, zMin, 24)
+      }
+    } catch {}
     let saved = revierViewsRef.current[revier]
     if (revier === 'lago' && !lagoUserMovedRef.current && !isNearLagoMaggiore(saved.center[1], saved.center[0])) {
       saved = { center: [LAGO_START.lon, LAGO_START.lat], zoom: 10.6 }
@@ -800,13 +827,13 @@ export function ChartScreen({
   // Initialize MapLibre
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return
-    const start = revier === 'lago' ? LAGO_START : SEA_START
+    const start = revier === 'lago' ? LAGO_START : revier === 'dive' ? DIVE_START : SEA_START
     ensureLandFixProtocol()
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: SEAMAP_STYLE,
       center: [start.lon, start.lat],
-      zoom: revier === 'lago' ? 10.6 : 10.2,
+      zoom: revier === 'lago' ? 10.6 : revier === 'dive' ? 10.6 : 10.2,
       attributionControl: false,
     })
     const scaleCtrl = new maplibregl.ScaleControl({ unit: revier === 'lago' ? 'metric' : 'nautical' })
@@ -1100,12 +1127,13 @@ export function ChartScreen({
         },
       })
 
-      // Tauchplaetze im Meer: ab Zoom 7.5 geclustert (kein dunkler Fleck bei 500 nm!), ab Zoom 11.5 einzelne Spots
+      // Tauchplaetze: im Tauchen-Modus ab Zoom 5.5 geclustert, im Meer-Modus ab Zoom 7.5
+      const diveMinZoom = revierRef.current === 'dive' ? 5.5 : 7.5
       map.addLayer({
         id: 'dive-sites-clusters',
         type: 'circle',
         source: 'dive-sites',
-        minzoom: 7.5,
+        minzoom: diveMinZoom,
         filter: ['has', 'point_count'],
         paint: {
           'circle-color': '#0d9488',
@@ -1119,7 +1147,7 @@ export function ChartScreen({
         id: 'dive-sites-cluster-count',
         type: 'symbol',
         source: 'dive-sites',
-        minzoom: 7.5,
+        minzoom: diveMinZoom,
         filter: ['has', 'point_count'],
         layout: {
           'text-field': ['get', 'point_count_abbreviated'],
@@ -1135,7 +1163,7 @@ export function ChartScreen({
         id: 'dive-sites-circle',
         type: 'circle',
         source: 'dive-sites',
-        minzoom: 7.5,
+        minzoom: diveMinZoom,
         filter: ['!', ['has', 'point_count']],
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5.5, 11, 8.5, 13, 12.5],
@@ -1148,7 +1176,7 @@ export function ChartScreen({
         id: 'dive-sites-symbol',
         type: 'symbol',
         source: 'dive-sites',
-        minzoom: 7.5,
+        minzoom: diveMinZoom,
         filter: ['!', ['has', 'point_count']],
         layout: {
           'icon-image': ['get', 'icon'],
@@ -1464,7 +1492,7 @@ export function ChartScreen({
   // Unterwasserstroemungs-Raster im Meer abrufen (Open-Meteo Marine Batch, 30-Min-Cache)
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !mapReady || !visible || revier !== 'sea' || (!layers.currents && !layers.diveSites)) return
+    if (!map || !mapReady || !visible || !isMarine || (!layers.currents && !layers.diveSites)) return
     let cancelled = false
     let timer: number | undefined
     const load = () => {
@@ -1491,7 +1519,7 @@ export function ChartScreen({
   // Optionaler OSM-Overpass-Abruf fuer weitere Tauchplaetze weltweit (gecacht)
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !mapReady || !visible || revier !== 'sea' || !layers.diveSites) return
+    if (!map || !mapReady || !visible || !isMarine || !layers.diveSites) return
     let cancelled = false
     let timer: number | undefined
     const load = () => {
@@ -1522,12 +1550,14 @@ export function ChartScreen({
     if (!map || !mapReady) return
     const src = map.getSource('dive-sites') as maplibregl.GeoJSONSource | undefined
     if (!src) return
-    if (revier !== 'sea' || !layers.diveSites) {
+    if (!isMarine || !layers.diveSites) {
       src.setData({ type: 'FeatureCollection', features: [] })
       return
     }
+    const mergedSites = dedupeDiveSites(globalDiveSites, overpassDiveSites)
+    const activeSites = revier === 'dive' ? filterDiveSites(mergedSites, { type: diveTypeFilter, difficulty: diveDiffFilter }) : mergedSites
     const features: GeoJSON.Feature[] = []
-    for (const site of dedupeDiveSites(CURATED_DIVE_SITES, overpassDiveSites)) {
+    for (const site of activeSites) {
       const sample = currentGrid ? sampleCurrentGridAt(currentGrid, site.lat, site.lon, currentHourIdx) : null
       const spd = sample ? sample.speedKn : 0.5
       const dir = sample ? sample.directionDeg : 270
@@ -1546,12 +1576,12 @@ export function ChartScreen({
       })
     }
     src.setData({ type: 'FeatureCollection', features })
-  }, [mapReady, revier, layers.diveSites, currentGrid, currentHourIdx, overpassDiveSites])
+  }, [mapReady, revier, isMarine, layers.diveSites, currentGrid, currentHourIdx, globalDiveSites, overpassDiveSites, diveTypeFilter, diveDiffFilter])
 
   // OSM-Kuesten- & Riffpolygone fuer Land-Maskierung (nie Stroemung ueber Inseln!) + goldene Riff-Konturen
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !mapReady || !visible || revier !== 'sea' || (!layers.currents && !layers.diveSites)) return
+    if (!map || !mapReady || !visible || !isMarine || (!layers.currents && !layers.diveSites)) return
     let cancelled = false
     let timer: number | undefined
     const load = () => {
@@ -1582,7 +1612,7 @@ export function ChartScreen({
     if (!map || !mapReady) return
     const src = map.getSource('reef-outlines') as maplibregl.GeoJSONSource | undefined
     if (!src) return
-    if (revier !== 'sea' || (!layers.currents && !layers.diveSites)) {
+    if (!isMarine || (!layers.currents && !layers.diveSites)) {
       src.setData({ type: 'FeatureCollection', features: [] })
       return
     }
@@ -1596,7 +1626,7 @@ export function ChartScreen({
 
   // 48h-Zeitraffer fuer Unterwasserstroemungen (700 ms pro Stunde, Endlosschleife 0..47)
   useEffect(() => {
-    if (!currentPlaying || revier !== 'sea' || !layers.currents) return
+    if (!currentPlaying || !isMarine || !layers.currents) return
     const maxH = (currentGrid?.hours?.length ?? 1) - 1
     if (maxH <= 0) return
     const timer = window.setInterval(() => {
@@ -1606,7 +1636,7 @@ export function ChartScreen({
   }, [currentPlaying, revier, layers.currents, currentGrid?.hours?.length])
 
   useEffect(() => {
-    if (!layers.currents || revier !== 'sea') {
+    if (!layers.currents || !isMarine) {
       setCurrentPlaying(false)
       setCurrentHourIdx(0)
     }
@@ -1617,7 +1647,7 @@ export function ChartScreen({
   useEffect(() => {
     const canvas = currentCanvasRef.current
     const map = mapRef.current
-    if (!canvas || !map || !mapReady || !visible || revier !== 'sea' || !layers.currents || !hasCurrentGrid) {
+    if (!canvas || !map || !mapReady || !visible || !isMarine || !layers.currents || !hasCurrentGrid) {
       if (canvas) {
         const ctx = canvas.getContext('2d')
         ctx?.clearRect(0, 0, canvas.width, canvas.height)
@@ -2278,7 +2308,7 @@ export function ChartScreen({
       const diveHit = map.queryRenderedFeatures(e.point, { layers: ['dive-sites-circle', 'dive-sites-symbol'] })
       if (diveHit.length) {
         const ids = diveHit.map((f) => String(f.properties?.id ?? ''))
-        const ds = CURATED_DIVE_SITES.find((s) => ids.includes(s.id)) ?? overpassDiveSitesRef.current.find((s) => ids.includes(s.id))
+        const ds = globalDiveSitesRef.current.find((s) => ids.includes(s.id)) ?? overpassDiveSitesRef.current.find((s) => ids.includes(s.id))
         if (ds) {
           setSelectedDiveSite(ds)
           setSelectedSkipperPoi(null)
@@ -3889,8 +3919,71 @@ export function ChartScreen({
           </div>
         )}
 
+        {/* Schnelle InDive-Filter-Chips im Tauchen-Modus */}
+        {revier === 'dive' && !panel && !editRouteMode && !measureMode && (
+          <div className="pointer-events-auto space-y-1" data-testid="dive-map-filters">
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+              {(
+                [
+                  ['all', lang === 'de' ? 'Alle' : 'All'],
+                  ['thila', 'Thila'],
+                  ['channel', 'Kandu'],
+                  ['wreck', lang === 'de' ? 'Wrack' : 'Wreck'],
+                  ['wall', lang === 'de' ? 'Steilwand' : 'Wall'],
+                  ['reef', lang === 'de' ? 'Riff' : 'Reef'],
+                ] as const
+              ).map(([id, label]) => {
+                const on = diveTypeFilter === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDiveTypeFilter(id)}
+                    data-testid={`map-filter-type-${id}`}
+                    className={
+                      'min-h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-bold shadow-sm backdrop-blur-md transition-colors ' +
+                      (on
+                        ? 'border-teal bg-teal text-white'
+                        : 'border-line bg-surface/90 text-ink')
+                    }
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+              <span className="mx-0.5 my-1 w-px shrink-0 bg-line/70" aria-hidden="true" />
+              {(
+                [
+                  ['all', lang === 'de' ? 'Alle Level' : 'All levels'],
+                  ['beginner', lang === 'de' ? 'Anfänger' : 'Beginner'],
+                  ['intermediate', lang === 'de' ? 'Mittel' : 'Interm.'],
+                  ['advanced', lang === 'de' ? 'Fortgeschritten' : 'Adv.'],
+                ] as const
+              ).map(([id, label]) => {
+                const on = diveDiffFilter === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDiveDiffFilter(id)}
+                    data-testid={`map-filter-diff-${id}`}
+                    className={
+                      'min-h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold shadow-sm backdrop-blur-md transition-colors ' +
+                      (on
+                        ? 'border-[var(--accent)] bg-accent text-[var(--accent-fg)]'
+                        : 'border-line bg-surface/88 text-muted')
+                    }
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Kompakte Stroemungs-Badge auf der Meer-Karte (wie Screenshot 2) */}
-        {revier === 'sea' && layers.currents && currentGrid && !(currentGrid.hours && currentGrid.hours.length > 1 && !panel && !layers.wind && !layers.clouds && !layers.radar) && (
+        {isMarine && layers.currents && currentGrid && !(currentGrid.hours && currentGrid.hours.length > 1 && !panel && !layers.wind && !layers.clouds && !layers.radar) && (
           <div className="flex justify-end">
             {(() => {
               const summary = getGridSummaryForHour(currentGrid, currentHourIdx)
@@ -4049,7 +4142,7 @@ export function ChartScreen({
         </div>
       )}
 
-      {!panel && revier === 'sea' && layers.currents && currentGrid && (currentGrid.hours?.length ?? 0) > 1 && !layers.wind && !layers.clouds && !layers.radar && (() => {
+      {!panel && isMarine && layers.currents && currentGrid && (currentGrid.hours?.length ?? 0) > 1 && !layers.wind && !layers.clouds && !layers.radar && (() => {
         const hours = currentGrid.hours ?? []
         const maxH = Math.max(0, hours.length - 1)
         const hIdx = Math.min(currentHourIdx, maxH)
@@ -5244,6 +5337,11 @@ export function ChartScreen({
           onChangeWaypoints(appendWaypoint(waypoints, site.lat, site.lon, site.name))
           setSelectedDiveSite(null)
         }}
+        onSelectSite={(next) => {
+          setSelectedDiveSite(next)
+          mapRef.current?.flyTo({ center: [next.lon, next.lat], zoom: Math.max(mapRef.current.getZoom(), 12.2), duration: 450 })
+        }}
+        allSites={globalDiveSites}
         userPos={fix}
         lang={lang}
       />

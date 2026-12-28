@@ -3,6 +3,7 @@ import {
   Anchor,
   BookOpen,
   CloudSun,
+  Compass,
   Map as MapIcon,
   Route as RouteIcon,
   SlidersHorizontal,
@@ -19,7 +20,11 @@ import type { CoordFmt, LatLon } from './lib/geo'
 import type { Waypoint } from './lib/gpx'
 import type { Lang } from './lib/i18n'
 import type { SeaWeatherModel } from './lib/liveData'
+import { DiveConditionsSheet } from './components/DiveConditionsSheet'
+import { getCachedGlobalDiveSites, type DiveSite } from './lib/diveSites'
+import { appendWaypoint } from './lib/routeEdit'
 import { BordbuchScreen } from './screens/BordbuchScreen'
+import { DiveSpotsScreen } from './screens/DiveSpotsScreen'
 import { ChartScreen } from './screens/ChartScreen'
 import { HomeLauncher } from './screens/HomeLauncher'
 import { LogbuchScreen, type LogbookPrefill } from './screens/LogbuchScreen'
@@ -27,9 +32,10 @@ import { RouteScreen } from './screens/RouteScreen'
 import { ShipsScreen } from './screens/ShipsScreen'
 import { WeatherScreen } from './screens/WeatherScreen'
 
-type AppWorld = 'home' | 'meer' | 'lago'
+type AppWorld = 'home' | 'meer' | 'lago' | 'dive'
 type MeerTab = 'karte' | 'briefing' | 'toern' | 'ais'
 type LagoTab = 'abfahrt' | 'seekarte' | 'logbuch' | 'boot'
+type DiveTab = 'karte' | 'spots' | 'briefing' | 'tools'
 
 const ROUTE_STORAGE_KEY = 'marine:route-v1'
 
@@ -57,6 +63,9 @@ export default function App() {
   const [world, setWorld] = useState<AppWorld>('home')
   const [meerTab, setMeerTab] = useState<MeerTab>('karte')
   const [lagoTab, setLagoTab] = useState<LagoTab>('abfahrt')
+  const [diveTab, setDiveTab] = useState<DiveTab>('karte')
+  const [diveSpot, setDiveSpot] = useState<LatLon>({ lat: 3.56, lon: 72.9 })
+  const [spotDetailSite, setSpotDetailSite] = useState<DiveSite | null>(null)
 
   const [lang, setLang] = useState<Lang>(() => readStr<Lang>('marine:lang', 'de'))
   const [coordFmt, setCoordFmt] = useState<CoordFmt>(() => readStr<CoordFmt>('marine:coordFmt', 'dm'))
@@ -77,7 +86,7 @@ export default function App() {
     })
   }, [])
   useEffect(() => {
-    if (world !== 'meer' || gpsEnabled || gpsUserDisabledRef.current) return
+    if ((world !== 'meer' && world !== 'dive') || gpsEnabled || gpsUserDisabledRef.current) return
     if (typeof window === 'undefined' || !window.isSecureContext || !('geolocation' in navigator)) return
     setGpsEnabled(true)
   }, [world, gpsEnabled])
@@ -128,13 +137,16 @@ export default function App() {
     }
   }, [waypoints])
 
-  const activeRevier = world === 'lago' ? 'lago' : 'sea'
+  const activeRevier = world === 'lago' ? 'lago' : world === 'dive' ? 'dive' : 'sea'
   const chartVisible =
-    (world === 'meer' && meerTab === 'karte') || (world === 'lago' && lagoTab === 'seekarte')
+    (world === 'meer' && meerTab === 'karte') ||
+    (world === 'lago' && lagoTab === 'seekarte') ||
+    (world === 'dive' && diveTab === 'karte')
 
   const handleChartCenter = useCallback(
     (c: LatLon) => {
       if (world === 'meer') setSeaSpot(c)
+      else if (world === 'dive') setDiveSpot(c)
     },
     [world]
   )
@@ -177,15 +189,29 @@ export default function App() {
     (layer: 'wind' | 'radar') => {
       setLayerPresetRequest({ layer, nonce: Date.now() })
       if (world === 'lago') setLagoTab('seekarte')
+      else if (world === 'dive') setDiveTab('karte')
       else setMeerTab('karte')
     },
     [world]
   )
 
-  const handleOpenChartTool = useCallback((panel: 'anchor' | 'nav') => {
-    setOpenToolRequest({ panel, nonce: Date.now() })
-    setWorld('meer')
-    setMeerTab('karte')
+  const handleOpenChartTool = useCallback(
+    (panel: 'anchor' | 'nav') => {
+      setOpenToolRequest({ panel, nonce: Date.now() })
+      if (world === 'dive') {
+        setDiveTab('karte')
+      } else {
+        setWorld('meer')
+        setMeerTab('karte')
+      }
+    },
+    [world]
+  )
+
+  const handleJumpToDiveSite = useCallback((site: DiveSite) => {
+    setFlyTarget({ lat: site.lat, lon: site.lon, zoom: 12.6, nonce: Date.now() })
+    setWorld('dive')
+    setDiveTab('karte')
   }, [])
 
   const handleNewTripFromAbfahrt = useCallback(() => {
@@ -214,6 +240,10 @@ export default function App() {
           setWorld('lago')
           setLagoTab('abfahrt')
         }}
+        onEnterDive={() => {
+          setWorld('dive')
+          setDiveTab('karte')
+        }}
       />
     )
   }
@@ -223,6 +253,13 @@ export default function App() {
     { id: 'briefing', label: 'Briefing', icon: CloudSun },
     { id: 'toern', label: lang === 'de' ? 'Törn' : 'Route', icon: RouteIcon, badge: waypoints.length || undefined },
     { id: 'ais', label: 'Tools', icon: SlidersHorizontal, badge: vessels.length || undefined },
+  ]
+
+  const diveNav: { id: DiveTab; label: string; icon: typeof MapIcon; badge?: number }[] = [
+    { id: 'karte', label: lang === 'de' ? 'Karte' : 'Map', icon: MapIcon },
+    { id: 'spots', label: 'Spots', icon: Compass },
+    { id: 'briefing', label: 'Briefing', icon: CloudSun },
+    { id: 'tools', label: 'Tools', icon: SlidersHorizontal },
   ]
 
   const lagoNav: { id: LagoTab; label: string; icon: typeof Anchor; badge?: number }[] = [
@@ -329,6 +366,64 @@ export default function App() {
           />
         )}
 
+        {/* WELT «TAUCHEN» SCREENS */}
+        {world === 'dive' && diveTab === 'spots' && (
+          <DiveSpotsScreen
+            lang={lang}
+            referencePos={fix ? { lat: fix.lat, lon: fix.lon } : diveSpot}
+            onSelectSite={(site) => setSpotDetailSite(site)}
+            onJumpToSite={handleJumpToDiveSite}
+            onGoHome={goHome}
+          />
+        )}
+
+        {world === 'dive' && diveTab === 'briefing' && (
+          <WeatherScreen
+            revier="sea"
+            lang={lang}
+            seaSpot={fix ? { lat: fix.lat, lon: fix.lon } : diveSpot}
+            seaModel={seaModel}
+            onSeaModelChange={setSeaModel}
+            onGoHome={goHome}
+            onOpenChartLayer={handleOpenChartLayer}
+          />
+        )}
+
+        {world === 'dive' && diveTab === 'tools' && (
+          <ShipsScreen
+            vessels={vessels}
+            aisStatus={aisStatus}
+            aisOn={aisOn}
+            onToggleAis={() => setAisOn((a) => !a)}
+            refPoint={fix ? { lat: fix.lat, lon: fix.lon } : diveSpot}
+            onSelectOnMap={handleSelectVesselOnMap}
+            onGoHome={goHome}
+            lang={lang}
+            onLangChange={setLang}
+            mode={mode}
+            onModeChange={setMode}
+            coordFmt={coordFmt}
+            onCoordFmtChange={setCoordFmt}
+            gpsEnabled={gpsEnabled}
+            onToggleGps={toggleGps}
+            onOpenChartTool={handleOpenChartTool}
+          />
+        )}
+
+        {/* Detail-Sheet für Spots aus der Tauchen-Liste */}
+        <DiveConditionsSheet
+          site={spotDetailSite}
+          onClose={() => setSpotDetailSite(null)}
+          onAddToRoute={(site) => {
+            setWaypoints((prev) => appendWaypoint(prev, site.lat, site.lon, site.name))
+            setSpotDetailSite(null)
+          }}
+          onSelectSite={(next) => setSpotDetailSite(next)}
+          allSites={getCachedGlobalDiveSites()}
+          userPos={fix}
+          lang={lang}
+        />
+
         {/* WELT «LAGO MAGGIORE · REGAL 2750» SCREENS */}
         {world === 'lago' && lagoTab === 'abfahrt' && (
           <WeatherScreen
@@ -380,11 +475,43 @@ export default function App() {
 
       {/* Native Frosted Bottom Tab Bar (Thumb Zone, 4 Calm Tabs) */}
       <nav
-        aria-label={world === 'meer' ? 'Meer Navigation' : 'Lago Maggiore Navigation'}
+        aria-label={world === 'meer' ? 'Meer Navigation' : world === 'dive' ? 'Tauchen Navigation' : 'Lago Maggiore Navigation'}
         className="z-30 shrink-0 border-t border-line bg-surface/94 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl"
       >
         <div className="mx-auto grid h-16 max-w-xl grid-cols-4 items-center px-2">
-          {world === 'meer'
+          {world === 'dive'
+            ? diveNav.map(({ id, label, icon: Icon, badge }) => {
+                const active = diveTab === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDiveTab(id)}
+                    aria-current={active ? 'page' : undefined}
+                    data-testid={`dive-tab-${id}`}
+                    className={`relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors ${
+                      active ? 'text-accent' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    <span
+                      className={`grid h-7 w-11 place-items-center rounded-full transition-colors ${
+                        active ? 'bg-accent shadow-xs' : ''
+                      }`}
+                    >
+                      <Icon className="size-4.5" />
+                    </span>
+                    <span className={`text-[11px] leading-none ${active ? 'font-bold text-ink' : 'font-medium'}`}>
+                      {label}
+                    </span>
+                    {badge != null && (
+                      <span className="absolute top-0.5 right-3 rounded-full bg-surface-2 px-1.5 font-mono-num text-[9px] font-bold text-ink ring-1 ring-line">
+                        {badge > 99 ? '99+' : badge}
+                      </span>
+                    )}
+                  </button>
+                )
+              })
+            : world === 'meer'
             ? meerNav.map(({ id, label, icon: Icon, badge }) => {
                 const active = meerTab === id
                 return (

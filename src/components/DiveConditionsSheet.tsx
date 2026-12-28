@@ -1,10 +1,10 @@
 import { Component, type ReactNode, useEffect, useMemo, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, CheckCircle2, Compass, Navigation, Pencil, RefreshCw, ShieldAlert, Sparkles, Thermometer, Waves } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Calendar, Check, CheckCircle2, Compass, Copy, ExternalLink, MapPin, Navigation, Pencil, RefreshCw, ShieldAlert, Sparkles, Thermometer, Waves } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
 import { ReefSplitDiagram } from './ReefSplitDiagram'
 import { distNm, formatDistance, type LatLon } from '../lib/geo'
 import type { Lang } from '../lib/i18n'
-import { difficultyLabel, diveSiteTypeLabel, type DiveSite } from '../lib/diveSites'
+import { bestMonthsForSite, currentExposureLabel, difficultyLabel, diveSiteTypeLabel, findNearbyDiveSites, getCachedGlobalDiveSites, indiveSearchUrl, sourceLabel, type DiveSite } from '../lib/diveSites'
 import {
   buildDivePlan,
   cardinalDirection,
@@ -24,6 +24,8 @@ interface DiveConditionsSheetProps {
   site: DiveSite | null
   onClose: () => void
   onAddToRoute: (site: DiveSite) => void
+  onSelectSite?: (site: DiveSite) => void
+  allSites?: DiveSite[]
   userPos?: LatLon | null
   lang: Lang
 }
@@ -135,9 +137,12 @@ function DiveConditionsSheetInner({
   site,
   onClose,
   onAddToRoute,
+  onSelectSite,
+  allSites,
   userPos,
   lang,
 }: Omit<DiveConditionsSheetProps, 'site'> & { site: DiveSite }) {
+  const [copiedGps, setCopiedGps] = useState(false)
   const [forecast, setForecast] = useState<SiteCurrentForecast | null>(null)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -320,17 +325,43 @@ function DiveConditionsSheetInner({
       }
     >
       <div className="space-y-3.5" data-testid="dive-conditions-sheet">
-        {/* Typ-, Schwierigkeits- & Tiefen-Badges */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-ink">
-            {diveSiteTypeLabel(site.siteType, lang)}
-          </span>
-          <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted">
-            {difficultyLabel(site.difficulty, lang)}
-          </span>
-          <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 font-mono-num text-[11px] font-semibold text-muted">
-            {lang === 'de' ? 'Riffdach ' : 'Top '}{Number.isFinite(site.topDepthM) ? site.topDepthM : '–'} m · {lang === 'de' ? 'Grund ' : 'Max '}{Number.isFinite(site.maxDepthM) ? site.maxDepthM : '–'} m
-          </span>
+        {/* InDive-Stil: Typ-, Tiefen-, Level-, Strömungs-Badges & kopierbare GPS-Koordinaten */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full border border-teal/30 bg-teal/10 px-2.5 py-1 text-[11px] font-bold text-teal">
+              {diveSiteTypeLabel(site.siteType, lang)}
+            </span>
+            <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 font-mono-num text-[11px] font-bold text-ink">
+              {site.depthRange}
+            </span>
+            <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-ink">
+              {difficultyLabel(site.difficulty, lang)}
+            </span>
+            <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted">
+              {currentExposureLabel(site.currentExposure, lang)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2 px-3 py-1.5">
+            <span className="inline-flex items-center gap-1.5 font-mono-num text-[11.5px] font-semibold text-ink">
+              <MapPin className="size-3.5 text-teal" />
+              {Math.abs(site.lat).toFixed(4)}° {site.lat >= 0 ? 'N' : 'S'}, {Math.abs(site.lon).toFixed(4)}° {site.lon >= 0 ? 'E' : 'W'}
+              {site.country ? ` · ${site.country}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const txt = `${site.lat.toFixed(5)}, ${site.lon.toFixed(5)}`
+                navigator.clipboard?.writeText(txt).catch(() => undefined)
+                setCopiedGps(true)
+                window.setTimeout(() => setCopiedGps(false), 1800)
+              }}
+              data-testid="dive-copy-gps"
+              className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-1 text-[10.5px] font-bold text-teal active:scale-95"
+            >
+              {copiedGps ? <Check className="size-3" /> : <Copy className="size-3" />}
+              <span>{copiedGps ? (lang === 'de' ? 'Kopiert' : 'Copied') : 'GPS'}</span>
+            </button>
+          </div>
         </div>
 
         {loading && !forecast && (
@@ -719,6 +750,108 @@ function DiveConditionsSheetInner({
             </div>
           </div>
         )}
+
+
+        {/* Beste Saison (Jan–Dez) */}
+        {(() => {
+          const months = bestMonthsForSite(site)
+          const labels = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+          if (!months.length) return null
+          return (
+            <div className="rounded-3xl border border-line bg-surface-2 p-3.5" data-testid="dive-season-bar">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  <Calendar className="size-3.5 text-teal" />
+                  {lang === 'de' ? 'Beste Saison (Jan–Dez)' : 'Best Season (Jan–Dec)'}
+                </span>
+                <span className="text-[11px] font-semibold text-teal">
+                  {months.length === 12 ? (lang === 'de' ? 'Ganzjährig' : 'Year-round') : `${months.length} ${lang === 'de' ? 'Monate' : 'months'}`}
+                </span>
+              </div>
+              <div className="grid grid-cols-12 gap-1">
+                {labels.map((m, idx) => {
+                  const peak = months.includes(idx + 1)
+                  return (
+                    <div
+                      key={idx}
+                      className={
+                        'flex h-7 items-center justify-center rounded-lg text-[11px] font-bold ' +
+                        (peak ? 'bg-teal text-white' : 'bg-surface text-muted/65')
+                      }
+                    >
+                      {m}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })()}
+
+        {/* Tierwelt & Highlights */}
+        {highlights.length > 0 && (
+          <div className="rounded-3xl border border-line bg-surface-2 p-3.5" data-testid="dive-wildlife-chips">
+            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+              {lang === 'de' ? 'Tierwelt & Highlights' : 'Marine Life & Highlights'}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {highlights.map((h) => (
+                <span key={h} className="rounded-full border border-teal/25 bg-teal/10 px-2.5 py-1 text-xs font-semibold text-teal">
+                  {h}
+                </span>
+              ))}
+            </div>
+            {(lang === 'de' ? site.noteDe : site.noteEn) && (
+              <p className="mt-2.5 text-xs leading-relaxed text-muted">{lang === 'de' ? site.noteDe : site.noteEn}</p>
+            )}
+          </div>
+        )}
+
+        {/* Tauchplätze in der Nähe */}
+        {(() => {
+          const pool = allSites && allSites.length > 0 ? allSites : getCachedGlobalDiveSites()
+          const nearby = findNearbyDiveSites(site, pool, 4)
+          if (!nearby.length) return null
+          return (
+            <div className="rounded-3xl border border-line bg-surface-2 p-3.5" data-testid="dive-nearby-sites">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+                {lang === 'de' ? 'Tauchplätze in der Nähe' : 'Nearby Dive Sites'}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {nearby.map(({ site: nb, distNm: dNm }) => (
+                  <button
+                    key={nb.id}
+                    type="button"
+                    onClick={() => onSelectSite?.(nb)}
+                    className="flex flex-col items-start rounded-2xl border border-line bg-surface px-3 py-2 text-left transition-transform active:scale-[0.98]"
+                  >
+                    <span className="line-clamp-1 text-xs font-bold text-ink">{nb.name}</span>
+                    <span className="mt-0.5 font-mono-num text-[10.5px] text-muted">
+                      {dNm < 10 ? dNm.toFixed(1) : Math.round(dNm)} nm · {nb.depthRange}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        })()}
+
+        {/* Datenquelle & InDive-Absprung */}
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2 px-3 py-2 text-[11px]">
+          <span className="font-semibold text-muted">
+            {lang === 'de' ? 'Quelle: ' : 'Source: '}
+            <strong className="text-ink">{sourceLabel(site.source, lang)}</strong>
+          </span>
+          <a
+            href={indiveSearchUrl(site)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-bold text-teal hover:underline"
+          >
+            <span>{lang === 'de' ? 'Auf indive.io suchen' : 'Find on indive.io'}</span>
+            <ExternalLink className="size-3" />
+          </a>
+        </div>
 
         {/* Aktions-Buttons unten */}
         <div className="grid grid-cols-2 gap-2.5 pt-1">

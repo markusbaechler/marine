@@ -12,7 +12,8 @@ export function isChartStyle(v: unknown): v is ChartStyle {
 /** Gespeicherten Wert lesen; alte Werte (ocean/satellite/vector) bleiben gueltig */
 export function normalizeChartStyle(v: unknown, revier: string): ChartStyle {
   if (isChartStyle(v)) return v
-  // Meer startet auf der Ozean-Bathymetrie, Lago auf der bisherigen Vektorkarte
+  // Tauchen startet auf Esri-Satellit, Meer auf der Ozean-Bathymetrie, Lago auf der bisherigen Vektorkarte
+  if (revier === 'dive') return 'satellite'
   return revier === 'sea' ? 'ocean' : 'vector'
 }
 

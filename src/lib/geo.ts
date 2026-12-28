@@ -13,7 +13,7 @@ export interface LatLon {
   lon: number
 }
 
-export type Revier = 'sea' | 'lago'
+export type Revier = 'sea' | 'lago' | 'dive'
 export type CoordFmt = 'dm' | 'dd'
 
 /** Lago Maggiore Bounding Box für automatische Revier-Erkennung */
