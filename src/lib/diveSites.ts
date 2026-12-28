@@ -157,7 +157,7 @@ export function searchDiveSites(query: string, limit = 6): DiveSite[] {
   return matches.slice(0, limit)
 }
 
-const OVERPASS_CACHE_PREFIX = 'marine:dive-osm-v3:'
+const OVERPASS_CACHE_PREFIX = 'marine:dive-osm-v4:'
 const OVERPASS_TTL_MS = 12 * 60 * 60 * 1000
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -224,8 +224,11 @@ export async function fetchOverpassDiveSites(bounds: {
         const lat = el.lat ?? el.center?.lat
         const lon = el.lon ?? el.center?.lon
         if (lat == null || lon == null || !el.tags) continue
+        // Keine Tauchbasen / Dive-Shops / Gebaeude an Land als Tauchplatz anzeigen!
+        if (el.tags.shop || el.tags.building || el.tags.office || el.tags['addr:street'] || el.tags.amenity === 'dive_centre') continue
         const name = el.tags.name || el.tags['seamark:name'] || el.tags['scuba_diving:name']
         if (!name) continue
+        if (/dive\s*(center|centre|shop|school|base|resort|academy|club)|tauch(schule|basis|shop|center|zentrum)/i.test(name)) continue
         const isWreck = el.tags['seamark:type'] === 'wreck' || /wreck|wrack|relitto/i.test(name)
         const depthNum = Number(el.tags['scuba_diving:maxdepth'] || el.tags['depth'] || 25)
         const maxD = Number.isFinite(depthNum) && depthNum > 0 ? depthNum : 25
