@@ -1701,10 +1701,16 @@ export function ChartScreen({
     const COUNT = initRect.width < 640 ? 185 : 290
     const MAX_TRAIL = 50
     const TRAIL_STEP = 1.65
+    interface TrailPoint {
+      x: number
+      y: number
+      lng: number
+      lat: number
+    }
     interface Streamline {
       x: number
       y: number
-      pts: { x: number; y: number }[]
+      pts: TrailPoint[]
       age: number
       maxAge: number
       speedKn: number
@@ -1732,7 +1738,7 @@ export function ChartScreen({
     }
 
     const seedTrail = (st: Streamline, hIdx: number) => {
-      st.pts = [{ x: st.x, y: st.y }]
+      st.pts = [mkPt(st.x, st.y)]
       // 36–48 Schritte à ~1.65 px entlang des echten (u,v)-Feldes -> sofort 55–90 px lange Kurven
       const steps = 40 + Math.floor(Math.random() * 8)
       for (let k = 0; k < steps; k++) {
@@ -1741,7 +1747,7 @@ export function ChartScreen({
         st.x = nxt.x
         st.y = nxt.y
         st.speedKn = nxt.speedKn
-        st.pts.push({ x: st.x, y: st.y })
+        st.pts.push(mkPt(st.x, st.y))
         if (st.pts.length > MAX_TRAIL) st.pts.shift()
       }
     }
@@ -1767,7 +1773,7 @@ export function ChartScreen({
       const st: Streamline = {
         x,
         y,
-        pts: [{ x, y }],
+        pts: [],
         age: randomAge ? Math.floor(Math.random() * maxAge) : 0,
         maxAge,
         speedKn,
@@ -1775,6 +1781,89 @@ export function ChartScreen({
       }
       seedTrail(st, hIdx)
       return st
+    }
+
+    // Geografische Lage jedes Spurpunkts merken, damit Stromlinien bei programmatischen
+    // Kamerabewegungen (GPS-Follow easeTo, Kurs-oben-Drehung) an der Karte haften bleiben.
+    const mkPt = (x: number, y: number): TrailPoint => {
+      const ll = map.unproject([x, y])
+      return { x, y, lng: ll.lng, lat: ll.lat }
+    }
+    const cameraSig = () => {
+      const c = map.getCenter()
+      return c.lng.toFixed(7) + ',' + c.lat.toFixed(7) + ',' + map.getZoom().toFixed(4) + ',' + map.getBearing().toFixed(2) + ',' + map.getPitch().toFixed(2)
+    }
+    let lastCamSig = cameraSig()
+    let camAnchor = map.getCenter()
+    let camAnchorPx = map.project(camAnchor)
+    let camZoom = map.getZoom()
+    let camBearing = map.getBearing()
+    let programmaticCameraDirty = false
+    const shiftCanvas = (cv: HTMLCanvasElement, dx: number, dy: number) => {
+      const tmp = document.createElement('canvas')
+      tmp.width = cv.width
+      tmp.height = cv.height
+      const tctx = tmp.getContext('2d')
+      if (!tctx) return
+      tctx.drawImage(cv, 0, 0)
+      const cctx = cv.getContext('2d')
+      if (!cctx) return
+      cctx.setTransform(1, 0, 0, 1, 0, 0)
+      cctx.clearRect(0, 0, cv.width, cv.height)
+      cctx.drawImage(tmp, dx, dy)
+    }
+    const syncToCamera = (lines: Streamline[]) => {
+      const sig = cameraSig()
+      if (sig === lastCamSig) return
+      lastCamSig = sig
+      for (let i = 0; i < lines.length; i++) {
+        const st = lines[i]
+        for (let k = 0; k < st.pts.length; k++) {
+          const p = st.pts[k]
+          const q = map.project([p.lng, p.lat])
+          p.x = q.x
+          p.y = q.y
+        }
+        const head = st.pts[st.pts.length - 1]
+        if (head) {
+          st.x = head.x
+          st.y = head.y
+        }
+      }
+      const z = map.getZoom()
+      const br = map.getBearing()
+      const purePan = Math.abs(z - camZoom) < 1e-4 && Math.abs(br - camBearing) < 1e-3
+      if (purePan) {
+        const now = map.project(camAnchor)
+        const dx = now.x - camAnchorPx.x
+        const dy = now.y - camAnchorPx.y
+        shiftCanvas(washCache, dx, dy)
+        shiftCanvas(landMaskCanvas, dx, dy)
+        if (landMaskBits) {
+          const w = landMaskW
+          const h = landMaskH
+          const next = new Uint8Array(w * h)
+          const idx = Math.round(dx)
+          const idy = Math.round(dy)
+          for (let y = 0; y < h; y++) {
+            const sy = y - idy
+            if (sy < 0 || sy >= h) continue
+            for (let x = 0; x < w; x++) {
+              const sx = x - idx
+              if (sx < 0 || sx >= w) continue
+              next[y * w + x] = landMaskBits[sy * w + sx]
+            }
+          }
+          landMaskBits = next
+        }
+      } else {
+        washDirty = true
+        landMaskDirty = true
+      }
+      camAnchor = map.getCenter()
+      camAnchorPx = map.project(camAnchor)
+      camZoom = z
+      camBearing = br
     }
 
     const clipLandOn = (targetCtx: CanvasRenderingContext2D, w: number, h: number, strokePad: number, composite: GlobalCompositeOperation = 'destination-out') => {
@@ -1926,10 +2015,10 @@ export function ChartScreen({
         st.speedKn = s.speedKn
         if (st.distAcc >= TRAIL_STEP) {
           st.distAcc = 0
-          st.pts.push({ x: nx, y: ny })
+          st.pts.push(mkPt(nx, ny))
           if (st.pts.length > MAX_TRAIL) st.pts.shift()
         } else if (st.pts.length > 0) {
-          st.pts[st.pts.length - 1] = { x: nx, y: ny }
+          st.pts[st.pts.length - 1] = mkPt(nx, ny)
         }
       }
     }
@@ -1972,6 +2061,7 @@ export function ChartScreen({
       if (isMoving) return
       ctx.clearRect(0, 0, w, h)
 
+      syncToCamera(streamlines)
       const hIdx = currentHourIdxRef.current
       if (grid !== lastTrailGrid || hIdx !== lastTrailHour) {
         lastTrailGrid = grid
@@ -2123,7 +2213,12 @@ export function ChartScreen({
       loopRunning = true
       raf = requestAnimationFrame(frame)
     }
-    const onMoveStart = () => {
+    const onMoveStart = (e?: { originalEvent?: unknown }) => {
+      // Programmatische Kamerabewegung (GPS-Follow, Kurs oben, flyTo): nicht ausblenden, Stromlinien bleiben sichtbar
+      if (!e || !e.originalEvent) {
+        programmaticCameraDirty = true
+        return
+      }
       if (resumeTimer != null) {
         window.clearTimeout(resumeTimer)
         resumeTimer = undefined
@@ -2137,6 +2232,10 @@ export function ChartScreen({
     }
     const finishMove = () => {
       resumeTimer = undefined
+      if (programmaticCameraDirty && !isMoving) {
+        programmaticCameraDirty = false
+        return
+      }
       if (map.isMoving()) {
         resumeTimer = window.setTimeout(finishMove, 120)
         return
@@ -2158,6 +2257,13 @@ export function ChartScreen({
       startLoop()
     }
     const onMoveEnd = () => {
+      if (!isMoving) {
+        // Ende einer programmatischen Bewegung: Wash/Maske einmal sauber neu aufbauen, ohne Neu-Aussaat
+        programmaticCameraDirty = false
+        washDirty = true
+        landMaskDirty = true
+        return
+      }
       if (resumeTimer != null) window.clearTimeout(resumeTimer)
       resumeTimer = window.setTimeout(finishMove, 120)
     }
