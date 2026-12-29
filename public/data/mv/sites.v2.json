@@ -1,0 +1,1733 @@
+{
+  "v": 2,
+  "region": "MV",
+  "generatedAt": "2026-12-29T13:09:23.621Z",
+  "reviewDate": "2026-12-29",
+  "count": 31,
+  "coverageGaps": [
+    {
+      "atoll": "Thiladhunmathi (Nord) — Haa Alifu",
+      "adminRegion": "Haa Alifu (HA)",
+      "approvedSites": 0,
+      "noteDe": "Kein freigegebener Tauchplatz im Bestand (im Geofabrik-PBF liegen nur unbenannte Wracks ohne Tauchplatz-Beleg). Lücke offen ausgewiesen."
+    },
+    {
+      "atoll": "Thiladhunmathi (Süd) — Haa Dhaalu",
+      "adminRegion": "Haa Dhaalu (HDh)",
+      "approvedSites": 0,
+      "noteDe": "Kein freigegebener Tauchplatz im Bestand. Lokale Tauchbasen vor Ort konsultieren."
+    },
+    {
+      "atoll": "Gaafu Alifu / Gaafu Dhaalu (Huvadhu)",
+      "adminRegion": "Gaafu Alifu / Gaafu Dhaalu",
+      "approvedSites": 0,
+      "noteDe": "Keine belegten Tauchplätze im aktuellen Open-Data-Bestand. Lücke offen ausgewiesen."
+    }
+  ],
+  "attributions": [
+    "© OpenStreetMap contributors (ODbL 1.0, Geofabrik-Auszug 2026-12-28)",
+    "Maldives Protected Areas / Environmental Protection Agency (amtliche Referenz, manuell geprüft 2026-12-29)"
+  ],
+  "sites": [
+    {
+      "siteId": "mv-aa-fish-head",
+      "legacyIds": [
+        "mv-sa-fish-head",
+        "osm-8584458547"
+      ],
+      "name": "Fish Head",
+      "aliases": [
+        "Mushimasmingili Thila",
+        "Mushimasmigili Thila",
+        "Shark Point"
+      ],
+      "country": "Malediven",
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "nearestIsland": "Mushimasmingili",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "reef",
+          "lat": 3.9378,
+          "lon": 72.9152,
+          "accuracyM": 250,
+          "evidence": {
+            "value": "3.9378, 72.9152",
+            "unit": "WGS84",
+            "source": "Maldives Protected Areas + OpenStreetMap (node/8584458547, ~300 m) + Marine Kuratierung",
+            "sourceIdOrUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mushimasmigili-thila",
+            "license": "Amtliche Referenz + ODbL 1.0",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": {
+          "value": 10,
+          "unit": "m",
+          "source": "Marine Kuratierung + amtlicher MPA-Verweis (Thila-Riffdach)",
+          "sourceIdOrUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mushimasmigili-thila",
+          "license": "Redaktionell geprüft / Amtliche Referenz",
+          "fetchedAt": "2026-12-29",
+          "observedOrValidAt": "2026-12-29",
+          "verificationStatus": "editorial"
+        },
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "10–35 m (Altbestand v1, Grundtiefe nicht amtlich belegt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Geschütztes Meeresgebiet (MPA seit 1995, Amtsblatt 43336 S. 7). Gerätetauchen zulässig; Fischen, Ankern auf dem Riff und Berühren von Korallen untersagt. Atoll korrigiert: Alifu Alifu / North Ari.",
+      "accessNoteEn": "Marine Protected Area (since 1995, Gazette 43336 p. 7). Scuba diving permitted; fishing, reef anchoring and touching corals prohibited. Atoll corrected to Alifu Alifu / North Ari.",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (MPA)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mushimasmigili-thila",
+        "gazetteUrl": "https://storage.googleapis.com/gazette.gov.mv/docs/iulaan/43336.pdf#page=7",
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [
+        {
+          "field": "position",
+          "summaryDe": "Dritte Alt-ID osm-663869884 (3.9445, 72.9318) liegt 2,28 km entfernt — im Prüfbericht zurückgehalten (keine Mittelung).",
+          "summaryEn": "Third legacy ID osm-663869884 (3.9445, 72.9318) is 2.28 km away — held in audit report (never averaged).",
+          "records": [
+            {
+              "source": "mv-sa-fish-head + osm-8584458547",
+              "value": "3.9378, 72.9152 / 3.9360, 72.9131 (~300 m)",
+              "url": "https://www.openstreetmap.org/node/8584458547"
+            },
+            {
+              "source": "osm-663869884 (zurückgehalten)",
+              "value": "3.9445, 72.9318 (2,28 km Abweichung)",
+              "url": "https://www.openstreetmap.org/node/663869884"
+            }
+          ]
+        }
+      ],
+      "briefingDe": "Freistehendes Thila im North Ari Atoll (Alifu Alifu). Amtlich geschützt; Einstiegs- und Strömungsdetails stets vor Ort mit der Tauchbasis abstimmen.",
+      "briefingEn": "Freestanding thila in North Ari Atoll (Alifu Alifu). Officially protected; always confirm entry and local current with the dive centre."
+    },
+    {
+      "siteId": "mv-aa-maaya-thila",
+      "legacyIds": [
+        "osm-8584458555"
+      ],
+      "name": "Maaya Thila",
+      "aliases": [
+        "Mayaa Thila",
+        "Maya Thila"
+      ],
+      "country": "Malediven",
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "nearestIsland": "Maayaafushi",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "reef",
+          "lat": 4.0914,
+          "lon": 72.862,
+          "accuracyM": 250,
+          "evidence": {
+            "value": "4.0914, 72.8620",
+            "unit": "WGS84",
+            "source": "Maldives Protected Areas (Mayaa Thila, North Ari) + OpenStreetMap (node/8584458555)",
+            "sourceIdOrUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mayaa-thila",
+            "license": "Amtliche Referenz + ODbL 1.0",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "OSM node/8584458555 enthält kein Tiefenfeld (pauschale 6–25 m aus Altbestand entfernt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Amtlich geschütztes Meeresgebiet (Mayaa Thila MPA, Alifu Alifu / North Ari). Gerätetauchen zulässig; Schutzregeln einhalten.",
+      "accessNoteEn": "Marine Protected Area (Mayaa Thila MPA, Alifu Alifu / North Ari). Scuba diving permitted under MPA rules.",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (MPA)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mayaa-thila",
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [
+        {
+          "field": "position",
+          "summaryDe": "Alter Eintrag mv-sa-maaya-thila (4.0725, 72.8858, South Ari) weicht 3,37 km ab und wird bis zur Ortsklärung zurückgehalten.",
+          "summaryEn": "Legacy entry mv-sa-maaya-thila (4.0725, 72.8858, South Ari) differs by 3.37 km and is held pending verification.",
+          "records": [
+            {
+              "source": "osm-8584458555 (North Ari)",
+              "value": "4.0914, 72.8620",
+              "url": "https://www.openstreetmap.org/node/8584458555"
+            },
+            {
+              "source": "mv-sa-maaya-thila (zurückgehalten)",
+              "value": "4.0725, 72.8858 (3,37 km Abweichung)",
+              "url": "https://protectedareas.environment.gov.mv/en/protected-areas/mayaa-thila"
+            }
+          ]
+        }
+      ],
+      "briefingDe": "Geschütztes Thila im nördlichen Ari-Atoll (Alifu Alifu). Suchvarianten Maaya Thila und Mayaa Thila werden unterstützt.",
+      "briefingEn": "Protected thila in North Ari Atoll (Alifu Alifu). Both Maaya Thila and Mayaa Thila spellings are searchable."
+    },
+    {
+      "siteId": "mv-ad-kudarah-thila",
+      "legacyIds": [
+        "mv-sa-kudarah-thila"
+      ],
+      "name": "Kudarah Thila",
+      "aliases": [
+        "KudarahThila",
+        "Kuda Rah Thila"
+      ],
+      "country": "Malediven",
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "nearestIsland": "Kudarah",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "reef",
+          "lat": 3.5535,
+          "lon": 72.9045,
+          "accuracyM": 300,
+          "evidence": {
+            "value": "3.5535, 72.9045",
+            "unit": "WGS84",
+            "source": "Maldives Protected Areas (Kudarah Thila, Alifu Dhaalu) + Marine Kuratierung",
+            "sourceIdOrUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila",
+            "license": "Amtliche Referenz",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": {
+          "value": 2,
+          "unit": "m",
+          "source": "Maldives Protected Areas (amtliche Angabe: höchster Punkt 2 m)",
+          "sourceIdOrUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila",
+          "license": "Amtliche Referenz",
+          "fetchedAt": "2026-12-29",
+          "observedOrValidAt": "2026-12-29",
+          "verificationStatus": "confirmed"
+        },
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "14–30 m (bisherige redaktionelle Spanne ohne unabhängigen Beleg — andere Messgrösse als amtlicher höchster Punkt von 2 m)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Geschütztes Meeresgebiet (MPA, Alifu Dhaalu / South Ari). Gerätetauchen erlaubt; Ankern am Riff und Fischen untersagt.",
+      "accessNoteEn": "Marine Protected Area (MPA, Alifu Dhaalu / South Ari). Scuba diving permitted; reef anchoring and fishing prohibited.",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (MPA)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila",
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [
+        {
+          "field": "depth",
+          "summaryDe": "Widerspruch / unterschiedliche Messgrösse: Amtliche MPA-Seite nennt 2 m als höchsten Punkt; Altbestand nannte unbelegt 14–30 m. Beide Angaben bleiben getrennt dokumentiert.",
+          "summaryEn": "Conflict / distinct metric: Official MPA page states 2 m highest point; legacy catalog stated unverified 14–30 m. Both are preserved separately.",
+          "records": [
+            {
+              "source": "Maldives Protected Areas (amtlich)",
+              "value": "Höchster Punkt: 2 m",
+              "url": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila"
+            },
+            {
+              "source": "Marine Altbestand v1 (ungeprüft)",
+              "value": "Spanne 14–30 m (ohne Quellenbeleg)",
+              "url": "public/data/dive-sites-global.json#mv-sa-kudarah-thila"
+            }
+          ]
+        },
+        {
+          "field": "position",
+          "summaryDe": "Zusätzlicher OSM-Punkt node/8584302416 (KudarahThila) liegt 1,21 km entfernt und wird getrennt im Prüfbericht geführt.",
+          "summaryEn": "Additional OSM node/8584302416 (KudarahThila) is 1.21 km away and kept separate in the audit report.",
+          "records": [
+            {
+              "source": "mv-sa-kudarah-thila",
+              "value": "3.5535, 72.9045",
+              "url": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila"
+            },
+            {
+              "source": "OSM node/8584302416 (Prüfbericht)",
+              "value": "3.5625, 72.9107 (1,21 km Abstand)",
+              "url": "https://www.openstreetmap.org/node/8584302416"
+            }
+          ]
+        }
+      ],
+      "briefingDe": "Geschütztes Thila im South Ari Atoll (Alifu Dhaalu). Unterschiedliche Tiefenangaben (2 m amtlicher höchster Punkt vs. ungeprüfte Alt-Spanne 14–30 m) beachten.",
+      "briefingEn": "Protected thila in South Ari Atoll (Alifu Dhaalu). Note distinct depth records (2 m official highest point vs. unverified legacy 14–30 m)."
+    },
+    {
+      "siteId": "mv-b-hanifaru-bay",
+      "legacyIds": [
+        "mv-baa-hanifaru"
+      ],
+      "name": "Hanifaru Bay",
+      "aliases": [
+        "Hanifaru Region",
+        "Hanifaru"
+      ],
+      "country": "Malediven",
+      "atoll": "Maalhosmadulu (Süd) / Baa",
+      "adminRegion": "Baa (B)",
+      "nearestIsland": "Hanifaru",
+      "siteType": "manta",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 5.1712,
+          "lon": 73.1445,
+          "accuracyM": 500,
+          "evidence": {
+            "value": "5.1712, 73.1445",
+            "unit": "WGS84",
+            "source": "Maldives Protected Areas (Hanifaru Region) + Baa Atoll Biosphere Reserve",
+            "sourceIdOrUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/hanifaru-region",
+            "license": "Amtliche Referenz",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "Tiefe für Gerätetauchen nicht anwendbar (Nur Schnorcheln). Altbestand 3–18 m entfernt."
+      },
+      "accessStatus": "snorkel_only",
+      "accessNoteDe": "NUR SCHNORCHELN (snorkel_only). Gerätetauchen ist in der Kernzone der Hanifaru Bay untersagt. Zutritt nur mit zertifiziertem Biosphere-Reserve-Guide und Bewilligung/Zeitfenster. Aktuelle Regel vor Ort prüfen.",
+      "accessNoteEn": "SNORKEL ONLY (snorkel_only). Scuba diving is prohibited in the Hanifaru Bay core zone. Entry requires a certified Biosphere Reserve guide and permit/time slot. Verify current rules locally.",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "UNESCO Biosphere Reserve Core Zone (MPA)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/hanifaru-region",
+        "regulationUrl": "https://broffice.gov.mv/en/images/downloads/Hanifaru%20Regulation%20unofficial%20translation.PDF#page=4",
+        "guideProcessUrl": "https://broffice.gov.mv/en/files/Hanifaru_Tour_Guide_Process.pdf",
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Schutzgebiet im Baa-Atoll. Ausschliesslich Schnorcheln mit zertifiziertem Guide — keine Gerätetauchplanung in Marine.",
+      "briefingEn": "Protected bay in Baa Atoll. Snorkelling only with certified guide — no scuba dive planning in Marine."
+    },
+    {
+      "siteId": "mv-sa-hudhu-thila",
+      "legacyIds": [
+        "mv-sa-hudhu-thila"
+      ],
+      "name": "Hudhu Thila",
+      "aliases": [
+        "Five rocks"
+      ],
+      "country": "Malediven",
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "nearestIsland": "Kudarah",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.5695,
+          "lon": 72.9418,
+          "accuracyM": 250,
+          "evidence": {
+            "value": "3.5695, 72.9418",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/10173028869, Abstand 0.08 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/10173028869",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "10–28 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Ari Atoll (Alifu Dhaalu (ADh)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Ari Atoll (Alifu Dhaalu (ADh)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sa-broken-rock",
+      "legacyIds": [
+        "mv-sa-broken-rock"
+      ],
+      "name": "Broken Rock",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "nearestIsland": "Dhigurah",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.5542,
+          "lon": 72.9378,
+          "accuracyM": 250,
+          "evidence": {
+            "value": "3.5542, 72.9378",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/8584320417, Abstand 0.24 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/8584320417",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "12–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Ari Atoll (Alifu Dhaalu (ADh)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Ari Atoll (Alifu Dhaalu (ADh)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sa-dhigurah-arches",
+      "legacyIds": [
+        "mv-sa-dhigurah-arches"
+      ],
+      "name": "Dhigurah Arches",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "nearestIsland": "Dhigurah",
+      "siteType": "cave",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.5392,
+          "lon": 72.9188,
+          "accuracyM": 421,
+          "evidence": {
+            "value": "3.5392, 72.9188",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/9562074179, Abstand 0.42 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/9562074179",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "10–26 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Ari Atoll (Alifu Dhaalu (ADh)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Ari Atoll (Alifu Dhaalu (ADh)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sa-dhigurah-beyru",
+      "legacyIds": [
+        "mv-sa-dhigurah-beyru",
+        "osm-9555754853"
+      ],
+      "name": "Dhigurah Beyru (Whale Shark Reef)",
+      "aliases": [
+        "Fish Bank"
+      ],
+      "country": "Malediven",
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "nearestIsland": "Dhigurah",
+      "siteType": "reef",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.5165,
+          "lon": 72.9205,
+          "accuracyM": 263,
+          "evidence": {
+            "value": "3.5165, 72.9205",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/9555754853, Abstand 0.26 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/9555754853",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "6–28 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Ari Atoll (Alifu Dhaalu (ADh)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Ari Atoll (Alifu Dhaalu (ADh)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sa-rangali-madivaru",
+      "legacyIds": [
+        "mv-sa-rangali-madivaru"
+      ],
+      "name": "Manta Point (Rangali Madivaru)",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "nearestIsland": "",
+      "siteType": "reef",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.6192,
+          "lon": 72.7115,
+          "accuracyM": 500,
+          "evidence": {
+            "value": "3.6192, 72.7115",
+            "unit": "WGS84",
+            "source": "Marine Kuratierung (expliziter Kontroll-/Referenzplatz, Ortsnachprüfung auf dem Boot empfohlen)",
+            "sourceIdOrUrl": "public/data/dive-sites-global.json#mv-sa-rangali-madivaru",
+            "license": "Redaktionell (Marine)",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "editorial"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "8–22 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Ari Atoll (Alifu Dhaalu (ADh)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Ari Atoll (Alifu Dhaalu (ADh)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-nm-lankan-manta",
+      "legacyIds": [
+        "mv-nm-lankan-manta"
+      ],
+      "name": "Manta Point (Lankan Finolhu)",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "North Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "nearestIsland": "",
+      "siteType": "reef",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 4.2875,
+          "lon": 73.5625,
+          "accuracyM": 500,
+          "evidence": {
+            "value": "4.2875, 73.5625",
+            "unit": "WGS84",
+            "source": "Marine Kuratierung (expliziter Kontroll-/Referenzplatz, Ortsnachprüfung auf dem Boot empfohlen)",
+            "sourceIdOrUrl": "public/data/dive-sites-global.json#mv-nm-lankan-manta",
+            "license": "Redaktionell (Marine)",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "editorial"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "8–22 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im North Malé Atoll (Kaafu (K)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in North Malé Atoll (Kaafu (K)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sm-kandooma-thila",
+      "legacyIds": [
+        "mv-sm-kandooma-thila"
+      ],
+      "name": "Kandooma Thila",
+      "aliases": [
+        "Kandoma Corner"
+      ],
+      "country": "Malediven",
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "nearestIsland": "Holiday Inn Resort Kandooma Maldives",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.9035,
+          "lon": 73.4755,
+          "accuracyM": 250,
+          "evidence": {
+            "value": "3.9035, 73.4755",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/663869928, Abstand 0.15 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/663869928",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "14–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Malé Atoll (Kaafu (K)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Malé Atoll (Kaafu (K)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-vv-alimathaa",
+      "legacyIds": [
+        "mv-vv-alimathaa"
+      ],
+      "name": "Alimathaa House Reef",
+      "aliases": [
+        "Alimatha Circus"
+      ],
+      "country": "Malediven",
+      "atoll": "Felidhu / Vaavu Atoll",
+      "adminRegion": "Vaavu (V)",
+      "nearestIsland": "Alimatha",
+      "siteType": "reef",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.5955,
+          "lon": 73.4978,
+          "accuracyM": 343,
+          "evidence": {
+            "value": "3.5955, 73.4978",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/7146807685, Abstand 0.34 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/7146807685",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "8–20 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im Felidhu / Vaavu Atoll (Vaavu (V)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in Felidhu / Vaavu Atoll (Vaavu (V)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-vv-miyaru-kandu",
+      "legacyIds": [
+        "mv-vv-miyaru-kandu"
+      ],
+      "name": "Miyaru Kandu",
+      "aliases": [
+        "Alimatha Jetty"
+      ],
+      "country": "Malediven",
+      "atoll": "Felidhu / Vaavu Atoll",
+      "adminRegion": "Vaavu (V)",
+      "nearestIsland": "Alimatha",
+      "siteType": "wall",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.5882,
+          "lon": 73.4935,
+          "accuracyM": 594,
+          "evidence": {
+            "value": "3.5882, 73.4935",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/9569446458, Abstand 0.59 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/9569446458",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "14–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im Felidhu / Vaavu Atoll (Vaavu (V)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in Felidhu / Vaavu Atoll (Vaavu (V)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sa-vilamendhoo-housereef",
+      "legacyIds": [
+        "mv-sa-vilamendhoo-housereef"
+      ],
+      "name": "Vilamendhoo House Reef",
+      "aliases": [
+        "Vilamendhoo Housereef"
+      ],
+      "country": "Malediven",
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "nearestIsland": "Vilamendhoo Island Resort & Spa",
+      "siteType": "reef",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.6318,
+          "lon": 72.9522,
+          "accuracyM": 676,
+          "evidence": {
+            "value": "3.6318, 72.9522",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/663869887, Abstand 0.68 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/663869887",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "5–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Ari Atoll (Alifu Dhaalu (ADh)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Ari Atoll (Alifu Dhaalu (ADh)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-na-bathala-maaga",
+      "legacyIds": [
+        "mv-na-bathala-maaga",
+        "osm-8584458552"
+      ],
+      "name": "Bathala Maaga Kan Thila",
+      "aliases": [
+        "Bathalaamaagaa Kanthila"
+      ],
+      "country": "Malediven",
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "nearestIsland": "Bathala",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 4.0695,
+          "lon": 72.9525,
+          "accuracyM": 327,
+          "evidence": {
+            "value": "4.0695, 72.9525",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/8584458552, Abstand 0.33 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/8584458552",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "10–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im North Ari Atoll (Alifu Alifu (AA)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in North Ari Atoll (Alifu Alifu (AA)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sm-cocoa-corner",
+      "legacyIds": [
+        "mv-sm-cocoa-corner"
+      ],
+      "name": "Cocoa Corner",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "nearestIsland": "Holiday Inn Resort Kandooma Maldives",
+      "siteType": "wall",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.9215,
+          "lon": 73.4745,
+          "accuracyM": 1484,
+          "evidence": {
+            "value": "3.9215, 73.4745",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/663869949, Abstand 1.48 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/663869949",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "12–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Malé Atoll (Kaafu (K)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Malé Atoll (Kaafu (K)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sm-guraidhoo-corner",
+      "legacyIds": [
+        "mv-sm-guraidhoo-corner",
+        "osm-14345794223"
+      ],
+      "name": "Guraidhoo Corner",
+      "aliases": [
+        "Lhosfushi Kandu"
+      ],
+      "country": "Malediven",
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "nearestIsland": "Lhosfushi",
+      "siteType": "wall",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.8965,
+          "lon": 73.4715,
+          "accuracyM": 316,
+          "evidence": {
+            "value": "3.8965, 73.4715",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/14345794223, Abstand 0.32 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/14345794223",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "12–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Malé Atoll (Kaafu (K)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Malé Atoll (Kaafu (K)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sm-embudu-express",
+      "legacyIds": [
+        "mv-sm-embudu-express",
+        "osm-663869951"
+      ],
+      "name": "Embudu Express",
+      "aliases": [
+        "Embudu Kandu"
+      ],
+      "country": "Malediven",
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "nearestIsland": "Embudu",
+      "siteType": "wall",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 4.0845,
+          "lon": 73.5245,
+          "accuracyM": 574,
+          "evidence": {
+            "value": "4.0845, 73.5245",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/663869951, Abstand 0.57 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/663869951",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "14–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Malé Atoll (Kaafu (K)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Malé Atoll (Kaafu (K)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-baa-dharavandhoo-thila",
+      "legacyIds": [
+        "mv-baa-dharavandhoo-thila"
+      ],
+      "name": "Dharavandhoo Thila",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "Maalhosmadulu (Süd) / Baa",
+      "adminRegion": "Baa (B)",
+      "nearestIsland": "ދަރަވަންދޫ",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 5.1585,
+          "lon": 73.1125,
+          "accuracyM": 1089,
+          "evidence": {
+            "value": "5.1585, 73.1125",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/9180047752, Abstand 1.09 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/9180047752",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "10–28 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im Maalhosmadulu (Süd) / Baa (Baa (B)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in Maalhosmadulu (Süd) / Baa (Baa (B)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sa-kuda-rah-reef",
+      "legacyIds": [
+        "mv-sa-kuda-rah-reef"
+      ],
+      "name": "Kuda Rah Outreef",
+      "aliases": [
+        "Kuda Rah thila"
+      ],
+      "country": "Malediven",
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "nearestIsland": "Kudarah",
+      "siteType": "reef",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.5635,
+          "lon": 72.921,
+          "accuracyM": 570,
+          "evidence": {
+            "value": "3.5635, 72.921",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/8584302416, Abstand 0.57 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/8584302416",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "5–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Ari Atoll (Alifu Dhaalu (ADh)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Ari Atoll (Alifu Dhaalu (ADh)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-na-maaya-fushi",
+      "legacyIds": [
+        "mv-na-maaya-fushi",
+        "osm-7158528485"
+      ],
+      "name": "Maayafushi Kandu",
+      "aliases": [
+        "Maaya Lagoon"
+      ],
+      "country": "Malediven",
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "nearestIsland": "Maayafushi",
+      "siteType": "wall",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 4.0725,
+          "lon": 72.8825,
+          "accuracyM": 315,
+          "evidence": {
+            "value": "4.0725, 72.8825",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/7158528485, Abstand 0.32 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/7158528485",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "12–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im North Ari Atoll (Alifu Alifu (AA)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in North Ari Atoll (Alifu Alifu (AA)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-na-gangehi-kandu",
+      "legacyIds": [
+        "mv-na-gangehi-kandu"
+      ],
+      "name": "Gangehi Kandu",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "nearestIsland": "Gangehi",
+      "siteType": "wall",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 4.212,
+          "lon": 72.7485,
+          "accuracyM": 1495,
+          "evidence": {
+            "value": "4.212, 72.7485",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/8584373032, Abstand 1.50 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/8584373032",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "10–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im North Ari Atoll (Alifu Alifu (AA)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in North Ari Atoll (Alifu Alifu (AA)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-na-ellaidhoo-house",
+      "legacyIds": [
+        "mv-na-ellaidhoo-house"
+      ],
+      "name": "Ellaidhoo House Reef",
+      "aliases": [
+        "House Reef"
+      ],
+      "country": "Malediven",
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "nearestIsland": "އެއްލައިދޫ",
+      "siteType": "reef",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 4.0068,
+          "lon": 72.9495,
+          "accuracyM": 250,
+          "evidence": {
+            "value": "4.0068, 72.9495",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/1563574507, Abstand 0.20 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/1563574507",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "3–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im North Ari Atoll (Alifu Alifu (AA)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in North Ari Atoll (Alifu Alifu (AA)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-ra-caves",
+      "legacyIds": [
+        "mv-ra-caves",
+        "osm-8584208531"
+      ],
+      "name": "Rasdhoo Caves",
+      "aliases": [
+        "Rasdhoo Madivaru Corner"
+      ],
+      "country": "Malediven",
+      "atoll": "Rasdhoo Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "nearestIsland": "Madivaru",
+      "siteType": "cave",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 4.261,
+          "lon": 72.999,
+          "accuracyM": 366,
+          "evidence": {
+            "value": "4.261, 72.999",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/8584208531, Abstand 0.37 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/8584208531",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "12–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im Rasdhoo Atoll (Alifu Alifu (AA)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in Rasdhoo Atoll (Alifu Alifu (AA)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sm-medhu-faru",
+      "legacyIds": [
+        "mv-sm-medhu-faru",
+        "osm-663869948"
+      ],
+      "name": "Medhu Faru",
+      "aliases": [
+        "Cocoa Tila"
+      ],
+      "country": "Malediven",
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "nearestIsland": "Holiday Inn Resort Kandooma Maldives",
+      "siteType": "wall",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.903,
+          "lon": 73.481,
+          "accuracyM": 455,
+          "evidence": {
+            "value": "3.903, 73.481",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/663869948, Abstand 0.46 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/663869948",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "12–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Malé Atoll (Kaafu (K)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Malé Atoll (Kaafu (K)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sm-kandooma-caves",
+      "legacyIds": [
+        "mv-sm-kandooma-caves"
+      ],
+      "name": "Kandooma Caves",
+      "aliases": [
+        "Cocoa Corner"
+      ],
+      "country": "Malediven",
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "nearestIsland": "Holiday Inn Resort Kandooma Maldives",
+      "siteType": "cave",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.9095,
+          "lon": 73.4795,
+          "accuracyM": 250,
+          "evidence": {
+            "value": "3.9095, 73.4795",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/663869949, Abstand 0.18 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/663869949",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "15–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Malé Atoll (Kaafu (K)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Malé Atoll (Kaafu (K)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-sm-rannaalhi-thila",
+      "legacyIds": [
+        "mv-sm-rannaalhi-thila",
+        "osm-663869910"
+      ],
+      "name": "Rannaalhi Thila",
+      "aliases": [
+        "Rannalhi Bodu Giri"
+      ],
+      "country": "Malediven",
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "nearestIsland": "Rannalhi",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.9035,
+          "lon": 73.356,
+          "accuracyM": 573,
+          "evidence": {
+            "value": "3.9035, 73.356",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/663869910, Abstand 0.57 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/663869910",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "10–28 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im South Malé Atoll (Kaafu (K)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in South Malé Atoll (Kaafu (K)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-va-rakeedhoo-kandu",
+      "legacyIds": [
+        "mv-va-rakeedhoo-kandu"
+      ],
+      "name": "Rakeedhoo Corner",
+      "aliases": [
+        "Rakheedo"
+      ],
+      "country": "Malediven",
+      "atoll": "Felidhu / Vaavu Atoll",
+      "adminRegion": "Vaavu (V)",
+      "nearestIsland": "ރަކީދޫ",
+      "siteType": "wall",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 3.314,
+          "lon": 73.469,
+          "accuracyM": 526,
+          "evidence": {
+            "value": "3.314, 73.469",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/7151744385, Abstand 0.53 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/7151744385",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "12–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im Felidhu / Vaavu Atoll (Vaavu (V)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in Felidhu / Vaavu Atoll (Vaavu (V)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-ba-donfanu-thila",
+      "legacyIds": [
+        "mv-ba-donfanu-thila"
+      ],
+      "name": "Dhonfanu Thila",
+      "aliases": [
+        "Bodu Gaa"
+      ],
+      "country": "Malediven",
+      "atoll": "Maalhosmadulu (Süd) / Baa",
+      "adminRegion": "Baa (B)",
+      "nearestIsland": "ދޮންފަނު",
+      "siteType": "thila",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": 5.1845,
+          "lon": 73.126,
+          "accuracyM": 250,
+          "evidence": {
+            "value": "5.1845, 73.126",
+            "unit": "WGS84",
+            "source": "Zwei unabhängige Quellen: Marine Kuratierung + OpenStreetMap (node/9180047751, Abstand 0.20 km)",
+            "sourceIdOrUrl": "https://www.openstreetmap.org/node/9180047751",
+            "license": "ODbL 1.0 / Kuratiert",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "confirmed"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "12–30 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im Maalhosmadulu (Süd) / Baa (Baa (B)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in Maalhosmadulu (Süd) / Baa (Baa (B)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-fu-tiger-zoo",
+      "legacyIds": [
+        "mv-fu-tiger-zoo"
+      ],
+      "name": "Tiger Harbour (Fuvahmulah)",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "Fuvahmulah",
+      "adminRegion": "Gnaviyani (Gn)",
+      "nearestIsland": "",
+      "siteType": "reef",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": -0.3095,
+          "lon": 73.4355,
+          "accuracyM": 500,
+          "evidence": {
+            "value": "-0.3095, 73.4355",
+            "unit": "WGS84",
+            "source": "Marine Kuratierung (expliziter Kontroll-/Referenzplatz, Ortsnachprüfung auf dem Boot empfohlen)",
+            "sourceIdOrUrl": "public/data/dive-sites-global.json#mv-fu-tiger-zoo",
+            "license": "Redaktionell (Marine)",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "editorial"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "6–15 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im Fuvahmulah (Gnaviyani (Gn)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in Fuvahmulah (Gnaviyani (Gn)). Confirm entry and exit with local dive briefing."
+    },
+    {
+      "siteId": "mv-ad-british-loyalty",
+      "legacyIds": [
+        "mv-ad-british-loyalty"
+      ],
+      "name": "British Loyalty Wreck",
+      "aliases": [],
+      "country": "Malediven",
+      "atoll": "Addu Atoll",
+      "adminRegion": "Seenu (S)",
+      "nearestIsland": "",
+      "siteType": "wreck",
+      "positions": [
+        {
+          "type": "approximate",
+          "lat": -0.665,
+          "lon": 73.137,
+          "accuracyM": 500,
+          "evidence": {
+            "value": "-0.665, 73.137",
+            "unit": "WGS84",
+            "source": "Marine Kuratierung (expliziter Kontroll-/Referenzplatz, Ortsnachprüfung auf dem Boot empfohlen)",
+            "sourceIdOrUrl": "public/data/dive-sites-global.json#mv-ad-british-loyalty",
+            "license": "Redaktionell (Marine)",
+            "fetchedAt": "2026-12-29",
+            "observedOrValidAt": "2026-12-29",
+            "verificationStatus": "editorial"
+          }
+        }
+      ],
+      "depths": {
+        "reefTopM": null,
+        "bottomDepthM": null,
+        "observedMaxDepthM": null,
+        "legacyUnverifiedRange": "16–33 m (Altbestand v1, ohne unabhängigen Tiefenbeleg — nicht als geprüfte Tiefe angezeigt)"
+      },
+      "accessStatus": "scuba_allowed",
+      "accessNoteDe": "Kein besonderes Tauchverbot dokumentiert; lokale Regeln und Strömung vor Ort mit der Tauchbasis klären.",
+      "accessNoteEn": "No scuba ban documented; verify local rules and current with the dive centre.",
+      "protectedStatus": {
+        "isProtected": false,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "difficulty": "unknown",
+      "conflicts": [],
+      "briefingDe": "Belegter Tauchplatz im Addu Atoll (Seenu (S)). Ein- und Ausstieg nur nach lokaler Einweisung der Tauchbasis.",
+      "briefingEn": "Corroborated dive site in Addu Atoll (Seenu (S)). Confirm entry and exit with local dive briefing."
+    }
+  ]
+}

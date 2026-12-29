@@ -1,0 +1,82 @@
+{
+  "v": 2,
+  "schema": "marine-mv-pilot-v2",
+  "region": "MV",
+  "generatedAt": "2026-12-29T13:09:23.621Z",
+  "reviewDate": "2026-12-29",
+  "referenceCommit": "44e9466",
+  "globalDbV1Sha256": "3c90ac97fce49fe36f78aa4509b5479cf5e7fbb298a58fc806753899a92b5c11",
+  "geofabrikPbf": {
+    "file": "maldives-261228.osm.pbf",
+    "sha256": "5ae20be9a5dedcab4a41867e441983058e6942ba00e84f94b2a56e9c8f0b41fe"
+  },
+  "counts": {
+    "approvedSites": 31,
+    "legacyTotal": 246,
+    "legacyDecisions": {
+      "keep": 30,
+      "merge": 10,
+      "hold": 197,
+      "exclude": 9
+    },
+    "openCases": 213,
+    "byAtoll": {
+      "North Ari Atoll": 6,
+      "South Ari Atoll": 8,
+      "Maalhosmadulu (Süd) / Baa": 3,
+      "North Malé Atoll": 1,
+      "South Malé Atoll": 7,
+      "Felidhu / Vaavu Atoll": 3,
+      "Rasdhoo Atoll": 1,
+      "Fuvahmulah": 1,
+      "Addu Atoll": 1
+    }
+  },
+  "coverageGaps": [
+    {
+      "atoll": "Thiladhunmathi (Nord) — Haa Alifu",
+      "adminRegion": "Haa Alifu (HA)",
+      "approvedSites": 0,
+      "noteDe": "Kein freigegebener Tauchplatz im Bestand (im Geofabrik-PBF liegen nur unbenannte Wracks ohne Tauchplatz-Beleg). Lücke offen ausgewiesen."
+    },
+    {
+      "atoll": "Thiladhunmathi (Süd) — Haa Dhaalu",
+      "adminRegion": "Haa Dhaalu (HDh)",
+      "approvedSites": 0,
+      "noteDe": "Kein freigegebener Tauchplatz im Bestand. Lokale Tauchbasen vor Ort konsultieren."
+    },
+    {
+      "atoll": "Gaafu Alifu / Gaafu Dhaalu (Huvadhu)",
+      "adminRegion": "Gaafu Alifu / Gaafu Dhaalu",
+      "approvedSites": 0,
+      "noteDe": "Keine belegten Tauchplätze im aktuellen Open-Data-Bestand. Lücke offen ausgewiesen."
+    }
+  ],
+  "files": {
+    "sites.v2.json": {
+      "sha256": "d865eb07076defe79bf7d49774725299fc8feef377305bbb00bcc58004857f9d",
+      "bytes": 69652
+    },
+    "legacy-map.json": {
+      "sha256": "b732bc7aa5c46adc49a39499967ca798d2dc25dde85925538f56386237d8881b",
+      "bytes": 112688
+    },
+    "open-cases.v2.json": {
+      "sha256": "e0eae01392ea46008f8e83c79afcad4d4071e766596c7795e585f9e2920ad007",
+      "bytes": 117546
+    },
+    "species-summary.json": {
+      "sha256": "6e5d392b0f625554c5ecf8a7fdc905c2a92c0c9e6e5f6f8b1df01cbfca81c3e6",
+      "bytes": 47548
+    }
+  },
+  "licenses": {
+    "osm": "ODbL 1.0 — © OpenStreetMap contributors",
+    "protectedAreas": "Amtliche Referenz (Maldives EPA / Baa Atoll Biosphere Reserve) — manuell geprüft, keine Kopien",
+    "gbif": "CC0 1.0 / CC BY 4.0 — iNaturalist Research-grade Observations via GBIF (DOI: 10.15468/ab3s5x)",
+    "worms": "CC BY 4.0 — WoRMS Editorial Board (DOI: 10.14284/170)",
+    "openMeteo": "CC BY 4.0 (nicht kommerziell) — Open-Meteo / E.U. Copernicus Marine Service Information (DOI: 10.48670/moi-00016, 10.48670/moi-00017)",
+    "openFreeMap": "OpenFreeMap / OpenMapTiles / ODbL 1.0",
+    "eoxCloudless": "CC BY-NC-SA 4.0 — EOxCloudless by EOX IT Services GmbH (Sentinel-2 2024)"
+  }
+}
