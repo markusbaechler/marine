@@ -1,0 +1,213 @@
+{
+  "version": 2,
+  "pilotRegion": "MV",
+  "checkedAt": "2026-12-29",
+  "budgetChf": 0,
+  "kitNote": "Das im Auftrag referenzierte ZIP-Kit lag bei Übergabe nicht vor; alle Werkzeuge wurden anhand der eigenständig lesbaren Spezifikation unter scripts/maldives/ nachgebaut.",
+  "sources": [
+    {
+      "id": "01-osm-geofabrik",
+      "name": "OpenStreetMap über Geofabrik",
+      "purpose": "Tauchplätze, Küsten-, Insel- und Atollbezüge (MV)",
+      "url": "https://download.geofabrik.de/asia/maldives/maldives-261228.osm.pbf",
+      "latestUrl": "https://download.geofabrik.de/asia/maldives-latest.osm.pbf",
+      "sha256": "5ae20be9a5dedcab4a41867e441983058e6942ba00e84f94b2a56e9c8f0b41fe",
+      "license": "ODbL 1.0",
+      "attribution": "© OpenStreetMap contributors (Geofabrik-Auszug)",
+      "docs": [
+        "https://download.geofabrik.de/asia/maldives.html",
+        "https://www.openstreetmap.org/copyright"
+      ],
+      "refreshRule": "Maximal 1x pro Woche lokal herunterladen; PBF nicht im Repo ablegen",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "SHA-256 exakt bestätigt (5ae20be9...b41fe)"
+    },
+    {
+      "id": "02-overpass",
+      "name": "Overpass API",
+      "purpose": "Ersatzabfrage für den OSM-Auszug (keine Live-Kartensuche)",
+      "url": "https://overpass-api.de/api/interpreter",
+      "queryFile": "scripts/maldives/maldives.overpassql",
+      "license": "ODbL 1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "docs": [
+        "https://dev.overpass-api.de/overpass-doc/en/preface/commons.html",
+        "https://wiki.openstreetmap.org/wiki/Overpass_API"
+      ],
+      "refreshRule": "Nur bei Bedarf, 1 begrenzte POST-Anfrage; bei Timeout/remark letzten geprüften Stand behalten",
+      "status": "standby",
+      "checkedAt": "2026-12-29",
+      "checkResult": "Abfragedatei hinterlegt; Primärquelle ist Geofabrik-PBF"
+    },
+    {
+      "id": "03-mv-protected-areas",
+      "name": "Maldives Protected Areas & Baa Atoll Biosphere Reserve",
+      "purpose": "Amtliche Schutzgebiete, Ortsprüfung und Zugangsregeln (manuelle Prüfquelle)",
+      "url": "https://protectedareas.environment.gov.mv/en/maps",
+      "controlUrls": {
+        "fishHead": "https://protectedareas.environment.gov.mv/en/protected-areas/mushimasmigili-thila",
+        "fishHeadGazette": "https://storage.googleapis.com/gazette.gov.mv/docs/iulaan/43336.pdf#page=7",
+        "mayaaThila": "https://protectedareas.environment.gov.mv/en/protected-areas/mayaa-thila",
+        "kudarahThila": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila",
+        "hanifaruRegion": "https://protectedareas.environment.gov.mv/en/protected-areas/hanifaru-region",
+        "hanifaruRegulation": "https://broffice.gov.mv/en/images/downloads/Hanifaru%20Regulation%20unofficial%20translation.PDF#page=4",
+        "hanifaruGuideProcess": "https://broffice.gov.mv/en/files/Hanifaru_Tour_Guide_Process.pdf"
+      },
+      "license": "Amtliche Referenz (keine Kopien von Karten/PDFs, nur eigene Protokollierung + Link)",
+      "attribution": "Environmental Protection Agency / Ministry of Climate Change, Environment and Energy, Maldives",
+      "docs": [
+        "https://protectedareas.environment.gov.mv/en/maps"
+      ],
+      "refreshRule": "Manuelle Prüfung vor Freigabe; keine automatisierten Downloads",
+      "status": "active_manual",
+      "checkedAt": "2026-12-29",
+      "checkResult": "Alle 4 Kontrollseiten per HTTPS erreichbar (HTTP 200, SPA-Titel bestätigt)"
+    },
+    {
+      "id": "04-gbif-inaturalist",
+      "name": "GBIF (iNaturalist Research-grade Observations)",
+      "purpose": "Marine Tierbeobachtungen auf den Malediven (CC0 / CC BY)",
+      "url": "https://api.gbif.org/v1/occurrence/search?country=MV&datasetKey=50c9509d-22c7-4a22-a47d-8c48425ef4a7&hasCoordinate=true&hasGeospatialIssue=false&occurrenceStatus=PRESENT&limit=100&offset=0",
+      "datasetKey": "50c9509d-22c7-4a22-a47d-8c48425ef4a7",
+      "datasetDoi": "https://doi.org/10.15468/ab3s5x",
+      "license": "CC0 1.0 / CC BY 4.0 (nur lizenzierte Einträge)",
+      "attribution": "iNaturalist contributors, iNaturalist Research-grade Observations via GBIF.org (DOI: 10.15468/ab3s5x)",
+      "docs": [
+        "https://techdocs.gbif.org/en/openapi/v1/occurrence",
+        "https://www.gbif.org/citation-guidelines"
+      ],
+      "refreshRule": "Höchstens wöchentlich, seriell bis endOfRecords, keine Medien, keine sensiblen Rohkoordinaten",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "HTTP 200, MV-Datensätze mit Lizenz- und Genauigkeitsfeldern verfügbar"
+    },
+    {
+      "id": "05-inaturalist-direct",
+      "name": "iNaturalist API (optionale Einzelkontrolle)",
+      "purpose": "Stichprobenprüfung einzelner Beobachtungen (keine Zweitzählung)",
+      "url": "https://api.inaturalist.org/v1/observations?quality_grade=research&captive=false&geo=true&swlat=3.35&swlng=72.60&nelat=3.85&nelng=73.05&per_page=10",
+      "license": "CC0 / CC BY (je Beobachtung geprüft)",
+      "attribution": "iNaturalist contributors",
+      "docs": [
+        "https://api.inaturalist.org/v1/docs/",
+        "https://www.inaturalist.org/pages/api+recommended+practices"
+      ],
+      "refreshRule": "Pilotlimit: max 1 Anfrage alle 2s, max 100/Tag, keine Fotos",
+      "status": "standby_spotcheck",
+      "checkedAt": "2026-12-29",
+      "checkResult": "HTTP 200, Prüffelder vorhanden; im App-Laufzeitbetrieb deaktiviert (GBIF-Aggregat wird genutzt)"
+    },
+    {
+      "id": "06-worms",
+      "name": "World Register of Marine Species (WoRMS)",
+      "purpose": "Akzeptierte wissenschaftliche Namen, AphiaID und mariner Status",
+      "url": "https://www.marinespecies.org/rest/AphiaRecordsByName/Rhincodon%20typus?like=false&marine_only=true",
+      "doi": "https://doi.org/10.14284/170",
+      "license": "CC BY 4.0",
+      "attribution": "WoRMS Editorial Board (2026). World Register of Marine Species. DOI: 10.14284/170",
+      "docs": [
+        "https://www.marinespecies.org/rest/",
+        "https://marinespecies.org/about.php"
+      ],
+      "refreshRule": "1 Anfrage pro unbekanntem Namen, seriell, 90 Tage lokal speichern, keine Komplettkopie",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "HTTP 200, eindeutige AphiaID-Zuordnung bestätigt"
+    },
+    {
+      "id": "07-open-meteo-weather",
+      "name": "Open-Meteo Weather (GFS & ECMWF IFS)",
+      "purpose": "48h Wind, Böen, Niederschlag und Wettercode im Modellvergleich",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=3.56&longitude=72.90&timezone=GMT&timeformat=unixtime&forecast_hours=48&wind_speed_unit=kn&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,weather_code&models=gfs_seamless,ecmwf_ifs025",
+      "license": "CC BY 4.0 (nicht kommerziell)",
+      "attribution": "Weather data by Open-Meteo.com (NOAA GFS & ECMWF IFS)",
+      "docs": [
+        "https://open-meteo.com/en/docs",
+        "https://open-meteo.com/en/terms"
+      ],
+      "refreshRule": "60 Min Cache, Pilotbudget 30/min, 150/h, 1000/Tag, 25000/Monat (gemeinsam mit 08), HTTP 429 Retry-After beachten",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "Erreichbar (bei Box-Sammel-IP teils HTTP 429 -> Budget-/Retry-After-Behandlung verifiziert)"
+    },
+    {
+      "id": "08-open-meteo-marine",
+      "name": "Open-Meteo Marine (SMOC / Copernicus)",
+      "purpose": "48h Oberflächenströmung (~8 km SMOC), Wellen, Dünung, SST und Meeresspiegel MSL",
+      "url": "https://marine-api.open-meteo.com/v1/marine?latitude=3.56&longitude=72.90&timezone=GMT&timeformat=unixtime&forecast_hours=48&hourly=ocean_current_velocity,ocean_current_direction,sea_level_height_msl,sea_surface_temperature,wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_direction,swell_wave_period",
+      "dois": [
+        "https://doi.org/10.48670/moi-00016",
+        "https://doi.org/10.48670/moi-00017"
+      ],
+      "license": "CC BY 4.0 (nicht kommerziell) / E.U. Copernicus Marine Service Information",
+      "attribution": "Open-Meteo.com; Generated using E.U. Copernicus Marine Service Information (DOI: 10.48670/moi-00016, 10.48670/moi-00017)",
+      "docs": [
+        "https://open-meteo.com/en/docs/marine-weather-api"
+      ],
+      "refreshRule": "60 Min Cache, gemeinsames Pilotbudget mit 07, kein landesweites Hintergrundraster",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "HTTP 200, alle 10 stündlichen Serien und Einheiten vorhanden"
+    },
+    {
+      "id": "09-openfreemap",
+      "name": "OpenFreeMap (Liberty-Stil)",
+      "purpose": "Standard-Vektorkarte im Malediven-Piloten (MapLibre)",
+      "url": "https://tiles.openfreemap.org/styles/liberty",
+      "license": "OpenFreeMap / OpenMapTiles / ODbL 1.0",
+      "attribution": "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors",
+      "docs": [
+        "https://openfreemap.org/quick_start/",
+        "https://openfreemap.org/tos/"
+      ],
+      "refreshRule": "Keine Vorladung von tile.openstreetmap.org; optionaler Kartenausschnitt max 3000 Kacheln / 50 MB / 4 parallel",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "HTTP 200, gültiger MapLibre-Stil (43 KB)"
+    },
+    {
+      "id": "10-eox-cloudless",
+      "name": "EOxCloudless (Mosaik 2024)",
+      "purpose": "Zuschaltbares Satellitenbild im Malediven-Piloten",
+      "capabilitiesUrl": "https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml",
+      "tileUrl": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg",
+      "license": "CC BY-NC-SA 4.0",
+      "attribution": "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)",
+      "docs": [
+        "https://cloudless.eox.at/license-non-commercial",
+        "https://cloudless.eox.at/documentation/usage"
+      ],
+      "refreshRule": "Nur sichtbare 256px-Kacheln bei aktiver Ebene; kein Massendownload oder Offlinepaket",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "HTTP 200 für WMTSCapabilities.xml (Layer s2cloudless-2024_3857 bestätigt) und Beispielkachel 10/501/719.jpg"
+    },
+    {
+      "id": "11-garmin-fit",
+      "name": "Garmin FIT (lokale Dateien)",
+      "purpose": "Privater lokaler Import eigener Tauchprofile (session, record, dive_summary)",
+      "license": "Private Nutzerdaten (lokal in IndexedDB)",
+      "attribution": "Eigene lokale Tauchdaten",
+      "docs": [
+        "https://developer.garmin.com/fit/protocol/"
+      ],
+      "refreshRule": "Nur lokal via File.arrayBuffer(), kein Upload, SHA-256 Dublettenschutz",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "Lokaler FIT-Parser mit synthetischem Tauchprofil getestet"
+    },
+    {
+      "id": "12-local-observations",
+      "name": "Eigene Beobachtungen & lokale Auskünfte",
+      "purpose": "Lokales Erfassungsformular (eigene Beobachtung vs. Tauchbasis-Auskunft)",
+      "license": "Privat / lokal (IndexedDB)",
+      "attribution": "Eigene Eingabe / lokale Tauchbasis (getrennt gekennzeichnet)",
+      "docs": [],
+      "refreshRule": "Bleibt lokal auf dem Gerät; keine Veröffentlichung persönlicher Daten",
+      "status": "active",
+      "checkedAt": "2026-12-29",
+      "checkResult": "Lokale Speicherung in IndexedDB vorgesehen"
+    }
+  ]
+}

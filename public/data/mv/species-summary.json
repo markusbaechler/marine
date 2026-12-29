@@ -1,0 +1,2115 @@
+{
+  "v": 2,
+  "region": "MV",
+  "generatedAt": "2026-12-29T13:05:22.762Z",
+  "source": {
+    "gbifDatasetKey": "50c9509d-22c7-4a22-a47d-8c48425ef4a7",
+    "gbifDatasetDoi": "https://doi.org/10.15468/ab3s5x",
+    "wormsDoi": "https://doi.org/10.14284/170",
+    "allowedLicenses": [
+      "CC0 1.0",
+      "CC BY 4.0"
+    ],
+    "attribution": "iNaturalist Research-grade Observations via GBIF.org (DOI: 10.15468/ab3s5x); Taxonomie: WoRMS (DOI: 10.14284/170)",
+    "rules": {
+      "seasonThreshold": "Mindestens 10 verschiedene Beobachtungstage in mindestens 2 Jahren (Darstellungsregel)",
+      "localRadiusRule": "Distanz + bekannte Ortsunsicherheit (coordinateUncertaintyInMeters) <= Suchradius (1 / 5 / 20 km)",
+      "sensitiveSpeciesRule": "Für sensible Arten keine punktgenauen Rohkoordinaten; nur zulässige regionale Atoll-Aggregate"
+    }
+  },
+  "stats": {
+    "taxaChecked": 16,
+    "rawRecords": 4174,
+    "acceptedRecords": 424,
+    "deduplicated": 0,
+    "excludedLicense": 3750,
+    "generalizedOrWithheld": 206
+  },
+  "species": [
+    {
+      "scientificName": "Mobula alfredi",
+      "commonDe": "Riffmanta",
+      "commonEn": "Reef Manta Ray",
+      "group": "manta",
+      "sensitive": true,
+      "worms": {
+        "aphiaId": 1042871,
+        "validName": "Mobula alfredi",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Mobula alfredi (Krefft, 1868). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=1042871 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=1042871",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 23,
+      "observationDays": 19,
+      "yearsObserved": 12,
+      "earliestDate": "2010-03-09",
+      "latestMonth": "2026-09",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        0,
+        3,
+        7,
+        3,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "North Malé Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2026-08"
+        },
+        "Malediven (Region)": {
+          "count": 3,
+          "observationDays": 3,
+          "lastMonth": "2026-09"
+        },
+        "Baa Atoll": {
+          "count": 4,
+          "observationDays": 3,
+          "lastMonth": "2025-02"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 10,
+          "observationDays": 7,
+          "lastMonth": "2025-03"
+        },
+        "South Ari Atoll": {
+          "count": 5,
+          "observationDays": 5,
+          "lastMonth": "2024-03"
+        }
+      },
+      "localPoints": []
+    },
+    {
+      "scientificName": "Mobula birostris",
+      "commonDe": "Ozeanischer Manta",
+      "commonEn": "Oceanic Manta Ray",
+      "group": "manta",
+      "sensitive": true,
+      "worms": {
+        "aphiaId": 1026118,
+        "validName": "Mobula birostris",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Mobula birostris (Walbaum, 1792). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=1026118 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=1026118",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 0,
+      "observationDays": 0,
+      "yearsObserved": 0,
+      "earliestDate": null,
+      "latestMonth": null,
+      "seasonEligible": false,
+      "monthlyObservationDays": null,
+      "licenses": [],
+      "regionalByAtoll": {},
+      "localPoints": []
+    },
+    {
+      "scientificName": "Rhincodon typus",
+      "commonDe": "Walhai",
+      "commonEn": "Whale Shark",
+      "group": "shark",
+      "sensitive": true,
+      "worms": {
+        "aphiaId": 105847,
+        "validName": "Rhincodon typus",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Rhincodon typus Smith, 1828. Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=105847 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=105847",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 15,
+      "observationDays": 14,
+      "yearsObserved": 6,
+      "earliestDate": "2015-06-03",
+      "latestMonth": "2024-12",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        1,
+        3,
+        4,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        2
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "South Ari Atoll": {
+          "count": 10,
+          "observationDays": 10,
+          "lastMonth": "2024-08"
+        },
+        "Faafu / Dhaalu Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-12"
+        },
+        "Noonu / Shaviyani / Raa": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2022-02"
+        },
+        "Baa Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2018-03"
+        },
+        "Malediven (Region)": {
+          "count": 2,
+          "observationDays": 1,
+          "lastMonth": "2015-06"
+        }
+      },
+      "localPoints": []
+    },
+    {
+      "scientificName": "Carcharhinus amblyrhynchos",
+      "commonDe": "Grauer Riffhai",
+      "commonEn": "Grey Reef Shark",
+      "group": "shark",
+      "sensitive": true,
+      "worms": {
+        "aphiaId": 217337,
+        "validName": "Carcharhinus amblyrhynchos",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Carcharhinus amblyrhynchos (Bleeker, 1856). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=217337 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=217337",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 14,
+      "observationDays": 9,
+      "yearsObserved": 6,
+      "earliestDate": "2010-03-14",
+      "latestMonth": "2026-09",
+      "seasonEligible": false,
+      "monthlyObservationDays": null,
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "North Ari / Rasdhoo Atoll": {
+          "count": 7,
+          "observationDays": 5,
+          "lastMonth": "2026-09"
+        },
+        "North Malé Atoll": {
+          "count": 3,
+          "observationDays": 2,
+          "lastMonth": "2026-09"
+        },
+        "Malediven (Region)": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2026-09"
+        },
+        "Baa Atoll": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2025-02"
+        }
+      },
+      "localPoints": []
+    },
+    {
+      "scientificName": "Triaenodon obesus",
+      "commonDe": "Weissspitzen-Riffhai",
+      "commonEn": "Whitetip Reef Shark",
+      "group": "shark",
+      "sensitive": false,
+      "worms": {
+        "aphiaId": 214557,
+        "validName": "Triaenodon obesus",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Triaenodon obesus (Rüppell, 1837). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=214557 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=214557",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 22,
+      "observationDays": 19,
+      "yearsObserved": 7,
+      "earliestDate": "2010-03-06",
+      "latestMonth": "2026-09",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        0,
+        1,
+        8,
+        0,
+        0,
+        1,
+        0,
+        7,
+        1,
+        0,
+        1,
+        0
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "North Malé Atoll": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2026-08"
+        },
+        "Baa Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2026-08"
+        },
+        "Malediven (Region)": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2026-09"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 14,
+          "observationDays": 11,
+          "lastMonth": "2025-03"
+        },
+        "South Ari Atoll": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2023-03"
+        },
+        "Fuvahmulah": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2023-06"
+        },
+        "South Malé Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2010-03"
+        }
+      },
+      "localPoints": [
+        [
+          4.2147,
+          72.8628,
+          142,
+          "2025-03"
+        ],
+        [
+          4.2145,
+          72.8629,
+          143,
+          "2025-03"
+        ],
+        [
+          4.2214,
+          72.8613,
+          259,
+          "2025-03"
+        ],
+        [
+          4.061,
+          72.9556,
+          440,
+          "2024-08"
+        ],
+        [
+          4.0051,
+          72.9497,
+          107,
+          "2024-08"
+        ],
+        [
+          4.0054,
+          72.95,
+          41,
+          "2024-08"
+        ],
+        [
+          4.0055,
+          72.9507,
+          98,
+          "2024-08"
+        ],
+        [
+          4.0054,
+          72.95,
+          41,
+          "2024-08"
+        ],
+        [
+          4.0161,
+          72.948,
+          330,
+          "2024-08"
+        ],
+        [
+          4.0162,
+          72.9481,
+          351,
+          "2024-08"
+        ],
+        [
+          3.5011,
+          72.7873,
+          2238,
+          "2023-03"
+        ],
+        [
+          -0.3105,
+          73.4404,
+          229,
+          "2023-06"
+        ],
+        [
+          4.2123,
+          72.864,
+          118,
+          "2022-02"
+        ],
+        [
+          4.2176,
+          72.7454,
+          1104,
+          "2022-03"
+        ],
+        [
+          4.2159,
+          72.8634,
+          1349,
+          "2016-11"
+        ],
+        [
+          4.1948,
+          72.8166,
+          15,
+          "2010-03"
+        ]
+      ]
+    },
+    {
+      "scientificName": "Carcharhinus melanopterus",
+      "commonDe": "Schwarzspitzen-Riffhai",
+      "commonEn": "Blacktip Reef Shark",
+      "group": "shark",
+      "sensitive": false,
+      "worms": {
+        "aphiaId": 105795,
+        "validName": "Carcharhinus melanopterus",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Carcharhinus melanopterus (Quoy & Gaimard, 1824). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=105795 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=105795",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 85,
+      "observationDays": 48,
+      "yearsObserved": 9,
+      "earliestDate": "2015-04-08",
+      "latestMonth": "2026-11",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        1,
+        17,
+        14,
+        2,
+        0,
+        2,
+        0,
+        6,
+        0,
+        2,
+        3,
+        1
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "Lhaviyani Atoll": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2026-02"
+        },
+        "North Malé Atoll": {
+          "count": 10,
+          "observationDays": 6,
+          "lastMonth": "2026-10"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 33,
+          "observationDays": 18,
+          "lastMonth": "2026-11"
+        },
+        "South Ari Atoll": {
+          "count": 17,
+          "observationDays": 12,
+          "lastMonth": "2026-11"
+        },
+        "Malediven (Region)": {
+          "count": 3,
+          "observationDays": 2,
+          "lastMonth": "2026-11"
+        },
+        "Baa Atoll": {
+          "count": 15,
+          "observationDays": 9,
+          "lastMonth": "2025-02"
+        },
+        "Faafu / Dhaalu Atoll": {
+          "count": 3,
+          "observationDays": 3,
+          "lastMonth": "2024-04"
+        },
+        "Laamu / Thaa Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-04"
+        },
+        "Gaafu Alifu / Gaafu Dhaalu": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-08"
+        }
+      },
+      "localPoints": []
+    },
+    {
+      "scientificName": "Sphyrna lewini",
+      "commonDe": "Bogenstirn-Hammerhai",
+      "commonEn": "Scalloped Hammerhead",
+      "group": "shark",
+      "sensitive": true,
+      "worms": {
+        "aphiaId": 105816,
+        "validName": "Sphyrna lewini",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Sphyrna lewini (Griffith & Smith, 1834). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=105816 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=105816",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 0,
+      "observationDays": 0,
+      "yearsObserved": 0,
+      "earliestDate": null,
+      "latestMonth": null,
+      "seasonEligible": false,
+      "monthlyObservationDays": null,
+      "licenses": [],
+      "regionalByAtoll": {},
+      "localPoints": []
+    },
+    {
+      "scientificName": "Chelonia mydas",
+      "commonDe": "Grüne Meeresschildkröte",
+      "commonEn": "Green Sea Turtle",
+      "group": "turtle",
+      "sensitive": true,
+      "worms": {
+        "aphiaId": 137206,
+        "validName": "Chelonia mydas",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Uetz, P. (ed.) (2026). The Reptile Database. Chelonia mydas (Linnaeus, 1758). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=137206 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=137206",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 8,
+      "observationDays": 5,
+      "yearsObserved": 3,
+      "earliestDate": "2018-07-30",
+      "latestMonth": "2024-12",
+      "seasonEligible": false,
+      "monthlyObservationDays": null,
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "Baa Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-02"
+        },
+        "South Malé Atoll": {
+          "count": 4,
+          "observationDays": 1,
+          "lastMonth": "2024-02"
+        },
+        "North Malé Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-12"
+        },
+        "Malediven (Region)": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2022-02"
+        }
+      },
+      "localPoints": []
+    },
+    {
+      "scientificName": "Eretmochelys imbricata",
+      "commonDe": "Echte Karettschildkröte",
+      "commonEn": "Hawksbill Sea Turtle",
+      "group": "turtle",
+      "sensitive": true,
+      "worms": {
+        "aphiaId": 137207,
+        "validName": "Eretmochelys imbricata",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Uetz, P. (ed.) (2026). The Reptile Database. Eretmochelys imbricata (Linnaeus, 1766). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=137207 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=137207",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 53,
+      "observationDays": 39,
+      "yearsObserved": 10,
+      "earliestDate": "2007-12-16",
+      "latestMonth": "2025-03",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        0,
+        14,
+        11,
+        3,
+        0,
+        2,
+        0,
+        5,
+        0,
+        0,
+        2,
+        2
+      ],
+      "licenses": [
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode",
+        "http://creativecommons.org/licenses/by/4.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "Baa Atoll": {
+          "count": 15,
+          "observationDays": 10,
+          "lastMonth": "2025-02"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 14,
+          "observationDays": 10,
+          "lastMonth": "2025-03"
+        },
+        "Malediven (Region)": {
+          "count": 5,
+          "observationDays": 3,
+          "lastMonth": "2024-03"
+        },
+        "North Malé Atoll": {
+          "count": 8,
+          "observationDays": 6,
+          "lastMonth": "2024-12"
+        },
+        "South Ari Atoll": {
+          "count": 9,
+          "observationDays": 9,
+          "lastMonth": "2024-08"
+        },
+        "Fuvahmulah": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2023-06"
+        },
+        "Faafu / Dhaalu Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2017-08"
+        }
+      },
+      "localPoints": []
+    },
+    {
+      "scientificName": "Aetobatus ocellatus",
+      "commonDe": "Gefleckter Adlerrochen",
+      "commonEn": "Spotted Eagle Ray",
+      "group": "ray",
+      "sensitive": false,
+      "worms": {
+        "aphiaId": 278243,
+        "validName": "Aetobatus ocellatus",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Aetobatus ocellatus (Kuhl, 1823). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=278243 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=278243",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 28,
+      "observationDays": 24,
+      "yearsObserved": 12,
+      "earliestDate": "2010-03-14",
+      "latestMonth": "2026-09",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        0,
+        5,
+        5,
+        1,
+        2,
+        2,
+        1,
+        2,
+        4,
+        0,
+        1,
+        1
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "Malediven (Region)": {
+          "count": 3,
+          "observationDays": 3,
+          "lastMonth": "2026-09"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 10,
+          "observationDays": 8,
+          "lastMonth": "2026-09"
+        },
+        "North Malé Atoll": {
+          "count": 4,
+          "observationDays": 4,
+          "lastMonth": "2026-09"
+        },
+        "Baa Atoll": {
+          "count": 9,
+          "observationDays": 8,
+          "lastMonth": "2025-02"
+        },
+        "Fuvahmulah": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2023-06"
+        },
+        "South Ari Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2019-12"
+        }
+      },
+      "localPoints": [
+        [
+          5.4938,
+          72.9397,
+          34,
+          "2025-02"
+        ],
+        [
+          5.4897,
+          72.9359,
+          131,
+          "2025-02"
+        ],
+        [
+          5.4937,
+          72.9377,
+          20,
+          "2025-02"
+        ],
+        [
+          5.5114,
+          73.0472,
+          413,
+          "2025-02"
+        ],
+        [
+          5.4919,
+          72.9422,
+          103,
+          "2025-02"
+        ],
+        [
+          5.4896,
+          72.9389,
+          44,
+          "2025-02"
+        ],
+        [
+          4.1835,
+          72.7727,
+          130,
+          "2025-03"
+        ],
+        [
+          4.0051,
+          72.9487,
+          88,
+          "2024-08"
+        ],
+        [
+          4.0607,
+          72.9557,
+          441,
+          "2024-08"
+        ],
+        [
+          4.005,
+          72.9488,
+          98,
+          "2024-08"
+        ],
+        [
+          4.2949,
+          73.5608,
+          114,
+          "2023-03"
+        ],
+        [
+          -0.3094,
+          73.441,
+          1414,
+          "2023-06"
+        ],
+        [
+          4.2176,
+          72.7454,
+          1104,
+          "2022-03"
+        ],
+        [
+          4.2708,
+          72.7753,
+          164,
+          "2022-03"
+        ],
+        [
+          4.1804,
+          73.511,
+          20,
+          "2022-05"
+        ],
+        [
+          5.2936,
+          73.0591,
+          22,
+          "2022-07"
+        ],
+        [
+          3.7578,
+          72.965,
+          8,
+          "2019-12"
+        ],
+        [
+          4.2159,
+          72.8634,
+          1349,
+          "2016-11"
+        ],
+        [
+          5.2549,
+          73.1646,
+          20,
+          "2012-05"
+        ]
+      ]
+    },
+    {
+      "scientificName": "Cheilinus undulatus",
+      "commonDe": "Napoleon-Lippfisch",
+      "commonEn": "Humphead Wrasse",
+      "group": "reef_fish",
+      "sensitive": true,
+      "worms": {
+        "aphiaId": 218945,
+        "validName": "Cheilinus undulatus",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Cheilinus undulatus Rüppell, 1835. Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=218945 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=218945",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 12,
+      "observationDays": 12,
+      "yearsObserved": 7,
+      "earliestDate": "2010-03-17",
+      "latestMonth": "2026-09",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        0,
+        2,
+        2,
+        0,
+        0,
+        0,
+        1,
+        6,
+        1,
+        0,
+        0,
+        0
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "North Malé Atoll": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2026-09"
+        },
+        "Baa Atoll": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2025-02"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 4,
+          "observationDays": 4,
+          "lastMonth": "2024-08"
+        },
+        "South Ari Atoll": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2024-08"
+        },
+        "Malediven (Region)": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2018-07"
+        },
+        "South Malé Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2010-03"
+        }
+      },
+      "localPoints": []
+    },
+    {
+      "scientificName": "Zanclus cornutus",
+      "commonDe": "Halfterfisch",
+      "commonEn": "Moorish Idol",
+      "group": "reef_fish",
+      "sensitive": false,
+      "worms": {
+        "aphiaId": 220083,
+        "validName": "Zanclus cornutus",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Zanclus cornutus (Linnaeus, 1758). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=220083 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=220083",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 37,
+      "observationDays": 30,
+      "yearsObserved": 10,
+      "earliestDate": "2010-03-15",
+      "latestMonth": "2026-09",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        2,
+        5,
+        10,
+        3,
+        1,
+        1,
+        1,
+        4,
+        1,
+        0,
+        0,
+        2
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "Malediven (Region)": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2026-09"
+        },
+        "Baa Atoll": {
+          "count": 7,
+          "observationDays": 7,
+          "lastMonth": "2025-02"
+        },
+        "South Ari Atoll": {
+          "count": 8,
+          "observationDays": 8,
+          "lastMonth": "2025-03"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 11,
+          "observationDays": 9,
+          "lastMonth": "2025-03"
+        },
+        "Faafu / Dhaalu Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-03"
+        },
+        "Gaafu Alifu / Gaafu Dhaalu": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-08"
+        },
+        "North Malé Atoll": {
+          "count": 6,
+          "observationDays": 3,
+          "lastMonth": "2023-08"
+        },
+        "Fuvahmulah": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2023-06"
+        },
+        "Noonu / Shaviyani / Raa": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2010-03"
+        }
+      },
+      "localPoints": [
+        [
+          5.4935,
+          72.941,
+          50,
+          "2025-02"
+        ],
+        [
+          5.4937,
+          72.9394,
+          125,
+          "2025-02"
+        ],
+        [
+          5.4902,
+          72.9399,
+          49,
+          "2025-02"
+        ],
+        [
+          5.4897,
+          72.9388,
+          110,
+          "2025-02"
+        ],
+        [
+          3.8154,
+          72.7526,
+          183,
+          "2025-03"
+        ],
+        [
+          4.2147,
+          72.8628,
+          142,
+          "2025-03"
+        ],
+        [
+          4.1835,
+          72.7727,
+          130,
+          "2025-03"
+        ],
+        [
+          4.1857,
+          72.7716,
+          113,
+          "2025-03"
+        ],
+        [
+          4.1836,
+          72.7733,
+          69,
+          "2025-03"
+        ],
+        [
+          4.2142,
+          72.863,
+          66,
+          "2025-03"
+        ],
+        [
+          3.6192,
+          72.7721,
+          661,
+          "2024-01"
+        ],
+        [
+          4.0051,
+          72.9497,
+          113,
+          "2024-08"
+        ],
+        [
+          4.0162,
+          72.9479,
+          330,
+          "2024-08"
+        ],
+        [
+          4.0183,
+          72.8814,
+          391,
+          "2024-08"
+        ],
+        [
+          4.0056,
+          72.9506,
+          103,
+          "2024-08"
+        ],
+        [
+          0.5079,
+          73.4529,
+          8,
+          "2024-08"
+        ],
+        [
+          4.2972,
+          73.5541,
+          92,
+          "2023-03"
+        ],
+        [
+          4.2972,
+          73.5541,
+          92,
+          "2023-03"
+        ],
+        [
+          4.2972,
+          73.5541,
+          92,
+          "2023-03"
+        ],
+        [
+          3.5203,
+          72.9221,
+          54,
+          "2023-03"
+        ],
+        [
+          3.5286,
+          72.9237,
+          31,
+          "2023-03"
+        ],
+        [
+          -0.2984,
+          73.4269,
+          2882,
+          "2023-06"
+        ],
+        [
+          4.2841,
+          73.4282,
+          4,
+          "2023-08"
+        ],
+        [
+          4.2841,
+          73.4282,
+          4,
+          "2023-08"
+        ],
+        [
+          3.7865,
+          72.7295,
+          66,
+          "2022-01"
+        ],
+        [
+          4.1964,
+          72.8944,
+          132,
+          "2022-02"
+        ],
+        [
+          5.296,
+          73.0552,
+          606,
+          "2022-07"
+        ],
+        [
+          3.4834,
+          72.8849,
+          31,
+          "2019-04"
+        ],
+        [
+          3.604,
+          72.9578,
+          8,
+          "2019-12"
+        ],
+        [
+          3.7586,
+          72.9648,
+          31,
+          "2019-12"
+        ],
+        [
+          5.2552,
+          73.1636,
+          316,
+          "2015-04"
+        ],
+        [
+          5.2589,
+          73.1644,
+          75,
+          "2012-05"
+        ]
+      ]
+    },
+    {
+      "scientificName": "Amphiprion nigripes",
+      "commonDe": "Malediven-Anemonenfisch",
+      "commonEn": "Maldive Anemonefish",
+      "group": "reef_fish",
+      "sensitive": false,
+      "worms": {
+        "aphiaId": 278399,
+        "validName": "Amphiprion nigripes",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Amphiprion nigripes Regan, 1908. Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=278399 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=278399",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 44,
+      "observationDays": 34,
+      "yearsObserved": 9,
+      "earliestDate": "2010-03-13",
+      "latestMonth": "2026-11",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        2,
+        8,
+        11,
+        4,
+        0,
+        2,
+        0,
+        5,
+        0,
+        0,
+        2,
+        0
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "North Malé Atoll": {
+          "count": 4,
+          "observationDays": 3,
+          "lastMonth": "2026-11"
+        },
+        "Baa Atoll": {
+          "count": 11,
+          "observationDays": 10,
+          "lastMonth": "2025-02"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 18,
+          "observationDays": 10,
+          "lastMonth": "2025-03"
+        },
+        "Faafu / Dhaalu Atoll": {
+          "count": 3,
+          "observationDays": 3,
+          "lastMonth": "2024-03"
+        },
+        "South Ari Atoll": {
+          "count": 4,
+          "observationDays": 4,
+          "lastMonth": "2024-02"
+        },
+        "Malediven (Region)": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-03"
+        },
+        "Fuvahmulah": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2023-06"
+        },
+        "South Malé Atoll": {
+          "count": 2,
+          "observationDays": 2,
+          "lastMonth": "2010-03"
+        }
+      },
+      "localPoints": [
+        [
+          4.3051,
+          73.5028,
+          19,
+          "2026-11"
+        ],
+        [
+          5.4903,
+          72.9408,
+          97,
+          "2025-02"
+        ],
+        [
+          5.4907,
+          72.9407,
+          139,
+          "2025-02"
+        ],
+        [
+          5.4904,
+          72.9409,
+          64,
+          "2025-02"
+        ],
+        [
+          5.4918,
+          72.9421,
+          64,
+          "2025-02"
+        ],
+        [
+          5.4938,
+          72.9395,
+          167,
+          "2025-02"
+        ],
+        [
+          4.2147,
+          72.8628,
+          142,
+          "2025-03"
+        ],
+        [
+          4.2161,
+          72.8617,
+          173,
+          "2025-03"
+        ],
+        [
+          4.2143,
+          72.8665,
+          53,
+          "2025-03"
+        ],
+        [
+          4.2218,
+          72.8602,
+          148,
+          "2025-03"
+        ],
+        [
+          4.2143,
+          72.8668,
+          69,
+          "2025-03"
+        ],
+        [
+          4.2146,
+          72.8626,
+          192,
+          "2025-03"
+        ],
+        [
+          4.2161,
+          72.8617,
+          173,
+          "2025-03"
+        ],
+        [
+          2.9244,
+          72.8951,
+          3443,
+          "2024-01"
+        ],
+        [
+          4.0695,
+          72.9432,
+          146,
+          "2024-02"
+        ],
+        [
+          4.0695,
+          72.9432,
+          146,
+          "2024-02"
+        ],
+        [
+          3.7864,
+          72.7315,
+          178,
+          "2024-02"
+        ],
+        [
+          4.0161,
+          72.9481,
+          355,
+          "2024-08"
+        ],
+        [
+          4.0184,
+          72.8815,
+          381,
+          "2024-08"
+        ],
+        [
+          4.0051,
+          72.9497,
+          108,
+          "2024-08"
+        ],
+        [
+          3.9802,
+          72.9427,
+          248,
+          "2024-08"
+        ],
+        [
+          4.0605,
+          72.9557,
+          432,
+          "2024-08"
+        ],
+        [
+          4.061,
+          72.9556,
+          446,
+          "2024-08"
+        ],
+        [
+          4.0051,
+          72.9487,
+          92,
+          "2024-08"
+        ],
+        [
+          3.597,
+          72.9017,
+          3890,
+          "2023-03"
+        ],
+        [
+          -0.3105,
+          73.4403,
+          138,
+          "2023-06"
+        ],
+        [
+          5.5341,
+          72.9606,
+          18765,
+          "2022-01"
+        ],
+        [
+          3.7851,
+          72.7291,
+          84,
+          "2022-02"
+        ],
+        [
+          4.2141,
+          72.8619,
+          161,
+          "2022-02"
+        ],
+        [
+          5.2973,
+          73.059,
+          93,
+          "2022-06"
+        ],
+        [
+          3.5033,
+          72.9001,
+          4,
+          "2019-04"
+        ],
+        [
+          4.2159,
+          72.8634,
+          1349,
+          "2016-11"
+        ],
+        [
+          5.2552,
+          73.1636,
+          316,
+          "2015-04"
+        ],
+        [
+          5.2364,
+          73.151,
+          7986,
+          "2015-04"
+        ],
+        [
+          5.2555,
+          73.1637,
+          344,
+          "2015-04"
+        ],
+        [
+          3.987,
+          73.4978,
+          16298,
+          "2010-03"
+        ]
+      ]
+    },
+    {
+      "scientificName": "Naso lituratus",
+      "commonDe": "Masken-Nasendoktorfisch",
+      "commonEn": "Orangespine Unicornfish",
+      "group": "reef_fish",
+      "sensitive": false,
+      "worms": {
+        "aphiaId": 219665,
+        "validName": "Naso lituratus",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Naso lituratus (Forster, 1801). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=219665 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=219665",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 0,
+      "observationDays": 0,
+      "yearsObserved": 0,
+      "earliestDate": null,
+      "latestMonth": null,
+      "seasonEligible": false,
+      "monthlyObservationDays": null,
+      "licenses": [],
+      "regionalByAtoll": {},
+      "localPoints": []
+    },
+    {
+      "scientificName": "Acanthurus leucosternon",
+      "commonDe": "Weisskehl-Doktorfisch",
+      "commonEn": "Powderblue Surgeonfish",
+      "group": "reef_fish",
+      "sensitive": false,
+      "worms": {
+        "aphiaId": 219628,
+        "validName": "Acanthurus leucosternon",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Acanthurus leucosternon Bennett, 1833. Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=219628 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=219628",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 56,
+      "observationDays": 39,
+      "yearsObserved": 13,
+      "earliestDate": "2010-03-14",
+      "latestMonth": "2026-11",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        2,
+        7,
+        13,
+        4,
+        1,
+        1,
+        0,
+        4,
+        0,
+        0,
+        4,
+        3
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/4.0/legalcode",
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "North Malé Atoll": {
+          "count": 6,
+          "observationDays": 5,
+          "lastMonth": "2026-11"
+        },
+        "Baa Atoll": {
+          "count": 8,
+          "observationDays": 8,
+          "lastMonth": "2025-02"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 19,
+          "observationDays": 12,
+          "lastMonth": "2025-03"
+        },
+        "South Ari Atoll": {
+          "count": 12,
+          "observationDays": 9,
+          "lastMonth": "2024-02"
+        },
+        "Faafu / Dhaalu Atoll": {
+          "count": 2,
+          "observationDays": 1,
+          "lastMonth": "2024-03"
+        },
+        "Gaafu Alifu / Gaafu Dhaalu": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-08"
+        },
+        "Vaavu Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2017-02"
+        },
+        "South Malé Atoll": {
+          "count": 6,
+          "observationDays": 1,
+          "lastMonth": "2012-01"
+        },
+        "Noonu / Shaviyani / Raa": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2010-03"
+        }
+      },
+      "localPoints": [
+        [
+          4.3051,
+          73.5028,
+          14,
+          "2026-11"
+        ],
+        [
+          5.4897,
+          72.9359,
+          131,
+          "2025-02"
+        ],
+        [
+          5.4922,
+          72.9424,
+          68,
+          "2025-02"
+        ],
+        [
+          4.1835,
+          72.7727,
+          130,
+          "2025-03"
+        ],
+        [
+          4.2146,
+          72.8626,
+          192,
+          "2025-03"
+        ],
+        [
+          4.2146,
+          72.8626,
+          192,
+          "2025-03"
+        ],
+        [
+          4.2145,
+          72.8629,
+          183,
+          "2025-03"
+        ],
+        [
+          4.1857,
+          72.7716,
+          113,
+          "2025-03"
+        ],
+        [
+          4.1836,
+          72.7733,
+          69,
+          "2025-03"
+        ],
+        [
+          4.2143,
+          72.8665,
+          53,
+          "2025-03"
+        ],
+        [
+          4.2143,
+          72.8668,
+          69,
+          "2025-03"
+        ],
+        [
+          4.222,
+          72.8596,
+          104,
+          "2025-03"
+        ],
+        [
+          4.222,
+          72.8596,
+          104,
+          "2025-03"
+        ],
+        [
+          3.6192,
+          72.7721,
+          661,
+          "2024-02"
+        ],
+        [
+          3.6192,
+          72.7721,
+          661,
+          "2024-02"
+        ],
+        [
+          0.5069,
+          73.4513,
+          8,
+          "2024-08"
+        ],
+        [
+          4.0606,
+          72.9556,
+          422,
+          "2024-08"
+        ],
+        [
+          4.0064,
+          72.9513,
+          91,
+          "2024-08"
+        ],
+        [
+          4.0064,
+          72.9513,
+          83,
+          "2024-08"
+        ],
+        [
+          4.0063,
+          72.9513,
+          91,
+          "2024-08"
+        ],
+        [
+          4.2972,
+          73.5541,
+          92,
+          "2023-03"
+        ],
+        [
+          4.297,
+          73.554,
+          103,
+          "2023-03"
+        ],
+        [
+          4.2972,
+          73.5541,
+          92,
+          "2023-03"
+        ],
+        [
+          3.5202,
+          72.922,
+          15,
+          "2023-03"
+        ],
+        [
+          3.5164,
+          72.9187,
+          31,
+          "2023-03"
+        ],
+        [
+          4.2835,
+          73.4277,
+          25,
+          "2023-08"
+        ],
+        [
+          3.7865,
+          72.7295,
+          66,
+          "2022-01"
+        ],
+        [
+          3.7878,
+          72.731,
+          71,
+          "2022-02"
+        ],
+        [
+          4.2596,
+          72.9902,
+          9,
+          "2022-02"
+        ],
+        [
+          4.2141,
+          72.8619,
+          161,
+          "2022-02"
+        ],
+        [
+          5.296,
+          73.0552,
+          606,
+          "2022-06"
+        ],
+        [
+          3.6095,
+          72.9393,
+          5,
+          "2022-11"
+        ],
+        [
+          3.6092,
+          72.9572,
+          1033,
+          "2022-11"
+        ],
+        [
+          3.6038,
+          72.9575,
+          15,
+          "2019-12"
+        ],
+        [
+          3.7583,
+          72.9646,
+          8,
+          "2019-12"
+        ],
+        [
+          3.525,
+          72.9213,
+          15,
+          "2019-12"
+        ],
+        [
+          3.3667,
+          73.4355,
+          3906,
+          "2017-02"
+        ],
+        [
+          4.2159,
+          72.8634,
+          1349,
+          "2016-11"
+        ],
+        [
+          5.2552,
+          73.1636,
+          316,
+          "2015-04"
+        ],
+        [
+          5.2364,
+          73.151,
+          7986,
+          "2015-04"
+        ],
+        [
+          4.1911,
+          72.8181,
+          977,
+          "2013-04"
+        ],
+        [
+          3.9688,
+          73.5047,
+          118,
+          "2012-01"
+        ],
+        [
+          3.9688,
+          73.5047,
+          75,
+          "2012-01"
+        ],
+        [
+          3.9688,
+          73.5047,
+          112,
+          "2012-01"
+        ],
+        [
+          3.9688,
+          73.5047,
+          115,
+          "2012-01"
+        ],
+        [
+          3.9688,
+          73.5047,
+          100,
+          "2012-01"
+        ],
+        [
+          3.9688,
+          73.5047,
+          75,
+          "2012-01"
+        ],
+        [
+          5.2589,
+          73.1644,
+          75,
+          "2012-05"
+        ]
+      ]
+    },
+    {
+      "scientificName": "Balistoides conspicillum",
+      "commonDe": "Leoparden-Drückerfisch",
+      "commonEn": "Clown Triggerfish",
+      "group": "reef_fish",
+      "sensitive": false,
+      "worms": {
+        "aphiaId": 219876,
+        "validName": "Balistoides conspicillum",
+        "status": "accepted",
+        "isMarine": true,
+        "citation": "Froese, R. and D. Pauly. Editors. (2026). FishBase. Balistoides conspicillum (Bloch & Schneider, 1801). Accessed through: World Register of Marine Species at: https://www.marinespecies.org/aphia.php?p=taxdetails&id=219876 on 2026-12-29",
+        "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=219876",
+        "checkedAt": "2026-12-29"
+      },
+      "observationCount": 27,
+      "observationDays": 22,
+      "yearsObserved": 8,
+      "earliestDate": "2010-03-14",
+      "latestMonth": "2025-03",
+      "seasonEligible": true,
+      "monthlyObservationDays": [
+        1,
+        3,
+        8,
+        2,
+        0,
+        1,
+        1,
+        6,
+        0,
+        0,
+        0,
+        0
+      ],
+      "licenses": [
+        "http://creativecommons.org/publicdomain/zero/1.0/legalcode",
+        "http://creativecommons.org/licenses/by/4.0/legalcode"
+      ],
+      "regionalByAtoll": {
+        "Baa Atoll": {
+          "count": 4,
+          "observationDays": 4,
+          "lastMonth": "2025-02"
+        },
+        "North Ari / Rasdhoo Atoll": {
+          "count": 14,
+          "observationDays": 10,
+          "lastMonth": "2025-03"
+        },
+        "Faafu / Dhaalu Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2024-01"
+        },
+        "South Ari Atoll": {
+          "count": 5,
+          "observationDays": 4,
+          "lastMonth": "2024-08"
+        },
+        "Malediven (Region)": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2018-07"
+        },
+        "South Malé Atoll": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2010-03"
+        },
+        "Noonu / Shaviyani / Raa": {
+          "count": 1,
+          "observationDays": 1,
+          "lastMonth": "2010-03"
+        }
+      },
+      "localPoints": [
+        [
+          5.4938,
+          72.9393,
+          197,
+          "2025-02"
+        ],
+        [
+          5.4902,
+          72.9402,
+          67,
+          "2025-02"
+        ],
+        [
+          4.1835,
+          72.7727,
+          130,
+          "2025-03"
+        ],
+        [
+          4.1835,
+          72.7727,
+          130,
+          "2025-03"
+        ],
+        [
+          4.2145,
+          72.8629,
+          183,
+          "2025-03"
+        ],
+        [
+          4.2214,
+          72.8613,
+          259,
+          "2025-03"
+        ],
+        [
+          4.222,
+          72.8596,
+          104,
+          "2025-03"
+        ],
+        [
+          4.0162,
+          72.948,
+          322,
+          "2024-08"
+        ],
+        [
+          3.4867,
+          72.8892,
+          380,
+          "2024-08"
+        ],
+        [
+          4.016,
+          72.9482,
+          374,
+          "2024-08"
+        ],
+        [
+          4.0051,
+          72.9497,
+          109,
+          "2024-08"
+        ],
+        [
+          4.0055,
+          72.9506,
+          105,
+          "2024-08"
+        ],
+        [
+          4.0052,
+          72.9497,
+          107,
+          "2024-08"
+        ],
+        [
+          4.0064,
+          72.9513,
+          107,
+          "2024-08"
+        ],
+        [
+          4.0416,
+          72.9503,
+          235,
+          "2024-08"
+        ],
+        [
+          3.597,
+          72.9017,
+          3890,
+          "2023-03"
+        ],
+        [
+          3.597,
+          72.9017,
+          3890,
+          "2023-03"
+        ],
+        [
+          3.5115,
+          72.9148,
+          122,
+          "2023-03"
+        ],
+        [
+          4.2141,
+          72.8619,
+          161,
+          "2022-02"
+        ],
+        [
+          5.2973,
+          73.059,
+          93,
+          "2022-06"
+        ],
+        [
+          5.2552,
+          73.1636,
+          316,
+          "2015-04"
+        ],
+        [
+          3.987,
+          73.4978,
+          16298,
+          "2010-03"
+        ]
+      ]
+    }
+  ]
+}
