@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Anchor,
   BookOpen,
@@ -31,6 +31,8 @@ import { LogbuchScreen, type LogbookPrefill } from './screens/LogbuchScreen'
 import { RouteScreen } from './screens/RouteScreen'
 import { ShipsScreen } from './screens/ShipsScreen'
 import { WeatherScreen } from './screens/WeatherScreen'
+import { MvDivePilotScreen } from './screens/MvDivePilotScreen'
+import { isMvPilotEnabled, setMvPilotEnabled } from './lib/mv/catalog'
 
 type AppWorld = 'home' | 'meer' | 'lago' | 'dive'
 type MeerTab = 'karte' | 'briefing' | 'toern' | 'ais'
@@ -57,10 +59,47 @@ function loadSavedWaypoints(): Waypoint[] {
   }
 }
 
+class ChartErrorBoundary extends Component<{ children: ReactNode; lang: Lang }, { failed: boolean }> {
+  constructor(props: { children: ReactNode; lang: Lang }) {
+    super(props)
+    this.state = { failed: false }
+  }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-ink">
+          <div className="max-w-sm rounded-2xl border border-line bg-surface p-4">
+            <p className="font-semibold">
+              {this.props.lang === 'de' ? 'Karte ohne WebGL nicht verfügbar' : 'Chart unavailable without WebGL'}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              {this.props.lang === 'de'
+                ? 'Alle anderen Ansichten (Liste, Briefing, Logbuch) bleiben funktionsfähig.'
+                : 'All other views (list, briefing, logbook) remain functional.'}
+            </p>
+          </div>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 export default function App() {
   const { mode, setMode, cycleMode } = useThemeMode()
   // Always open on the clean native Start-Screen / App-Launcher
-  const [world, setWorld] = useState<AppWorld>('home')
+  const [mvPilotEnabled, setMvPilotState] = useState<boolean>(() => isMvPilotEnabled())
+  const [world, setWorld] = useState<AppWorld>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search)
+      if (p.has('mvSite')) return 'dive'
+    } catch {}
+    return 'home'
+  })
+  const [chartEverOpened, setChartEverOpened] = useState(false)
   const [meerTab, setMeerTab] = useState<MeerTab>('karte')
   const [lagoTab, setLagoTab] = useState<LagoTab>('abfahrt')
   const [diveTab, setDiveTab] = useState<DiveTab>('karte')
@@ -248,6 +287,28 @@ export default function App() {
     )
   }
 
+  useEffect(() => {
+    if (chartVisible && !(world === 'dive' && mvPilotEnabled)) {
+      setChartEverOpened(true)
+    }
+  }, [chartVisible, world, mvPilotEnabled])
+
+  if (world === 'dive' && mvPilotEnabled) {
+    return (
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-app text-ink">
+        <MvDivePilotScreen
+          lang={lang}
+          userPos={fix ? { lat: fix.lat, lon: fix.lon } : null}
+          onGoHome={goHome}
+          onDisablePilot={() => {
+            setMvPilotEnabled(false)
+            setMvPilotState(false)
+          }}
+        />
+      </div>
+    )
+  }
+
   const meerNav: { id: MeerTab; label: string; icon: typeof MapIcon; badge?: number }[] = [
     { id: 'karte', label: lang === 'de' ? 'Karte' : 'Chart', icon: MapIcon },
     { id: 'briefing', label: 'Briefing', icon: CloudSun },
@@ -273,9 +334,11 @@ export default function App() {
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-app text-ink">
       {/* Main Content Area (100% height above the native bottom tab bar) */}
       <main className={`relative min-h-0 flex-1 ${chartVisible ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-        {/* Persistent Full-Bleed ChartScreen (keeps MapLibre + AIS WebSocket alive across tabs) */}
+        {/* Lazy Full-Bleed ChartScreen (erst laden wenn gebraucht, WebGL-Fehler abgefangen) */}
         <div className={chartVisible ? 'h-full w-full' : 'hidden'}>
-          <ChartScreen
+          {(chartVisible || chartEverOpened) && (
+            <ChartErrorBoundary lang={lang}>
+              <ChartScreen
             revier={activeRevier}
             visible={chartVisible}
             lang={lang}
@@ -310,6 +373,8 @@ export default function App() {
             mode={mode}
             onModeChange={setMode}
           />
+            </ChartErrorBoundary>
+          )}
         </div>
 
         {/* WELT «MEER» SCREENS */}

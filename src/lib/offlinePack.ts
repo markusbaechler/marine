@@ -81,10 +81,11 @@ export function bboxForRouteOrView(waypoints: Waypoint[], center: LatLon): GeoBb
   }
 }
 
-export function tileUrlsForCoords(tiles: TileCoord[]): string[] {
+export function tileUrlsForCoords(tiles: TileCoord[], options?: { allowOsmStandard?: boolean }): string[] {
+  const allowOsm = options?.allowOsmStandard ?? true
   const urls: string[] = []
   for (const t of tiles) {
-    urls.push(`https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png`)
+    if (allowOsm) urls.push(`https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png`)
     urls.push(`https://tiles.openseamap.org/seamark/${t.z}/${t.x}/${t.y}.png`)
   }
   return urls
