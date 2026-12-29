@@ -261,6 +261,12 @@ export default function App() {
   const goHome = useCallback(() => setWorld('home'), [])
 
   // Start-Screen / App-Launcher
+  useEffect(() => {
+    if (chartVisible && !(world === 'dive' && mvPilotEnabled)) {
+      setChartEverOpened(true)
+    }
+  }, [chartVisible, world, mvPilotEnabled])
+
   if (world === 'home') {
     return (
       <HomeLauncher
@@ -286,12 +292,6 @@ export default function App() {
       />
     )
   }
-
-  useEffect(() => {
-    if (chartVisible && !(world === 'dive' && mvPilotEnabled)) {
-      setChartEverOpened(true)
-    }
-  }, [chartVisible, world, mvPilotEnabled])
 
   if (world === 'dive' && mvPilotEnabled) {
     return (
