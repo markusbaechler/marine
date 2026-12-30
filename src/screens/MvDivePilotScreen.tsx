@@ -167,7 +167,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
   // EBENE 2: Detailansicht
   if (selectedSite) {
     return (
-      <div className="h-full overflow-y-auto bg-page">
+      <div className="h-full overflow-y-auto bg-page" data-detail-scroll>
         <AppErrorBoundary scope="screen" lang={lang} onGoHome={onGoHome} onFallbackToList={() => setSelectedSite(null)} resetKey={selectedSite.siteId}>
           <MvSiteDetail
           site={selectedSite}

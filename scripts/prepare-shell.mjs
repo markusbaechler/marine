@@ -7,6 +7,8 @@ const files = ['index.html','manifest.webmanifest','favicon.svg','icon-192.png',
 for (const folder of ['assets','data/mv']) {
   if (!existsSync('dist/'+folder)) continue
   for(const file of readdirSync('dist/'+folder,{recursive:true}).sort()){
+    // v54: regionale Riffkacheln werden erst bei Bedarf geladen und danach im Laufzeit-Cache gehalten.
+    if (folder === 'data/mv' && file.startsWith('reef-tiles/')) continue
     if (/\.(?:js|css|json|wasm|woff2?)$/.test(file)) files.push(folder+'/'+file)
   }
 }

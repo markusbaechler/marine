@@ -50,6 +50,19 @@ self.addEventListener('fetch', e => {
       (await cache.match(path)) || fetch(req)));
     return;
   }
+  // v54: regionale Riff-/Landkacheln der Strömung, bei Bedarf geladen und für offline behalten.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/data/mv/reef-tiles/')) {
+    e.respondWith(
+      caches.open('marine-reef-tiles-v1').then(async (c) => {
+        const hit = await c.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res && res.ok) c.put(req, res.clone()).catch(() => undefined);
+        return res;
+      }).catch(() => fetch(req))
+    );
+    return;
+  }
   // Erlaubte Kachel-Hosts (niemals tile.openstreetmap.org vorladen)
   if (CACHEABLE_HOSTS.includes(url.hostname)) {
     e.respondWith(

@@ -22,6 +22,11 @@ export interface ReefFlowField {
   hasLand: boolean
   /** Riffkörper innerhalb von nearM um den (Anzeige-)Pin */
   reefNearSite: boolean
+  /** v54: kartiertes Riff irgendwo im Rechengebiet (sichtbarer Ausschnitt) */
+  reefInDomain: boolean
+  /** v54: Mittelpunkt des Rechengebiets in Metern relativ zum Anzeige-Pin */
+  originX: number
+  originY: number
   /** Staupunkte (Aufteilung) in Metern, stärkster zuerst */
   splits: { x: number; y: number }[]
   /** Lee-Zonen: Mittelpunkt hinter dem Hindernis */
@@ -95,15 +100,26 @@ export interface ReefFlowOptions {
   halfM?: number
   iterations?: number
   nearM?: number
+  /** v54: Mittelpunkt des Gebiets relativ zum Pin, Meter */
+  originX?: number
+  originY?: number
 }
 
 export function computeReefFlow(
-  set: ObstacleSet | null,
+  setIn: ObstacleSet | null,
   ux: number,
   uy: number,
   opts: ReefFlowOptions = {},
-  lagoons: [number, number][][] = []
+  lagoonsIn: [number, number][][] = []
 ): ReefFlowField {
+  const originX = opts.originX ?? 0
+  const originY = opts.originY ?? 0
+  // v54: Hindernisse sind relativ zum Pin; das Gebiet kann um den sichtbaren Ausschnitt zentriert sein.
+  const shiftRing = (r: [number, number][]) => r.map(([x, y]) => [x - originX, y - originY] as [number, number])
+  const moved = originX !== 0 || originY !== 0
+  const set: ObstacleSet | null =
+    setIn && moved ? { ...setIn, polys: setIn.polys.map((p) => ({ ...p, rings: p.rings.map(shiftRing) })) } : setIn
+  const lagoons = moved ? lagoonsIn.map(shiftRing) : lagoonsIn
   const n = opts.n ?? 128
   const halfM = opts.halfM ?? 1300
   const iterations = opts.iterations ?? 700
@@ -261,11 +277,13 @@ export function computeReefFlow(
 
   // Riff nahe am Pin?
   let reefNearSite = false
+  let reefInDomain = false
+  for (let k = 0; k < N; k++) if (mask[k] === 2) { reefInDomain = true; break }
   const rc = Math.ceil(nearM / cell)
   const c0 = Math.round((n - 1) / 2)
   for (let j = Math.max(0, c0 - rc); j <= Math.min(n - 1, c0 + rc) && !reefNearSite; j++)
     for (let i = Math.max(0, c0 - rc); i <= Math.min(n - 1, c0 + rc); i++)
-      if (mask[j * n + i] === 2 && Math.hypot(X(i), Y(j)) <= nearM) { reefNearSite = true; break }
+      if (mask[j * n + i] === 2 && Math.hypot(X(i) + originX, Y(j) + originY) <= nearM) { reefNearSite = true; break }
 
   // Staupunkte: Wassierzellen neben einem Hindernis mit sehr kleiner Geschwindigkeit auf der Luvseite.
   const cand: { x: number; y: number; s: number; score: number }[] = []
@@ -306,7 +324,7 @@ export function computeReefFlow(
       if (!solid[k]) continue
       const i = k % n
       const j = (k - i) / n
-      const dd = Math.hypot(X(i), Y(j))
+      const dd = Math.hypot(X(i) + originX, Y(j) + originY)
       if (dd < bestD) { bestD = dd; bestK = k }
     }
     if (bestK >= 0 && bestD < 900) {
@@ -338,7 +356,7 @@ export function computeReefFlow(
     }
   }
 
-  return { n, halfM, cell, mask, u, v, psi, dirX, dirY, hasReef, hasLand, reefNearSite, splits, lees, exposed }
+  return { n, halfM, cell, mask, u, v, psi, dirX, dirY, hasReef, hasLand, reefNearSite, reefInDomain, originX, originY, splits, lees, exposed }
 }
 
 export function maskAtM(f: ReefFlowField, x: number, y: number): number {
@@ -438,4 +456,42 @@ export function pointAlong(line: Streamline, s: number): { x: number; y: number;
   const b = pts[hi]
   const t = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, speed: a.speed + (b.speed - a.speed) * t }
+}
+
+export interface FlowDomain {
+  /** Mittelpunkt relativ zum Anzeige-Pin, Meter */
+  cx: number
+  cy: number
+  halfM: number
+}
+
+export interface ViewExtentM {
+  /** Sichtbarer Ausschnitt in Metern relativ zum Anzeige-Pin */
+  west: number
+  east: number
+  south: number
+  north: number
+}
+
+/** v54: quadratisches Rechengebiet, das den sichtbaren Ausschnitt mit Rand abdeckt. */
+export function domainForView(v: ViewExtentM, margin = 1.18, minHalfM = 900, maxHalfM = 24000): FlowDomain {
+  const cx = (v.west + v.east) / 2
+  const cy = (v.south + v.north) / 2
+  const halfW = (v.east - v.west) / 2
+  const halfH = (v.north - v.south) / 2
+  // Das Quadrat ist achsenparallel; die Diagonale des Ausschnitts muss auch bei schräger Anströmung
+  // innerhalb liegen, damit die Startkante der Stromlinien ausserhalb des Bildes liegt.
+  const half = Math.hypot(halfW, halfH) * margin
+  return { cx, cy, halfM: Math.min(maxHalfM, Math.max(minHalfM, half)) }
+}
+
+/** Liegt der Ausschnitt vollständig im Gebiet (mit kleinem Rand)? */
+export function domainCoversView(d: FlowDomain, v: ViewExtentM, inset = 0.02): boolean {
+  const h = d.halfM * (1 - inset)
+  return v.west >= d.cx - h && v.east <= d.cx + h && v.south >= d.cy - h && v.north <= d.cy + h
+}
+
+/** Anzahl Stromlinien, damit die Dichte über ein grösseres Gebiet etwa gleich bleibt. */
+export function streamlineCount(halfM: number): number {
+  return Math.round(Math.min(110, Math.max(46, (46 * halfM) / 1300)))
 }

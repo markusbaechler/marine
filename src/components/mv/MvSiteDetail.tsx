@@ -313,7 +313,7 @@ export function MvSiteDetail({
   ]
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-3 px-3 pb-6 pt-2">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col gap-1.5 px-3 pb-1.5 pt-1.5" data-testid="mv-detail-root">
       {/* Kopfzeile mit Zurück & Favorit */}
       <div className="flex items-start justify-between gap-2">
         <button
@@ -336,7 +336,7 @@ export function MvSiteDetail({
       </div>
 
       {!showLegacyDetail && (
-        <div className="flex items-center gap-2 px-0.5" data-testid="mv-detail-header">
+        <div className="flex shrink-0 items-center gap-2 px-0.5" data-testid="mv-detail-header">
           <h1 className="min-w-0 truncate text-lg font-bold leading-tight text-ink">{site.name}</h1>
           <span className="min-w-0 truncate text-xs text-muted">{site.atoll}</span>
           {qualityLabel(site, lang) && (
@@ -344,6 +344,31 @@ export function MvSiteDetail({
               {qualityLabel(site, lang)}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setInfoOpen((o) => !o)}
+            aria-expanded={infoOpen}
+            aria-label={de ? 'Quellen und Hinweise' : 'Sources and notes'}
+            className={(qualityLabel(site, lang) ? '' : 'ml-auto ') + 'grid size-6 shrink-0 place-items-center rounded-full border border-line bg-surface text-[11px] font-bold text-muted'}
+            data-testid="mv-detail-info"
+          >
+            i
+          </button>
+        </div>
+      )}
+      {!showLegacyDetail && infoOpen && (
+        <div className="w-full shrink-0 rounded-xl border border-line bg-surface p-2.5 text-[10px] leading-snug text-muted" data-testid="mv-detail-info-panel">
+          {site.indive && <p data-testid="mv-indive-attribution">Daten: InDive, CC BY-NC-SA</p>}
+          <p>
+            {de ? 'Satellit: ' : 'Satellite: '}Esri, Vantor, Earthstar Geographics · EOxCloudless (Sentinel-2, CC BY-NC-SA 4.0)
+          </p>
+          <p>{de ? 'Riffe: Allen Coral Atlas (CC BY 4.0) · Inseln: © OpenStreetMap-Mitwirkende (ODbL)' : 'Reefs: Allen Coral Atlas (CC BY 4.0) · Islands: © OpenStreetMap contributors (ODbL)'}</p>
+          <p>
+            {de
+              ? 'Simulation: Modellströmung (Météo-France SMOC, Raster ~8 km) um kartierte Riffe und Inseln gerechnet. Keine Messung; lokal kann die Strömung stärker sein und anders laufen. Gezeiten aus dem Modell, ±1 h.'
+              : 'Simulation: model current (Météo-France SMOC, ~8 km grid) computed around mapped reefs and islands. Not a measurement; locally the current can be stronger and run differently. Tides from the model, ±1 h.'}
+          </p>
+          {pos && <p data-testid="mv-site-satellite-position">{formatPosition(pos.lat, pos.lon)}</p>}
         </div>
       )}
       {showLegacyDetail && (
@@ -425,7 +450,7 @@ export function MvSiteDetail({
 
       {/* TAB 1: TAUCHPLATZ – v49: Satelliten-Nahaufnahme und Strömung zuoberst */}
       {tab === 'site' && (
-        <div className="flex flex-col gap-3">
+        <div className={showLegacyDetail ? 'flex flex-col gap-3' : 'flex min-h-0 flex-1 flex-col gap-1.5'}>
           {pos && (
             <AppErrorBoundary scope="map" lang={lang} resetKey={site.siteId}>
               <MvSiteSatellite
@@ -1151,35 +1176,6 @@ export function MvSiteDetail({
               </ul>
             )}
           </section>
-        </div>
-      )}
-      {!showLegacyDetail && (
-        <div className="flex flex-col items-end gap-1">
-          <button
-            type="button"
-            onClick={() => setInfoOpen((o) => !o)}
-            aria-expanded={infoOpen}
-            aria-label={de ? 'Quellen und Hinweise' : 'Sources and notes'}
-            className="grid size-6 place-items-center rounded-full border border-line bg-surface text-[11px] font-bold text-muted"
-            data-testid="mv-detail-info"
-          >
-            i
-          </button>
-          {infoOpen && (
-            <div className="w-full rounded-xl border border-line bg-surface p-2.5 text-[10px] leading-snug text-muted" data-testid="mv-detail-info-panel">
-              {site.indive && <p data-testid="mv-indive-attribution">Daten: InDive, CC BY-NC-SA</p>}
-              <p>
-                {de ? 'Satellit: ' : 'Satellite: '}Esri, Vantor, Earthstar Geographics · EOxCloudless (Sentinel-2, CC BY-NC-SA 4.0)
-              </p>
-              <p>{de ? 'Riffe: Allen Coral Atlas (CC BY 4.0) · Inseln: © OpenStreetMap-Mitwirkende (ODbL)' : 'Reefs: Allen Coral Atlas (CC BY 4.0) · Islands: © OpenStreetMap contributors (ODbL)'}</p>
-              <p>
-                {de
-                  ? 'Simulation: Modellströmung (Météo-France SMOC, Raster ~8 km) um kartierte Riffe und Inseln gerechnet. Keine Messung; lokal kann die Strömung stärker sein und anders laufen. Gezeiten aus dem Modell, ±1 h.'
-                  : 'Simulation: model current (Météo-France SMOC, ~8 km grid) computed around mapped reefs and islands. Not a measurement; locally the current can be stronger and run differently. Tides from the model, ±1 h.'}
-              </p>
-              {pos && <p data-testid="mv-site-satellite-position">{formatPosition(pos.lat, pos.lon)}</p>}
-            </div>
-          )}
         </div>
       )}
     </div>

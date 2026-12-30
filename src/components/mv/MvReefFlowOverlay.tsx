@@ -54,7 +54,9 @@ export function MvReefFlowOverlay({ map, field, lines, siteKn, active, reducedMo
 
     const toLL = (x: number, y: number): [number, number] => {
       const s = stateRef.current
-      return [s.siteLon + x / (111320 * Math.cos((s.siteLat * Math.PI) / 180)), s.siteLat + y / 110540]
+      const ox = s.field?.originX ?? 0
+      const oy = s.field?.originY ?? 0
+      return [s.siteLon + (x + ox) / (111320 * Math.cos((s.siteLat * Math.PI) / 180)), s.siteLat + (y + oy) / 110540]
     }
     const proj = (x: number, y: number) => map.project(toLL(x, y))
 
@@ -147,24 +149,17 @@ export function MvReefFlowOverlay({ map, field, lines, siteKn, active, reducedMo
         }
       })
 
-      // Aufteilungspunkt: kleiner pulsierender Ring am Staupunkt
+      // v54: kein eigener Ring mehr. Die Aufteilung zeigt sich in den Stromlinien selbst:
+      // ein dezentes Aufhellen dort, wo sich die Strömung vor dem Hindernis teilt.
       for (const sp of f.splits) {
         const p = proj(sp.x, sp.y)
-        if (p.x < -20 || p.y < -20 || p.x > cssW + 20 || p.y > cssH + 20) continue
-        const pulse = st.reducedMotion ? 0.5 : (Math.sin(time / 420) + 1) / 2
-        ctx.strokeStyle = 'rgba(255,255,255,0.95)'
-        ctx.lineWidth = 2
+        if (p.x < -40 || p.y < -40 || p.x > cssW + 40 || p.y > cssH + 40) continue
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 34)
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.22)')
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+        ctx.fillStyle = g
         ctx.beginPath()
-        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.strokeStyle = 'rgba(255, 214, 102,' + (0.85 - 0.5 * pulse).toFixed(3) + ')'
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.arc(p.x, p.y, 8 + pulse * 7, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.fillStyle = 'rgba(255, 214, 102, 0.95)'
-        ctx.beginPath()
-        ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2)
+        ctx.arc(p.x, p.y, 34, 0, Math.PI * 2)
         ctx.fill()
       }
 
@@ -184,7 +179,7 @@ export function MvReefFlowOverlay({ map, field, lines, siteKn, active, reducedMo
         ctx.textBaseline = 'middle'
         ctx.fillText(text, p.x, p.y)
       }
-      if (f.reefNearSite && f.splits.length) {
+      if ((f.reefNearSite || f.reefInDomain) && f.splits.length) {
         const de = st.lang === 'de'
         label(f.lees[0] ?? null, 'Lee')
         label(f.exposed, de ? 'Strömungsseite' : 'Current side')

@@ -64,10 +64,10 @@ export function MvSiteGraphics({ cond, loading, hourOffset, lang, reducedMotion 
   const noData = !cond || cond.points.length === 0
 
   return (
-    <div className="grid grid-cols-4 gap-1.5" data-testid="mv-site-graphics" aria-busy={loading && !cond}>
+    <div className="grid shrink-0 grid-cols-4 gap-1.5" data-testid="mv-site-graphics" aria-busy={loading && !cond}>
       {/* Gezeiten */}
-      <figure className="flex flex-col items-center rounded-xl border border-line bg-surface px-1 py-1.5" data-testid="mv-gfx-tide">
-        <svg viewBox={'0 0 ' + W + ' ' + H} className="h-[54px] w-full" role="img" aria-label={de ? 'Gezeitenkurve' : 'Tide curve'}>
+      <figure className="flex flex-col items-center rounded-xl border border-line bg-surface px-1 py-1" data-testid="mv-gfx-tide">
+        <svg viewBox={'0 0 ' + W + ' ' + H} className="h-[40px] w-full" role="img" aria-label={de ? 'Gezeitenkurve' : 'Tide curve'}>
           {tideVals.length > 1 && <polyline points={tidePath} fill="none" stroke="var(--accent, #0e7490)" strokeWidth="2.5" strokeLinejoin="round" />}
           {tideVals.length > 1 && (
             <polygon points={tx(0) + ',' + (H - 4) + ' ' + tidePath + ' ' + tx(hours.length - 1) + ',' + (H - 4)} fill="var(--accent, #0e7490)" opacity="0.12" />
@@ -86,8 +86,8 @@ export function MvSiteGraphics({ cond, loading, hourOffset, lang, reducedMotion 
       </figure>
 
       {/* Wind */}
-      <figure className="flex flex-col items-center rounded-xl border border-line bg-surface px-1 py-1.5" data-testid="mv-gfx-wind">
-        <svg viewBox="0 0 60 54" className="h-[54px] w-full" role="img" aria-label={de ? 'Wind' : 'Wind'}>
+      <figure className="flex flex-col items-center rounded-xl border border-line bg-surface px-1 py-1" data-testid="mv-gfx-wind">
+        <svg viewBox="0 0 60 54" className="h-[40px] w-full" role="img" aria-label={de ? 'Wind' : 'Wind'}>
           <circle cx="30" cy="27" r="22" fill="none" stroke="var(--line, #cbd5e1)" strokeWidth="1.5" />
           {windTo !== null && wind.kn !== null && (
             <g className={trans} style={{ transform: 'rotate(' + Math.round(windTo) + 'deg)', transformOrigin: '30px 27px' }}>
@@ -108,8 +108,8 @@ export function MvSiteGraphics({ cond, loading, hourOffset, lang, reducedMotion 
       </figure>
 
       {/* Welle */}
-      <figure className="flex flex-col items-center rounded-xl border border-line bg-surface px-1 py-1.5" data-testid="mv-gfx-wave">
-        <svg viewBox="0 0 60 54" className="h-[54px] w-full" role="img" aria-label={de ? 'Welle' : 'Waves'}>
+      <figure className="flex flex-col items-center rounded-xl border border-line bg-surface px-1 py-1" data-testid="mv-gfx-wave">
+        <svg viewBox="0 0 60 54" className="h-[40px] w-full" role="img" aria-label={de ? 'Welle' : 'Waves'}>
           <line x1="4" y1="46" x2="56" y2="46" stroke="var(--line, #cbd5e1)" strokeWidth="1" />
           {wave !== null && (
             <path
@@ -132,8 +132,8 @@ export function MvSiteGraphics({ cond, loading, hourOffset, lang, reducedMotion 
       </figure>
 
       {/* Strömungsstärke */}
-      <figure className="flex flex-col items-center rounded-xl border border-line bg-surface px-1 py-1.5" data-testid="mv-gfx-current">
-        <svg viewBox="0 0 60 54" className="h-[54px] w-full" role="img" aria-label={de ? 'Strömung' : 'Current'}>
+      <figure className="flex flex-col items-center rounded-xl border border-line bg-surface px-1 py-1" data-testid="mv-gfx-current">
+        <svg viewBox="0 0 60 54" className="h-[40px] w-full" role="img" aria-label={de ? 'Strömung' : 'Current'}>
           <path d="M9 44 A22 22 0 0 1 51 44" fill="none" stroke="var(--line, #cbd5e1)" strokeWidth="5" strokeLinecap="round" />
           <path
             d="M9 44 A22 22 0 0 1 51 44"
