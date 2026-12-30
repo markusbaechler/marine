@@ -1,25 +1,49 @@
 // v49 · Satelliten-Nahaufnahme des Riffs im Tauchplatz-Detail
 // Esri World Imagery (hochaufgelöst, bis Zoom 17 in den Malediven) über EOxCloudless 2024 (lückenloser Untergrund).
 // Beide ohne API-Key, mit sichtbarer Attribution. Tippen öffnet die grosse Karte.
-import { useEffect, useRef, useState } from 'react'
+// v50 · Animierte Modellströmung über dem Bild, Zeitregler und Wiedergabe für die nächsten 24 h.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
+import { Pause, Play } from 'lucide-react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Lang } from '../../lib/i18n'
+import { formatMaldivesDateTime, type MvConditionsBundle } from '../../lib/mv/conditions'
+import {
+  buildFlowField,
+  clampSliderIndex,
+  fetchFlowGrid,
+  legendChipText,
+  nextPlaybackIndex,
+  sliderHours,
+  spatialVariation,
+  speedOf,
+  dirToOf,
+  type FlowGrid,
+} from '../../lib/mv/currentFlow'
+import { dayPrefix, shortTime } from '../../lib/mv/siteCurrent'
+import { MvCurrentFlowOverlay } from './MvCurrentFlowOverlay'
 
 const EOX_TILES =
   'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'
 const ESRI_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
 
 export const SITE_CLOSEUP_ZOOM = 15.5
+const PLAY_STEP_MS = 900
 
 interface Props {
   lat: number
   lon: number
+  siteId: string
   name: string
   positionText: string
   precisionNote: string | null
   onOpenMap?: () => void
   lang: Lang
+  cond: MvConditionsBundle | null
+  condLoading: boolean
+  /** Gewählte Reglerstunde (0 = jetzt), geteilt mit dem 24-h-Balkendiagramm. */
+  hourOffset: number
+  onHourOffset: (n: number) => void
 }
 
 function webGlOk(): boolean {
@@ -31,20 +55,63 @@ function webGlOk(): boolean {
   }
 }
 
-export function MvSiteSatellite({ lat, lon, name, positionText, precisionNote, onOpenMap, lang }: Props) {
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false
+  )
+  useEffect(() => {
+    if (!window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const on = () => setReduced(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return reduced
+}
+
+export function MvSiteSatellite({
+  lat,
+  lon,
+  siteId,
+  name,
+  positionText,
+  precisionNote,
+  onOpenMap,
+  lang,
+  cond,
+  condLoading,
+  hourOffset,
+  onHourOffset,
+}: Props) {
   const de = lang === 'de'
   const ref = useRef<HTMLDivElement | null>(null)
+  const [map, setMap] = useState<maplibregl.Map | null>(null)
   const [failed, setFailed] = useState(() => !webGlOk())
   const [tileIssue, setTileIssue] = useState(false)
   const openRef = useRef(onOpenMap)
   openRef.current = onOpenMap
+  const reducedMotion = usePrefersReducedMotion()
+  const [playing, setPlaying] = useState(false)
+  const [grid, setGrid] = useState<FlowGrid | null>(null)
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
+
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
 
   useEffect(() => {
     if (failed || !ref.current) return
-    let map: maplibregl.Map | null = null
+    let m: maplibregl.Map | null = null
     let marker: maplibregl.Marker | null = null
     try {
-      map = new maplibregl.Map({
+      m = new maplibregl.Map({
         container: ref.current,
         style: {
           version: 8,
@@ -68,25 +135,91 @@ export function MvSiteSatellite({ lat, lon, name, positionText, precisionNote, o
         pitchWithRotate: false,
         touchPitch: false,
       })
-      map.touchZoomRotate.disableRotation()
+      m.touchZoomRotate.disableRotation()
       const el = document.createElement('div')
       el.setAttribute('data-testid', 'mv-site-pin')
       el.style.cssText =
         'width:18px;height:18px;border-radius:9999px;background:#f59e0b;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45)'
-      marker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map)
-      map.on('click', () => openRef.current?.())
-      map.on('error', (e) => {
+      marker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(m)
+      m.on('click', () => openRef.current?.())
+      m.on('error', (e) => {
         const src = (e as unknown as { sourceId?: string }).sourceId
         if (src === 'esri' || src === 'eox') setTileIssue(true)
       })
+      setMap(m)
     } catch {
       setFailed(true)
     }
     return () => {
+      setMap(null)
       marker?.remove()
-      map?.remove()
+      m?.remove()
     }
   }, [lat, lon, failed])
+
+  // Umgebungsraster (ein gebündelter Abruf, gecacht) für den grossräumigen Modellgradienten.
+  useEffect(() => {
+    const controller = new AbortController()
+    setGrid(null)
+    fetchFlowGrid(siteId, lat, lon, { signal: controller.signal })
+      .then((g) => {
+        if (!controller.signal.aborted) setGrid(g)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [siteId, lat, lon])
+
+  const hours = useMemo(() => (cond ? sliderHours(cond.points) : []), [cond])
+  const idx = clampSliderIndex(hourOffset, hours.length)
+  const hour = hours[idx] ?? null
+  const variation = useMemo(() => spatialVariation(grid, hours.map((h) => h.utcMs)), [grid, hours])
+  const field = useMemo(
+    () => buildFlowField(cond, grid, hour?.utcMs ?? Date.now(), lat, lon, variation.varies),
+    [cond, grid, hour?.utcMs, lat, lon, variation.varies]
+  )
+
+  // Wiedergabe
+  const idxRef = useRef(idx)
+  idxRef.current = idx
+  const lenRef = useRef(hours.length)
+  lenRef.current = hours.length
+  const onHourRef = useRef(onHourOffset)
+  onHourRef.current = onHourOffset
+  useEffect(() => {
+    if (!playing) return
+    const t = window.setInterval(() => {
+      const n = nextPlaybackIndex(idxRef.current, lenRef.current)
+      onHourRef.current(n.index)
+      if (n.stop) setPlaying(false)
+    }, PLAY_STEP_MS)
+    return () => window.clearInterval(t)
+  }, [playing])
+  useEffect(() => {
+    setPlaying(false)
+  }, [siteId])
+
+  const stored = Boolean(cond && cond.points.length > 0 && (cond.fromCache && !online || cond.errorNote))
+  const fetched = cond ? formatMaldivesDateTime(cond.fetchedAtUtcMs, lang) : null
+  const siteKn = field.site ? speedOf(field.site) : null
+  const siteDir = field.site ? dirToOf(field.site) ?? (hour?.currentDirToDeg ?? null) : null
+  const legend = legendChipText(siteKn, siteDir, lang)
+  const hourPrefix = hour && idx !== 0 ? dayPrefix(hour.utcMs, hours[0].utcMs, lang).trim() : ''
+  const hourLabel = hour
+    ? idx === 0
+      ? de
+        ? 'jetzt'
+        : 'now'
+      : `${hourPrefix ? hourPrefix + ' ' : ''}${shortTime(hour.utcMs, lang)}`
+    : ''
+
+  let noDataReason: string | null = null
+  if (!cond && condLoading) noDataReason = de ? 'Strömung wird geladen…' : 'Loading current…'
+  else if (!cond || cond.points.length === 0)
+    noDataReason = de
+      ? 'Keine Strömungsanimation: keine Strömungsdaten (kein Netz und kein gespeicherter Stand).'
+      : 'No current animation: no current data (no network and no saved data).'
+  else if (hours.length === 0 || field.mode === 'none')
+    noDataReason = de ? 'Keine Strömungsanimation: keine Strömungsdaten für diese Stunde.' : 'No current animation: no current data for this hour.'
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="mv-site-satellite">
@@ -103,6 +236,45 @@ export function MvSiteSatellite({ lat, lon, name, positionText, precisionNote, o
             aria-label={de ? `Satelliten-Nahaufnahme ${name}` : `Satellite close-up ${name}`}
           />
         )}
+        {!failed && <MvCurrentFlowOverlay map={map} field={field} slackDirToDeg={hour?.currentDirToDeg ?? null} reducedMotion={reducedMotion} />}
+        {!failed && legend && field.mode !== 'none' && (
+          <div
+            className="pointer-events-none absolute left-2 top-2 z-10 rounded-lg border border-white/40 bg-black/55 px-2 py-1 text-[11px] font-bold text-white backdrop-blur"
+            data-testid="mv-flow-legend"
+          >
+            {legend}
+            <span className="ml-1 font-semibold text-white/80">· {hourLabel}</span>
+          </div>
+        )}
+        {!failed && (
+          <div
+            className="pointer-events-none absolute bottom-1 left-2 right-2 z-10 flex flex-col items-start gap-0.5"
+            data-testid="mv-flow-note"
+          >
+            {noDataReason ? (
+              <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] leading-snug text-white" data-testid="mv-flow-nodata">
+                {noDataReason}
+              </span>
+            ) : (
+              <span className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] leading-snug text-white/90">
+                {field.mode === 'interpolated'
+                  ? de
+                    ? 'Modellströmung (~8 km Raster, interpoliert), keine lokalen Riff-/Kanalwirbel'
+                    : 'Model current (~8 km grid, interpolated), no local reef/channel eddies'
+                  : de
+                    ? 'Modellströmung (~8 km Raster), keine lokalen Riff-/Kanalwirbel'
+                    : 'Model current (~8 km grid), no local reef/channel eddies'}
+                {reducedMotion ? (de ? ' · Pfeile (reduzierte Bewegung)' : ' · arrows (reduced motion)') : ''}
+              </span>
+            )}
+            {stored && fetched && field.mode !== 'none' && (
+              <span className="rounded bg-amber-400/90 px-1.5 py-0.5 text-[10px] font-semibold leading-snug text-amber-950" data-testid="mv-flow-stored">
+                {de ? 'Gespeicherter Stand vom ' : 'Saved data from '}
+                {fetched.fullLabel}
+              </span>
+            )}
+          </div>
+        )}
         {onOpenMap && !failed && (
           <button
             type="button"
@@ -114,6 +286,44 @@ export function MvSiteSatellite({ lat, lon, name, positionText, precisionNote, o
           </button>
         )}
       </div>
+
+      {hours.length > 1 && (
+        <div className="flex items-center gap-2 border-b border-line px-3 py-2" data-testid="mv-flow-controls">
+          <button
+            type="button"
+            onClick={() => {
+              if (!playing && idx >= hours.length - 1) onHourOffset(0)
+              setPlaying((p) => !p)
+            }}
+            disabled={field.mode === 'none' && !playing}
+            aria-label={playing ? (de ? 'Wiedergabe anhalten' : 'Pause playback') : de ? 'Nächste 24 Stunden abspielen' : 'Play next 24 hours'}
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-page text-accent disabled:opacity-40"
+            data-testid="mv-flow-play"
+          >
+            {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={hours.length - 1}
+            step={1}
+            value={idx}
+            onChange={(e) => {
+              setPlaying(false)
+              onHourOffset(Number(e.target.value))
+            }}
+            aria-label={de ? 'Stunde der Strömung' : 'Current hour'}
+            aria-valuetext={hourLabel}
+            className="min-w-0 flex-1 accent-[var(--accent,#0e7490)]"
+            data-testid="mv-flow-slider"
+          />
+          <span className="w-[64px] shrink-0 whitespace-nowrap text-right text-[11px] font-semibold leading-tight text-ink" data-testid="mv-flow-hour">
+            {hourPrefix && <span className="block text-[10px] font-normal text-muted">{hourPrefix}</span>}
+            {hour ? (idx === 0 ? hourLabel : shortTime(hour.utcMs, lang)) : ''}
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-col gap-0.5 px-3 py-2 text-[11px] text-muted">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
           <span className="font-semibold text-ink" data-testid="mv-site-satellite-position">

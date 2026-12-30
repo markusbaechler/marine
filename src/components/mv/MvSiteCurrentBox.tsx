@@ -17,6 +17,8 @@ interface Props {
   loading: boolean
   hasPosition: boolean
   lang: Lang
+  /** v50: Stunde des Zeitreglers unter dem Satellitenbild (0 = jetzt). */
+  highlightOffset?: number
 }
 
 function Arrow({ deg, size = 28 }: { deg: number | null; size?: number }) {
@@ -35,7 +37,7 @@ function Arrow({ deg, size = 28 }: { deg: number | null; size?: number }) {
   )
 }
 
-export function MvSiteCurrentBox({ cond, loading, hasPosition, lang }: Props) {
+export function MvSiteCurrentBox({ cond, loading, hasPosition, lang, highlightOffset = 0 }: Props) {
   const de = lang === 'de'
   const summary = useMemo(() => summarizeSiteCurrent(cond), [cond])
   const now = summary?.now ?? null
@@ -57,6 +59,8 @@ export function MvSiteCurrentBox({ cond, loading, hasPosition, lang }: Props) {
   // Alle 3 Stunden, damit die Zeitbeschriftung auf 390 px nicht umbricht.
   const cols = summary ? summary.window.filter((_, i) => i % 3 === 0) : []
   const maxKn = Math.max(0.5, summary?.maxKn ?? 0)
+  const hi = summary && summary.window.length ? Math.max(0, Math.min(summary.window.length - 1, Math.round(highlightOffset))) : -1
+  const hiPoint = hi >= 0 ? summary!.window[hi] : null
 
   return (
     <section className="rounded-2xl border border-line bg-surface p-3.5 text-xs" data-testid="mv-site-current">
@@ -121,10 +125,11 @@ export function MvSiteCurrentBox({ cond, loading, hasPosition, lang }: Props) {
                 <span className="text-[10px] text-muted">{de ? 'Pfeil = Richtung, in die es setzt' : 'Arrow = direction it sets toward'}</span>
               </div>
               <div className="mt-1.5 flex items-end gap-[3px]" aria-hidden="true">
-                {summary.window.map((p) => (
+                {summary.window.map((p, i) => (
                   <div
                     key={p.utcMs}
-                    className="flex-1 rounded-t bg-accent/70"
+                    data-testid={i === hi ? 'mv-site-current-bar-selected' : undefined}
+                    className={`flex-1 rounded-t ${i === hi ? 'bg-amber-500 ring-1 ring-amber-700' : 'bg-accent/70'}`}
                     style={{ height: `${p.currentKn === null ? 2 : Math.max(3, (p.currentKn / maxKn) * 36)}px`, opacity: p.currentKn === null ? 0.25 : 1 }}
                   />
                 ))}
@@ -140,6 +145,14 @@ export function MvSiteCurrentBox({ cond, loading, hasPosition, lang }: Props) {
                   </div>
                 ))}
               </div>
+              {hiPoint && hi > 0 && (
+                <div className="mt-1 text-[10px] font-semibold text-amber-700" data-testid="mv-site-current-selected">
+                  {de ? 'Regler: ' : 'Slider: '}
+                  {dayPrefix(hiPoint.utcMs, summary.window[0].utcMs, lang)}
+                  {shortTime(hiPoint.utcMs, lang)} · {hiPoint.currentKn !== null ? `${hiPoint.currentKn.toFixed(1)} kn` : de ? 'keine Daten' : 'no data'}
+                  {hiPoint.currentKn ? ` · ${setsTowardLabel(hiPoint.currentDirToDeg, lang) ?? ''}` : ''}
+                </div>
+              )}
               <div className="mt-0.5 text-[10px] text-muted">{de ? 'Balken: stündlich · Zahlen und Pfeile: alle 3 Stunden (MVT)' : 'Bars: hourly · numbers and arrows: every 3 hours (MVT)'}</div>
             </div>
           )}

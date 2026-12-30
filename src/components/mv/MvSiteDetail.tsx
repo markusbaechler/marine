@@ -81,6 +81,8 @@ export function MvSiteDetail({
   const [condLoading, setCondLoading] = useState(false)
   const [hourIdx, setHourIdx] = useState(0)
   const [weatherModel, setWeatherModel] = useState<'compare' | 'gfs' | 'ecmwf'>('compare')
+  // v50: Reglerstunde der Strömungsanimation (0 = jetzt), auch für die Hervorhebung im 24-h-Diagramm.
+  const [flowHour, setFlowHour] = useState(0)
 
   // Lokale Beobachtungen & Private Tauchgänge (Arbeitspaket E + Quelle 12)
   const [observations, setObservations] = useState<MvLocalObservation[]>([])
@@ -114,6 +116,7 @@ export function MvSiteDetail({
     setCondLoading(true)
     setCond(null)
     setHourIdx(0)
+    setFlowHour(0)
     fetchMvConditions(site.siteId, pos?.lat ?? null, pos?.lon ?? null, { signal: controller.signal })
       .then((res) => {
         if (!controller.signal.aborted) {
@@ -403,6 +406,11 @@ export function MvSiteDetail({
         <div className="flex flex-col gap-3">
           {pos && (
             <MvSiteSatellite
+              siteId={site.siteId}
+              cond={cond}
+              condLoading={condLoading}
+              hourOffset={flowHour}
+              onHourOffset={setFlowHour}
               lat={pos.lat}
               lon={pos.lon}
               name={site.name}
@@ -419,7 +427,7 @@ export function MvSiteDetail({
               lang={lang}
             />
           )}
-          <MvSiteCurrentBox cond={cond} loading={condLoading} hasPosition={Boolean(pos)} lang={lang} />
+          <MvSiteCurrentBox cond={cond} loading={condLoading} hasPosition={Boolean(pos)} lang={lang} highlightOffset={flowHour} />
           <section className="rounded-2xl border border-line bg-surface p-3.5 text-xs">
             <h2 className="text-sm font-bold text-ink">{de ? 'Tiefe' : 'Depth'}</h2>
             <ul className="mt-2 space-y-1.5">
