@@ -49,6 +49,7 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
   const markersRef = useRef<maplibregl.Marker[]>([])
   // v48: Satelliten-Layer ist Standard; die Karte bleibt zuschaltbar.
   const [satelliteOn, setSatelliteOn] = useState(true)
+  const [retryKey, setRetryKey] = useState(0)
   const [mapError, setMapError] = useState<string | null>(() =>
     isWebGlSupported()
       ? null
@@ -78,7 +79,29 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
       map.on('error', () => {
         // Karte bleibt fehlertolerant; bei komplettem Stil-Ausfall Hinweis anzeigen
       })
+      const canvas = map.getCanvas()
+      const onContextLost = (e: Event) => {
+        e.preventDefault()
+        setMapError(
+          de
+            ? 'Karten-Grafik unterbrochen (WebGL-Kontext verloren).'
+            : 'Map graphics interrupted (WebGL context lost).',
+        )
+      }
+      const onContextRestored = () => {
+        setMapError(null)
+      }
+      canvas.addEventListener('webglcontextlost', onContextLost, false)
+      canvas.addEventListener('webglcontextrestored', onContextRestored, false)
       mapRef.current = map
+      return () => {
+        canvas.removeEventListener('webglcontextlost', onContextLost, false)
+        canvas.removeEventListener('webglcontextrestored', onContextRestored, false)
+        markersRef.current.forEach((m) => m.remove())
+        markersRef.current = []
+        map?.remove()
+        mapRef.current = null
+      }
     } catch (err) {
       setMapError(err instanceof Error ? err.message : 'Karteninitialisierung fehlgeschlagen')
     }
@@ -89,7 +112,7 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
       map?.remove()
       mapRef.current = null
     }
-  }, [mapError])
+  }, [mapError, retryKey, de])
 
   // Zuschaltbare EOxCloudless-Ebene (Mosaik 2024, 256px, nur sichtbare Kacheln)
   useEffect(() => {
@@ -329,13 +352,25 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
             ? 'Liste, Details, Bedingungen und Quellen bleiben vollständig nutzbar.'
             : 'List, details, conditions and sources remain fully functional.'}
         </p>
-        <button
-          type="button"
-          onClick={onFallbackToList}
-          className="mt-3 rounded-xl bg-accent px-3 py-2 text-xs font-semibold text-white"
-        >
-          {de ? 'Zur Tauchplatz-Liste' : 'Open dive site list'}
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onFallbackToList}
+            className="rounded-xl bg-accent px-3 py-2 text-xs font-semibold text-white"
+          >
+            {de ? 'Zur Tauchplatz-Liste' : 'Open dive site list'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMapError(isWebGlSupported() ? null : de ? 'WebGL ist in diesem Browser nicht verfügbar.' : 'WebGL is unavailable in this browser.')
+              setRetryKey((k) => k + 1)
+            }}
+            className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-ink"
+          >
+            {de ? 'Karte neu laden' : 'Reload map'}
+          </button>
+        </div>
       </div>
     )
   }

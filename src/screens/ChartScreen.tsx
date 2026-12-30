@@ -528,6 +528,19 @@ export function ChartScreen({
 }: ChartScreenProps) {
   const t = I18N[lang]
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
+  const [mapError, setMapError] = useState<string | null>(() => {
+    try {
+      const c = document.createElement('canvas')
+      return window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))
+        ? null
+        : lang === 'de'
+          ? 'Karte ohne WebGL nicht verfügbar.'
+          : 'Chart unavailable without WebGL.'
+    } catch {
+      return lang === 'de' ? 'Karte ohne WebGL nicht verfügbar.' : 'Chart unavailable without WebGL.'
+    }
+  })
+  const [mapRetryKey, setMapRetryKey] = useState(0)
   const windCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const currentCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const precipCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -827,17 +840,37 @@ export function ChartScreen({
 
   // Initialize MapLibre
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return
+    if (mapError || !mapContainerRef.current || mapRef.current) return
     const start = revier === 'lago' ? LAGO_START : revier === 'dive' ? DIVE_START : SEA_START
     ensureLandFixProtocol()
     registerEsriClearProtocol()
-    const map = new maplibregl.Map({
-      container: mapContainerRef.current,
-      style: SEAMAP_STYLE,
-      center: [start.lon, start.lat],
-      zoom: revier === 'lago' ? 10.6 : revier === 'dive' ? 10.6 : 10.2,
-      attributionControl: false,
-    })
+    let map: maplibregl.Map
+    try {
+      map = new maplibregl.Map({
+        container: mapContainerRef.current,
+        style: SEAMAP_STYLE,
+        center: [start.lon, start.lat],
+        zoom: revier === 'lago' ? 10.6 : revier === 'dive' ? 10.6 : 10.2,
+        attributionControl: false,
+      })
+    } catch (err) {
+      setMapError(err instanceof Error ? err.message : lang === 'de' ? 'Karte ohne WebGL nicht verfügbar.' : 'Chart unavailable without WebGL.')
+      return
+    }
+    const mapCanvas = map.getCanvas()
+    const onWebglLost = (e: Event) => {
+      e.preventDefault()
+      setMapError(
+        lang === 'de'
+          ? 'Karten-Grafik unterbrochen (WebGL-Kontext verloren).'
+          : 'Chart graphics interrupted (WebGL context lost).',
+      )
+    }
+    const onWebglRestored = () => {
+      setMapError(null)
+    }
+    mapCanvas.addEventListener('webglcontextlost', onWebglLost, false)
+    mapCanvas.addEventListener('webglcontextrestored', onWebglRestored, false)
     const scaleCtrl = new maplibregl.ScaleControl({ unit: revier === 'lago' ? 'metric' : 'nautical' })
     scaleCtrlRef.current = scaleCtrl
     map.addControl(scaleCtrl, 'top-left')
@@ -1342,13 +1375,15 @@ export function ChartScreen({
 
     mapRef.current = map
     return () => {
+      mapCanvas.removeEventListener('webglcontextlost', onWebglLost, false)
+      mapCanvas.removeEventListener('webglcontextrestored', onWebglRestored, false)
       ro.disconnect()
       scaleCtrlRef.current = null
       map.remove()
       mapRef.current = null
       setMapReady(false)
     }
-  }, [])
+  }, [mapError, mapRetryKey])
 
   // Resize MapLibre cleanly whenever chart tab becomes visible (fixes display:none mount)
   useEffect(() => {
@@ -3795,6 +3830,43 @@ export function ChartScreen({
             ? 'Dieses Gerät unterstützt keine GPS-Ortung.'
             : 'This device does not support GPS.'
           : null
+
+  if (mapError) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-app p-6 text-center text-sm text-ink" data-testid="chart-webgl-fallback">
+        <div className="max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-md">
+          <p className="font-semibold text-ink">
+            {lang === 'de' ? 'Karte momentan nicht verfügbar' : 'Chart currently unavailable'}
+          </p>
+          <p className="mt-1.5 text-xs text-muted">{mapError}</p>
+          <p className="mt-2 text-xs text-muted">
+            {lang === 'de'
+              ? 'Alle anderen Ansichten (Liste, Briefing, Logbuch) bleiben funktionsfähig.'
+              : 'All other views (list, briefing, logbook) remain functional.'}
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMapError(null)
+                setMapRetryKey((k) => k + 1)
+              }}
+              className="rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg"
+            >
+              {lang === 'de' ? 'Karte neu laden' : 'Reload chart'}
+            </button>
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="rounded-xl border border-line bg-surface-2 px-3.5 py-2 text-xs font-semibold text-ink"
+            >
+              {lang === 'de' ? 'Zurück zum Start' : 'Back to start'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={`relative h-full w-full overflow-hidden bg-app ${navHudVisible ? 'chart-nav-hud' : ''}${chartStyle === 'satellite' ? ' chart-satellite' : ''}`}>

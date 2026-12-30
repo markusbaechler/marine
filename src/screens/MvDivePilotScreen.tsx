@@ -20,6 +20,7 @@ import {
 import { getOpenMeteoBudgetUsage } from '../lib/mv/conditions'
 import { startFavoriteMigration, loadMvFavorites, loadMvPendingFavoriteIds, saveMvFavorites, toggleMvFavorite } from '../lib/mv/diveLogDb'
 import { MvMap } from '../components/mv/MvMap'
+import { AppErrorBoundary } from '../components/AppErrorBoundary'
 import { MvSiteDetail } from '../components/mv/MvSiteDetail'
 import type { MvDifficulty, MvSite, MvSiteType } from '../lib/mv/types'
 import type { Lang } from '../lib/i18n'
@@ -167,7 +168,8 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
   if (selectedSite) {
     return (
       <div className="h-full overflow-y-auto bg-page">
-        <MvSiteDetail
+        <AppErrorBoundary scope="screen" lang={lang} onGoHome={onGoHome} onFallbackToList={() => setSelectedSite(null)} resetKey={selectedSite.siteId}>
+          <MvSiteDetail
           site={selectedSite}
           allSites={allSites}
           isFavorite={siteKnownIds(selectedSite).some((id) => favorites.has(id))}
@@ -180,6 +182,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
           }}
           lang={lang}
         />
+        </AppErrorBoundary>
       </div>
     )
   }
@@ -486,7 +489,8 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
 
         {/* ANSICHT: KARTE (Lazy MapLibre + WebGL-Fallback) */}
         {view === 'map' && (
-          <MvMap
+          <AppErrorBoundary scope="map" lang={lang} onGoHome={onGoHome} onFallbackToList={() => setView('list')} resetKey={mapFocusSiteId ?? 'mv-map'}>
+            <MvMap
             sites={filteredSites}
             selectedSiteId={mapFocusSiteId}
             focusSiteId={mapFocusSiteId}
@@ -496,6 +500,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
             loading={loading}
             lang={lang}
           />
+          </AppErrorBoundary>
         )}
 
         {/* ANSICHT: QUELLEN, STAND & PILOT-SCHALTER */}

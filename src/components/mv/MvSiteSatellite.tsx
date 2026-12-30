@@ -90,6 +90,7 @@ export function MvSiteSatellite({
   const ref = useRef<HTMLDivElement | null>(null)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const [failed, setFailed] = useState(() => !webGlOk())
+  const [retryKey, setRetryKey] = useState(0)
   const [tileIssue, setTileIssue] = useState(false)
   const openRef = useRef(onOpenMap)
   openRef.current = onOpenMap
@@ -153,7 +154,24 @@ export function MvSiteSatellite({
         const src = (e as unknown as { sourceId?: string }).sourceId
         if (src === 'esri' || src === 'eox') setTileIssue(true)
       })
+      const canvas = m.getCanvas()
+      const onContextLost = (e: Event) => {
+        e.preventDefault()
+        setFailed(true)
+      }
+      const onContextRestored = () => {
+        setFailed(false)
+      }
+      canvas.addEventListener('webglcontextlost', onContextLost, false)
+      canvas.addEventListener('webglcontextrestored', onContextRestored, false)
       setMap(m)
+      return () => {
+        canvas.removeEventListener('webglcontextlost', onContextLost, false)
+        canvas.removeEventListener('webglcontextrestored', onContextRestored, false)
+        setMap(null)
+        marker?.remove()
+        m?.remove()
+      }
     } catch {
       setFailed(true)
     }
@@ -162,7 +180,7 @@ export function MvSiteSatellite({
       marker?.remove()
       m?.remove()
     }
-  }, [lat, lon, failed])
+  }, [lat, lon, failed, retryKey])
 
   // Umgebungsraster (ein gebündelter Abruf, gecacht) für den grossräumigen Modellgradienten.
   useEffect(() => {
@@ -260,8 +278,20 @@ export function MvSiteSatellite({
     <section className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="mv-site-satellite">
       <div className="relative h-[230px] w-full bg-[#0b3a4a]">
         {failed ? (
-          <div className="grid h-full place-items-center px-4 text-center text-xs text-white/90">
-            {de ? 'Satellitenbild nicht verfügbar (WebGL fehlt).' : 'Satellite image unavailable (no WebGL).'}
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-white/90">
+            <span>{de ? 'Satellitenbild nicht verfügbar (WebGL fehlt oder unterbrochen).' : 'Satellite image unavailable (WebGL missing or interrupted).'}</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (webGlOk()) {
+                  setFailed(false)
+                  setRetryKey((k) => k + 1)
+                }
+              }}
+              className="rounded-lg border border-white/40 bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white"
+            >
+              {de ? 'Neu laden' : 'Reload'}
+            </button>
           </div>
         ) : (
           <div

@@ -20,8 +20,14 @@ self.addEventListener('install', event => {
     const cache = await caches.open(SHELL);
     await cache.addAll(INPUTS.map(([path, integrity]) =>
       new Request(path, { cache: 'reload', integrity })));
-    // A replacement worker waits until existing tabs have closed.
+    // Neue Version sofort aktivieren, sobald alle Assets vollständig geladen sind.
+    await self.skipWaiting();
   })());
+});
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

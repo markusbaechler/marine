@@ -30,6 +30,7 @@ import {
   type MvConditionsBundle,
 } from '../../lib/mv/conditions'
 import { MvSiteSatellite } from './MvSiteSatellite'
+import { AppErrorBoundary } from '../AppErrorBoundary'
 import { MvSiteCurrentBox } from './MvSiteCurrentBox'
 import { parseGarminFitFile, type ParsedFitDive } from '../../lib/mv/fitParser'
 import {
@@ -405,7 +406,8 @@ export function MvSiteDetail({
       {tab === 'site' && (
         <div className="flex flex-col gap-3">
           {pos && (
-            <MvSiteSatellite
+            <AppErrorBoundary scope="map" lang={lang} resetKey={site.siteId}>
+              <MvSiteSatellite
               siteId={site.siteId}
               cond={cond}
               condLoading={condLoading}
@@ -426,6 +428,7 @@ export function MvSiteDetail({
               onOpenMap={onOpenMap ? () => onOpenMap(site) : undefined}
               lang={lang}
             />
+            </AppErrorBoundary>
           )}
           <MvSiteCurrentBox cond={cond} loading={condLoading} hasPosition={Boolean(pos)} lang={lang} highlightOffset={flowHour} />
           <section className="rounded-2xl border border-line bg-surface p-3.5 text-xs">

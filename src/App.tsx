@@ -1,4 +1,5 @@
-import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AppErrorBoundary } from './components/AppErrorBoundary'
 import {
   Anchor,
   BookOpen,
@@ -59,34 +60,7 @@ function loadSavedWaypoints(): Waypoint[] {
   }
 }
 
-class ChartErrorBoundary extends Component<{ children: ReactNode; lang: Lang }, { failed: boolean }> {
-  constructor(props: { children: ReactNode; lang: Lang }) {
-    super(props)
-    this.state = { failed: false }
-  }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  render() {
-    if (this.state.failed) {
-      return (
-        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-ink">
-          <div className="max-w-sm rounded-2xl border border-line bg-surface p-4">
-            <p className="font-semibold">
-              {this.props.lang === 'de' ? 'Karte ohne WebGL nicht verfügbar' : 'Chart unavailable without WebGL'}
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              {this.props.lang === 'de'
-                ? 'Alle anderen Ansichten (Liste, Briefing, Logbuch) bleiben funktionsfähig.'
-                : 'All other views (list, briefing, logbook) remain functional.'}
-            </p>
-          </div>
-        </div>
-      )
-    }
-    return this.props.children
-  }
-}
+
 
 export default function App() {
   const { mode, setMode, cycleMode } = useThemeMode()
@@ -270,7 +244,8 @@ export default function App() {
 
   if (world === 'home') {
     return (
-      <HomeLauncher
+      <AppErrorBoundary scope="screen" lang={lang} resetKey="home">
+        <HomeLauncher
         lang={lang}
         onLangChange={setLang}
         mode={mode}
@@ -291,13 +266,15 @@ export default function App() {
           setDiveTab('karte')
         }}
       />
+      </AppErrorBoundary>
     )
   }
 
   if (world === 'dive' && mvPilotEnabled) {
     return (
       <div className="mv-pilot flex h-dvh w-full flex-col overflow-hidden bg-app text-ink">
-        <MvDivePilotScreen
+        <AppErrorBoundary scope="screen" lang={lang} onGoHome={goHome} resetKey="mv-pilot">
+          <MvDivePilotScreen
           lang={lang}
           userPos={fix ? { lat: fix.lat, lon: fix.lon } : null}
           onGoHome={goHome}
@@ -310,6 +287,7 @@ export default function App() {
             setMvPilotState(false)
           }}
         />
+        </AppErrorBoundary>
       </div>
     )
   }
@@ -349,7 +327,7 @@ export default function App() {
         {/* Lazy Full-Bleed ChartScreen (erst laden wenn gebraucht, WebGL-Fehler abgefangen) */}
         <div className={chartVisible ? 'h-full w-full' : 'hidden'}>
           {(chartVisible || chartEverOpened) && (
-            <ChartErrorBoundary lang={lang}>
+            <AppErrorBoundary scope="map" lang={lang} onGoHome={goHome} resetKey={activeRevier}>
               <ChartScreen
             revier={activeRevier}
             visible={chartVisible}
@@ -385,10 +363,11 @@ export default function App() {
             mode={mode}
             onModeChange={setMode}
           />
-            </ChartErrorBoundary>
+            </AppErrorBoundary>
           )}
         </div>
 
+        <AppErrorBoundary scope="screen" lang={lang} onGoHome={goHome} resetKey={world + ':' + meerTab + ':' + diveTab + ':' + lagoTab}>
         {/* WELT «MEER» SCREENS */}
         {world === 'meer' && meerTab === 'briefing' && (
           <WeatherScreen
@@ -548,6 +527,7 @@ export default function App() {
             onGoHome={goHome}
           />
         )}
+        </AppErrorBoundary>
       </main>
 
       {/* Native Frosted Bottom Tab Bar (Thumb Zone, 4 Calm Tabs) */}
