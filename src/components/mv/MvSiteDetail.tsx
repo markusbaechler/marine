@@ -128,11 +128,15 @@ export function MvSiteDetail({
     }
     reset()
     window.addEventListener('resize', reset)
+    window.addEventListener('scroll', reset)
     window.visualViewport?.addEventListener('resize', reset)
+    window.visualViewport?.addEventListener('scroll', reset)
     window.addEventListener('orientationchange', reset)
     return () => {
       window.removeEventListener('resize', reset)
+      window.removeEventListener('scroll', reset)
       window.visualViewport?.removeEventListener('resize', reset)
+      window.visualViewport?.removeEventListener('scroll', reset)
       window.removeEventListener('orientationchange', reset)
     }
   }, [])
