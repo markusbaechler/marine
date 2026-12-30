@@ -22,6 +22,7 @@ import {
 } from '../../lib/mv/currentFlow'
 import { dayPrefix, shortTime } from '../../lib/mv/siteCurrent'
 import { MvCurrentFlowOverlay } from './MvCurrentFlowOverlay'
+import { computeDeflectedField, loadObstacles, type FlowGridField, type ObstacleSet } from '../../lib/mv/flowObstacles'
 
 const EOX_TILES =
   'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'
@@ -91,6 +92,9 @@ export function MvSiteSatellite({
   const openRef = useRef(onOpenMap)
   openRef.current = onOpenMap
   const reducedMotion = usePrefersReducedMotion()
+  // v50b: kartierte Inseln/Riffe (OSM) um den Platz, lazy geladen.
+  const [obstacles, setObstacles] = useState<ObstacleSet | null>(null)
+  const [obstaclesLoaded, setObstaclesLoaded] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [grid, setGrid] = useState<FlowGrid | null>(null)
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
@@ -169,6 +173,24 @@ export function MvSiteSatellite({
     return () => controller.abort()
   }, [siteId, lat, lon])
 
+  useEffect(() => {
+    let alive = true
+    setObstacles(null)
+    setObstaclesLoaded(false)
+    loadObstacles(siteId)
+      .then((o) => {
+        if (!alive) return
+        setObstacles(o)
+        setObstaclesLoaded(true)
+      })
+      .catch(() => {
+        if (alive) setObstaclesLoaded(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [siteId])
+
   const hours = useMemo(() => (cond ? sliderHours(cond.points) : []), [cond])
   const idx = clampSliderIndex(hourOffset, hours.length)
   const hour = hours[idx] ?? null
@@ -177,6 +199,16 @@ export function MvSiteSatellite({
     () => buildFlowField(cond, grid, hour?.utcMs ?? Date.now(), lat, lon, variation.varies),
     [cond, grid, hour?.utcMs, lat, lon, variation.varies]
   )
+
+  // Umlenkung nur neu rechnen, wenn sich die Anströmrichtung merklich ändert (auf 3° gerundet).
+  const siteVec = field.site
+  const dirBucket = siteVec && Math.hypot(siteVec.u, siteVec.v) > 1e-9 ? Math.round(((Math.atan2(siteVec.u, siteVec.v) * 180) / Math.PI) / 3) : null
+  const deflected = useMemo<FlowGridField | null>(() => {
+    if (!obstacles || !obstacles.polys.length || dirBucket === null || field.mode === 'none') return null
+    const a = (dirBucket * 3 * Math.PI) / 180
+    return computeDeflectedField(obstacles, Math.sin(a), Math.cos(a))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [obstacles, dirBucket, field.mode === 'none'])
 
   // Wiedergabe
   const idxRef = useRef(idx)
@@ -236,7 +268,7 @@ export function MvSiteSatellite({
             aria-label={de ? `Satelliten-Nahaufnahme ${name}` : `Satellite close-up ${name}`}
           />
         )}
-        {!failed && <MvCurrentFlowOverlay map={map} field={field} slackDirToDeg={hour?.currentDirToDeg ?? null} reducedMotion={reducedMotion} />}
+        {!failed && <MvCurrentFlowOverlay map={map} field={field} slackDirToDeg={hour?.currentDirToDeg ?? null} reducedMotion={reducedMotion} deflected={deflected} obstacles={obstacles} siteLat={lat} siteLon={lon} />}
         {!failed && legend && field.mode !== 'none' && (
           <div
             className="pointer-events-none absolute left-2 top-2 z-10 rounded-lg border border-white/40 bg-black/55 px-2 py-1 text-[11px] font-bold text-white backdrop-blur"
@@ -257,13 +289,15 @@ export function MvSiteSatellite({
               </span>
             ) : (
               <span className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] leading-snug text-white/90">
-                {field.mode === 'interpolated'
+                {obstacles && obstacles.polys.length
                   ? de
-                    ? 'Modellströmung (~8 km Raster, interpoliert), keine lokalen Riff-/Kanalwirbel'
-                    : 'Model current (~8 km grid, interpolated), no local reef/channel eddies'
+                    ? `Simuliert: Modellströmung um kartierte ${obstacles.hasReef ? 'Riffe/Inseln' : 'Inseln'} umgelenkt (OSM) – keine Messung, echte Kanal- und Split-Strömungen können stärker sein`
+                    : `Simulated: model current deflected around mapped ${obstacles.hasReef ? 'reefs/islands' : 'islands'} (OSM) – not a measurement, real channel and split currents can be stronger`
                   : de
                     ? 'Modellströmung (~8 km Raster), keine lokalen Riff-/Kanalwirbel'
                     : 'Model current (~8 km grid), no local reef/channel eddies'}
+                {obstaclesLoaded && (!obstacles || !obstacles.hasReef) ? (de ? ' · Riffform nicht kartiert' : ' · reef shape not mapped') : ''}
+                {obstacles?.siteInReef ? (de ? ' · Platz liegt in kartierter Rifffläche' : ' · site lies within a mapped reef area') : ''}
                 {reducedMotion ? (de ? ' · Pfeile (reduzierte Bewegung)' : ' · arrows (reduced motion)') : ''}
               </span>
             )}
@@ -336,6 +370,7 @@ export function MvSiteSatellite({
         <div className="text-[10px] leading-snug">
           {de ? 'Satellit: ' : 'Satellite: '}Esri, Vantor, Earthstar Geographics · EOxCloudless (Sentinel-2, CC BY-NC-SA 4.0)
           {tileIssue && !failed ? (de ? ' · Bildkacheln derzeit nicht geladen (offline?)' : ' · Image tiles not loaded (offline?)') : ''}
+          {obstacles && obstacles.polys.length ? (de ? ' · Inseln/Riffe: © OpenStreetMap-Mitwirkende (ODbL)' : ' · Islands/reefs: © OpenStreetMap contributors (ODbL)') : ''}
         </div>
       </div>
     </section>

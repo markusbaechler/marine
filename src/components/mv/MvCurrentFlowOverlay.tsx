@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react'
 import type maplibregl from 'maplibre-gl'
 import { dirToOf, particleStep, speedOf, type FlowField } from '../../lib/mv/currentFlow'
+import { maskAt, obstacleAt, sampleField, type FlowGridField, type ObstacleSet } from '../../lib/mv/flowObstacles'
 
 interface Props {
   map: maplibregl.Map | null
@@ -12,6 +13,11 @@ interface Props {
   /** Richtung am Platz für Stillwasser (sichtbares Minimum), falls vorhanden */
   slackDirToDeg: number | null
   reducedMotion: boolean
+  /** v50b: umgelenktes Feld um kartierte Hindernisse (auf Anströmung 1 normiert) */
+  deflected?: FlowGridField | null
+  obstacles?: ObstacleSet | null
+  siteLat?: number
+  siteLon?: number
 }
 
 interface Particle {
@@ -24,7 +30,16 @@ interface Particle {
 const COUNT = 90
 const MAX_DT = 0.05
 
-export function MvCurrentFlowOverlay({ map, field, slackDirToDeg, reducedMotion }: Props) {
+export function MvCurrentFlowOverlay({
+  map,
+  field,
+  slackDirToDeg,
+  reducedMotion,
+  deflected = null,
+  obstacles = null,
+  siteLat = 0,
+  siteLon = 0,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const fieldRef = useRef(field)
   fieldRef.current = field
@@ -33,6 +48,12 @@ export function MvCurrentFlowOverlay({ map, field, slackDirToDeg, reducedMotion 
   const reducedRef = useRef(reducedMotion)
   reducedRef.current = reducedMotion
   const kickRef = useRef<() => void>(() => {})
+  const deflRef = useRef(deflected)
+  deflRef.current = deflected
+  const obstRef = useRef(obstacles)
+  obstRef.current = obstacles
+  const siteRef = useRef({ lat: siteLat, lon: siteLon })
+  siteRef.current = { lat: siteLat, lon: siteLon }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -63,6 +84,30 @@ export function MvCurrentFlowOverlay({ map, field, slackDirToDeg, reducedMotion 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
 
+    const toM = (lat: number, lng: number) => {
+      const s0 = siteRef.current
+      return { x: (lng - s0.lon) * 111320 * Math.cos((s0.lat * Math.PI) / 180), y: (lat - s0.lat) * 110540 }
+    }
+    /** Hindernis an einer Position: exakte Polygone, sonst Rastermaske. */
+    const blocked = (lat: number, lng: number) => {
+      const o = obstRef.current
+      if (!o || !o.polys.length) return false
+      const m = toM(lat, lng)
+      if (obstacleAt(o, m.x, m.y)) return true
+      const d = deflRef.current
+      return d ? maskAt(d, m.x, m.y) !== 0 : false
+    }
+    /** Modellvektor, um Hindernisse umgelenkt. */
+    const localVec = (lat: number, lng: number) => {
+      const v = fieldRef.current.sample(lat, lng)
+      const d = deflRef.current
+      if (!v || !d || !d.hasObstacles) return v
+      const m = toM(lat, lng)
+      const g = sampleField(d, m.x, m.y)
+      const kn = speedOf(v)
+      return { u: g.u * kn, v: g.v * kn }
+    }
+
     const spawn = (p?: Particle): Particle => {
       const b = map.getBounds()
       const west = b.getWest()
@@ -70,8 +115,11 @@ export function MvCurrentFlowOverlay({ map, field, slackDirToDeg, reducedMotion 
       const south = b.getSouth()
       const north = b.getNorth()
       const q = p ?? { lng: 0, lat: 0, age: 0, life: 0 }
-      q.lng = west + Math.random() * (east - west)
-      q.lat = south + Math.random() * (north - south)
+      for (let tries = 0; tries < 12; tries++) {
+        q.lng = west + Math.random() * (east - west)
+        q.lat = south + Math.random() * (north - south)
+        if (!blocked(q.lat, q.lng)) break
+      }
       q.age = 0
       q.life = 50 + Math.floor(Math.random() * 70)
       return q
@@ -101,7 +149,8 @@ export function MvCurrentFlowOverlay({ map, field, slackDirToDeg, reducedMotion 
           const bottom = 52
           const y = top + ((r + 0.5) / rows) * Math.max(30, cssH - top - bottom)
           const ll = map.unproject([x, y])
-          const v = f.sample(ll.lat, ll.lng)
+          if (blocked(ll.lat, ll.lng)) continue
+          const v = localVec(ll.lat, ll.lng)
           if (!v) continue
           const kn = speedOf(v)
           const dir = kn > 1e-9 ? dirToOf(v) : slackRef.current
@@ -151,23 +200,42 @@ export function MvCurrentFlowOverlay({ map, field, slackDirToDeg, reducedMotion 
       const b = map.getBounds()
       for (const p of particles) {
         const s = map.project([p.lng, p.lat])
-        const v = f.sample(p.lat, p.lng)
         p.age += 1
         const outside = p.lng < b.getWest() || p.lng > b.getEast() || p.lat < b.getSouth() || p.lat > b.getNorth()
-        if (!v || outside || p.age > p.life) {
+        if (outside || p.age > p.life || blocked(p.lat, p.lng)) {
+          spawn(p)
+          continue
+        }
+        const v = localVec(p.lat, p.lng)
+        if (!v) {
           spawn(p)
           continue
         }
         const d = particleStep(v, dt, slackRef.current)
-        const nx = s.x + d.dx
-        const ny = s.y + d.dy
+        let nx = s.x + d.dx
+        let ny = s.y + d.dy
+        let ll = map.unproject([nx, ny])
+        if (blocked(ll.lat, ll.lng)) {
+          // Am Hindernis abgleiten: nur den freien Achsenanteil übernehmen.
+          const ax = map.unproject([nx, s.y])
+          const ay = map.unproject([s.x, ny])
+          if (!blocked(ax.lat, ax.lng)) {
+            ny = s.y
+            ll = ax
+          } else if (!blocked(ay.lat, ay.lng)) {
+            nx = s.x
+            ll = ay
+          } else {
+            spawn(p)
+            continue
+          }
+        }
         const fade = Math.min(1, p.age / 8, (p.life - p.age) / 12)
         ctx.strokeStyle = `rgba(236,248,255,${(0.8 * Math.max(0, fade)).toFixed(3)})`
         ctx.beginPath()
         ctx.moveTo(s.x, s.y)
         ctx.lineTo(nx, ny)
         ctx.stroke()
-        const ll = map.unproject([nx, ny])
         p.lng = ll.lng
         p.lat = ll.lat
       }
@@ -258,7 +326,7 @@ export function MvCurrentFlowOverlay({ map, field, slackDirToDeg, reducedMotion 
 
   useEffect(() => {
     kickRef.current()
-  }, [field, reducedMotion, slackDirToDeg])
+  }, [field, reducedMotion, slackDirToDeg, deflected, obstacles])
 
   return (
     <canvas
