@@ -184,17 +184,17 @@ describe('Zugangsregeln: Farikede, Victory, Rasdhoo, closed, Hanifaru & Tiefenhi
     }
   })
 
-  it('Tiefenangaben 37 m (Victory) und 35–60 m (Farikede) weisen explizit auf keine empfohlene Tauchtiefe hin', () => {
+  it('Tiefenangaben 37 m (Victory) und 35–60 m (Farikede) erscheinen ohne Zusatz «keine empfohlene Tauchtiefe» (v48)', () => {
     const vDe = formatMvDepthSummary(site('mv-k-victory-wreck'), 'de')
     const vEn = formatMvDepthSummary(site('mv-k-victory-wreck'), 'en')
     const fDe = formatMvDepthSummary(site('mv-gn-farikede'), 'de')
     const fEn = formatMvDepthSummary(site('mv-gn-farikede'), 'en')
     expect(vDe).toContain('37')
-    expect(vDe).toContain('keine empfohlene Tauchtiefe')
-    expect(vEn).toContain('not a recommended dive depth')
+    expect(vDe).not.toContain('keine empfohlene Tauchtiefe')
+    expect(vEn).not.toContain('not a recommended dive depth')
     expect(fDe).toContain('35–60')
-    expect(fDe).toContain('keine empfohlene Tauchtiefe')
-    expect(fEn).toContain('not a recommended dive depth')
+    expect(fDe).not.toContain('keine empfohlene Tauchtiefe')
+    expect(fEn).not.toContain('not a recommended dive depth')
   })
 
   it('synthetischer Fall closed erscheint nicht als «Nur Schnorcheln» und sperrt die Planung', () => {

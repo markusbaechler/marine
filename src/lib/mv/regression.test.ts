@@ -54,7 +54,9 @@ describe('Access and integrity', () => {
     expect((await loadMvPilotBundle()).sites?.count).toBe(db.count)
     for (mutation of ['missing', 'checksum', 'partial']) {
       const bundle = await loadMvPilotBundle()
-      expect(bundle.offlineFallback).toBe(true)
+      // v48: «partial» ist HTTP 502 (Netzabruf gescheitert) -> Offline-Rückfall.
+      // «missing»/«checksum»: Netzabruf erfolgreich, nur Prüfung gescheitert -> kein Offline-Banner.
+      expect(bundle.offlineFallback).toBe(mutation === 'partial')
       expect(bundle.sites?.sites.find((s) => s.siteId === bay.siteId)).toEqual(bay)
     }
   })
@@ -257,7 +259,8 @@ it('rejects schema or link errors even with recomputed valid checksums', async (
     }
     raw['manifest.json'] = JSON.stringify(m)
     const next = await loadMvPilotBundle()
-    expect(next.offlineFallback).toBe(true)
+    // v48: Netzabruf war erfolgreich, nur die Prüfung scheiterte -> kein Offline-Banner
+    expect(next.offlineFallback).toBe(false)
     expect(next.manifest).toEqual(first.manifest)
     expect(next.sites).toEqual(first.sites)
     raw[fileName] = file(fileName)
@@ -465,4 +468,86 @@ it('preserves synthetic favourites and logbook entries across merge correction, 
     'osm-7156015485',
   ])
   expect(exported.favorites.sort()).toEqual(['mv-k-victory-wreck', 'mv-v-miyaru-kandu'])
+})
+
+
+describe('v48 Offline-Banner nur bei echtem Netzfehler', () => {
+  const names = ['manifest.json', 'sites.v2.json', 'legacy-map.json', 'open-cases.v2.json', 'species-summary.json']
+  const okFetch = async (path: string) => new Response(file(path.split('/').pop()!))
+
+  it('zeigt trotz vollem localStorage (QuotaExceededError) den frischen Netzstand ohne Offline-Banner', async () => {
+    const m = storage()
+    let quotaHits = 0
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: () => {
+        quotaHits++
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+      },
+      removeItem: (k: string) => m.delete(k),
+    })
+    vi.stubGlobal('fetch', okFetch)
+    const bundle = await loadMvPilotBundle()
+    expect(quotaHits).toBeGreaterThan(0)
+    expect(bundle.error).toBeNull()
+    expect(bundle.sites?.count).toBe(db.count)
+    expect(bundle.offlineFallback).toBe(false)
+    expect(names.length).toBe(5)
+  })
+
+  it('meldet offline den gespeicherten Stand als Offline-Rückfall (Service-Worker-/Speicherpfad)', async () => {
+    storage()
+    vi.stubGlobal('fetch', okFetch)
+    expect((await loadMvPilotBundle()).offlineFallback).toBe(false)
+    vi.stubGlobal('navigator', { onLine: false })
+    const off = await loadMvPilotBundle()
+    expect(off.offlineFallback).toBe(true)
+    expect(off.sites?.count).toBe(db.count)
+  })
+
+  it('meldet offline ohne localStorage den Stand aus dem Cache (force-cache) als Offline-Rückfall', async () => {
+    storage()
+    const caches: string[] = []
+    vi.stubGlobal('navigator', { onLine: false })
+    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+      caches.push(String(init?.cache))
+      return new Response(file(path.split('/').pop()!))
+    })
+    const off = await loadMvPilotBundle()
+    expect(off.offlineFallback).toBe(true)
+    expect(off.sites?.count).toBe(db.count)
+    expect(caches.every((c) => c === 'force-cache')).toBe(true)
+  })
+
+  it('meldet einen gescheiterten Netzabruf mit gespeichertem Stand als Offline-Rückfall', async () => {
+    storage()
+    vi.stubGlobal('fetch', okFetch)
+    await loadMvPilotBundle()
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    const next = await loadMvPilotBundle()
+    expect(next.offlineFallback).toBe(true)
+    expect(next.sites?.count).toBe(db.count)
+  })
+
+  it('zeigt keinen Offline-Hinweis, wenn der gespeicherte Stand neuer ist als der Netzstand', async () => {
+    const m = storage()
+    vi.stubGlobal('fetch', okFetch)
+    await loadMvPilotBundle()
+    const k = [...m.keys()][0] as string
+    const stored = JSON.parse(m.get(k) as string)
+    // Nur das Datum im gespeicherten Manifest anheben ist ohne Neuberechnung der Prüfsumme ungültig;
+    // deshalb wird der Netzstand als älter simuliert, indem der gespeicherte Stand unverändert bleibt
+    // und die Netzantwort ein früheres generatedAt trägt.
+    void stored
+    const older = Object.fromEntries(names.map((n) => [n, file(n)]))
+    const man = JSON.parse(older['manifest.json'])
+    man.generatedAt = '2000-01-01T00:00:00Z'
+    older['manifest.json'] = JSON.stringify(man)
+    vi.stubGlobal('fetch', async (path: string) => new Response(older[path.split('/').pop()!]))
+    const next = await loadMvPilotBundle()
+    expect(next.sites?.count).toBe(db.count)
+    expect(next.offlineFallback).toBe(false)
+  })
 })

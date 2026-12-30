@@ -14,9 +14,11 @@ describe('Basiskarten', () => {
   })
 
   it('faellt bei fehlendem oder unbekanntem Wert auf den Revier-Standard zurueck', () => {
-    expect(normalizeChartStyle(null, 'sea')).toBe('ocean')
-    expect(normalizeChartStyle(null, 'lago')).toBe('vector')
-    expect(normalizeChartStyle('quatsch', 'sea')).toBe('ocean')
+    // v48: Standard ist der Satelliten-Layer in allen Revieren (vorher Meer: ocean, Lago: vector)
+    expect(normalizeChartStyle(null, 'sea')).toBe('satellite')
+    expect(normalizeChartStyle(null, 'lago')).toBe('satellite')
+    expect(normalizeChartStyle(null, 'dive')).toBe('satellite')
+    expect(normalizeChartStyle('quatsch', 'sea')).toBe('satellite')
   })
 
   it('Seezeichen-Overlay gilt fuer alle Raster-Basiskarten inkl. Landkarte', () => {

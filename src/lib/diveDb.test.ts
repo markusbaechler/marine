@@ -13,8 +13,8 @@ import { normalizeChartStyle } from './chartStyle'
 
 describe('3-Modi Chart-Style & globale Tauchplatz-Datenbank (v44)', () => {
   it('waehlt den korrekten Standard-Kartenstil pro Revier (See / Meer / Tauchen)', () => {
-    expect(normalizeChartStyle(null, 'lago')).toBe('vector')
-    expect(normalizeChartStyle(null, 'sea')).toBe('ocean')
+    expect(normalizeChartStyle(null, 'lago')).toBe('satellite') // v48: Satellit als Standard
+    expect(normalizeChartStyle(null, 'sea')).toBe('satellite') // v48: Satellit als Standard
     expect(normalizeChartStyle(null, 'dive')).toBe('satellite')
     expect(normalizeChartStyle('ocean', 'dive')).toBe('ocean')
   })

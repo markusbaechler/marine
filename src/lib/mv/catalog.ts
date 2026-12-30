@@ -303,8 +303,7 @@ export function formatMvDepthSummary(site: MvSite, lang: 'de' | 'en' = 'de'): st
   if (parts.length === 0) {
     return lang === 'de' ? 'Keine Daten' : 'No data'
   }
-  const caveat = lang === 'de' ? ' (keine empfohlene Tauchtiefe)' : ' (not a recommended dive depth)'
-  return parts.join(' · ') + caveat
+  return parts.join(' · ')
 }
 
 export interface MvFilterOptions {
@@ -702,33 +701,55 @@ async function fetchSnapshot(cache: RequestCache): Promise<Bundle> {
 
 let active: Promise<MvBundleResult> | undefined
 async function loadSnapshot(): Promise<MvBundleResult> {
+  // Nur ein tatsächlich gescheiterter Netzabruf (offline, Netzfehler, HTTP-Fehler) gilt als Offline-Rückfall.
+  // Scheitert nur die Prüfung des geladenen Stands, ist das Gerät online: kein Offline-Banner.
+  let networkFailed = false
   try {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw Error('Offline')
-    const fresh = await fetchSnapshot('no-store')
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      networkFailed = true
+      throw Error('Offline')
+    }
+    let fresh: Bundle
+    try {
+      fresh = await fetchSnapshot('no-store')
+    } catch (err) {
+      networkFailed = true
+      throw err
+    }
     const checked = await validateBundle(fresh)
     const last = localStorage.getItem(key)
     if (last) {
       try {
         const prior = await validateBundle(JSON.parse(last))
         if (Date.parse(prior.manifest!.generatedAt) > Date.parse(fresh.manifest.generatedAt))
-          return { ...prior, offlineFallback: true }
+          return { ...prior, offlineFallback: false }
       } catch {
         /* Replace corrupt storage only with a complete checked bundle. */
       }
     }
-    localStorage.setItem(key, JSON.stringify(fresh))
+    try {
+      localStorage.setItem(key, JSON.stringify(fresh))
+    } catch {
+      // Speicher voll (grosser Katalog): Netzdaten trotzdem als aktuell anzeigen.
+      // Offline greift der Service-Worker-Cache (force-cache) als Rückfall.
+      try {
+        localStorage.removeItem(key)
+      } catch {
+        /* ignore */
+      }
+    }
     return checked
   } catch {
     try {
       const last = localStorage.getItem(key)
-      if (last) return { ...(await validateBundle(JSON.parse(last))), offlineFallback: true }
+      if (last) return { ...(await validateBundle(JSON.parse(last))), offlineFallback: networkFailed }
     } catch {
       /* A damaged record is never used. */
     }
     try {
       // On the first offline visit use the version installed with this worker.
       const installed = await fetchSnapshot('force-cache')
-      return { ...(await validateBundle(installed)), offlineFallback: true }
+      return { ...(await validateBundle(installed)), offlineFallback: networkFailed }
     } catch {
       return {
         sites: null,

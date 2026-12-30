@@ -1366,6 +1366,48 @@ export function ChartScreen({
     return () => cancelAnimationFrame(raf)
   }, [visible, mapReady])
 
+  // v48: Bei jedem Öffnen der Karte automatisch auf die GPS-Position ausrichten.
+  // Ausnahme: Ein gezielter Sprung (z. B. «Auf Karte zeigen») hat Vorrang. Ohne Fix bleibt der bisherige Ausschnitt.
+  const openHandledRef = useRef(false)
+  const flyNonceAtHideRef = useRef<number | null>(null)
+  const fixRef = useRef(fix)
+  fixRef.current = fix
+  const flyTargetRef = useRef(flyTarget)
+  flyTargetRef.current = flyTarget
+  const pendingOpenCenterRef = useRef(false)
+  const centerOnGpsForOpen = () => {
+    const map = mapRef.current
+    const f = fixRef.current
+    if (!map || !f) return false
+    if (revierRef.current === 'lago' && !isNearLagoMaggiore(f.lat, f.lon)) return true
+    autoCenteredRef.current = true
+    setFollow(true)
+    map.jumpTo({ center: [f.lon, f.lat], zoom: Math.max(map.getZoom(), 12.5) })
+    return true
+  }
+  useEffect(() => {
+    if (!visible) {
+      if (openHandledRef.current) flyNonceAtHideRef.current = flyTargetRef.current?.nonce ?? null
+      openHandledRef.current = false
+      pendingOpenCenterRef.current = false
+      return
+    }
+    if (openHandledRef.current || !mapReady || !mapRef.current) return
+    openHandledRef.current = true
+    const ft = flyTargetRef.current
+    if (ft && ft.nonce !== flyNonceAtHideRef.current) return
+    if (!centerOnGpsForOpen()) pendingOpenCenterRef.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, mapReady])
+  // Fix kommt erst nach dem Öffnen: dann einmalig ausrichten, ausser der Nutzer hat inzwischen selbst verschoben.
+  useEffect(() => {
+    if (!pendingOpenCenterRef.current || !fix || !visible || !mapReady) return
+    pendingOpenCenterRef.current = false
+    if (userMovedMapRef.current) return
+    centerOnGpsForOpen()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fix, visible, mapReady])
+
   // Fetch 72h viewport weather grid when Wind or Clouds layer is enabled
   useEffect(() => {
     if (!mapReady || !mapRef.current || (!layers.wind && !layers.clouds)) return

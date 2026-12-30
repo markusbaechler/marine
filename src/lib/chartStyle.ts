@@ -12,9 +12,10 @@ export function isChartStyle(v: unknown): v is ChartStyle {
 /** Gespeicherten Wert lesen; alte Werte (ocean/satellite/vector) bleiben gueltig */
 export function normalizeChartStyle(v: unknown, revier: string): ChartStyle {
   if (isChartStyle(v)) return v
-  // Tauchen startet auf Esri-Satellit, Meer auf der Ozean-Bathymetrie, Lago auf der bisherigen Vektorkarte
-  if (revier === 'dive') return 'satellite'
-  return revier === 'sea' ? 'ocean' : 'vector'
+  // v48: Ohne eigene Wahl startet jede Karte (Tauchen, Navigation Meer, Navigation See) im Satelliten-Layer.
+  // Eine bewusst gewählte und gespeicherte Basiskarte bleibt erhalten; alle Layer bleiben wählbar.
+  void revier
+  return 'satellite'
 }
 
 /** true fuer Raster-Basiskarten, bei denen die OpenSeaMap-Seezeichen als Overlay (bm-seamarks) dienen */

@@ -14,6 +14,8 @@ interface MvMapProps {
   selectedSiteId: string | null
   onSelectSite: (site: MvSite) => void
   onFallbackToList: () => void
+  /** Aktuelle GPS-Position; null, wenn kein Fix oder keine Freigabe vorliegt. */
+  userPos?: { lat: number; lon: number } | null
   lang: Lang
 }
 
@@ -30,13 +32,19 @@ function isWebGlSupported(): boolean {
   }
 }
 
-export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, lang }: MvMapProps) {
+export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, userPos = null, lang }: MvMapProps) {
   const de = lang === 'de'
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const previousBounds = useRef('')
+  // GPS-Zentrierung: einmal pro Öffnen der Karte, sobald ein Fix vorliegt. Danach darf der Nutzer frei verschieben.
+  const gpsCenteredRef = useRef(false)
+  const userMovedRef = useRef(false)
+  const userPosRef = useRef(userPos)
+  userPosRef.current = userPos
   const markersRef = useRef<maplibregl.Marker[]>([])
-  const [satelliteOn, setSatelliteOn] = useState(false)
+  // v48: Satelliten-Layer ist Standard; die Karte bleibt zuschaltbar.
+  const [satelliteOn, setSatelliteOn] = useState(true)
   const [mapError, setMapError] = useState<string | null>(() =>
     isWebGlSupported()
       ? null
@@ -57,6 +65,12 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, l
         attributionControl: false,
       })
       map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
+      map.on('dragstart', () => {
+        userMovedRef.current = true
+      })
+      map.on('zoomstart', (e) => {
+        if ((e as { originalEvent?: unknown }).originalEvent) userMovedRef.current = true
+      })
       map.on('error', () => {
         // Karte bleibt fehlertolerant; bei komplettem Stil-Ausfall Hinweis anzeigen
       })
@@ -236,11 +250,56 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, l
       })
     }
     src.setData({ type: 'FeatureCollection', features })
-    if (!bounds.isEmpty() && previousBounds.current !== bounds.toString()) {
+    const gps = userPosRef.current
+    if (gps && !gpsCenteredRef.current) {
+      // Auf die GPS-Position ausgerichtet; der bisherige Gesamtausschnitt entfällt dann.
+      gpsCenteredRef.current = true
+      previousBounds.current = bounds.toString()
+      map.jumpTo({ center: [gps.lon, gps.lat], zoom: Math.max(map.getZoom(), 10.5) })
+    } else if (!gpsCenteredRef.current && !bounds.isEmpty() && previousBounds.current !== bounds.toString()) {
       previousBounds.current = bounds.toString()
       map.fitBounds(bounds, { duration: 0, maxZoom: 10, padding: { left: 40, right: 40, top: 70, bottom: 50 } })
     }
   }, [sites, styleReady])
+
+  // GPS-Fix trifft erst nach dem Laden ein: dann einmalig auf die Position zentrieren,
+  // ausser der Nutzer hat die Karte bereits selbst verschoben. Ohne Fix bleibt der bisherige Ausschnitt, ohne Fehlermeldung.
+  const gpsLat = userPos?.lat ?? null
+  const gpsLon = userPos?.lon ?? null
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !styleReady || gpsLat === null || gpsLon === null || gpsCenteredRef.current) return
+    gpsCenteredRef.current = true
+    if (userMovedRef.current) return
+    map.jumpTo({ center: [gpsLon, gpsLat], zoom: Math.max(map.getZoom(), 10.5) })
+  }, [gpsLat, gpsLon, styleReady])
+
+  // Eigene Position als Punkt anzeigen, sobald ein Fix vorliegt.
+  const gpsMarkerRef = useRef<maplibregl.Marker | null>(null)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || mapError) return
+    if (gpsLat === null || gpsLon === null) {
+      gpsMarkerRef.current?.remove()
+      gpsMarkerRef.current = null
+      return
+    }
+    if (!gpsMarkerRef.current) {
+      const el = document.createElement('div')
+      el.setAttribute('data-testid', 'mv-map-gps')
+      el.style.cssText =
+        'width:14px;height:14px;border-radius:9999px;background:#2563eb;border:2.5px solid #fff;box-shadow:0 0 0 2px rgba(37,99,235,.35)'
+      gpsMarkerRef.current = new maplibregl.Marker({ element: el })
+    }
+    gpsMarkerRef.current.setLngLat([gpsLon, gpsLat]).addTo(map)
+  }, [gpsLat, gpsLon, styleReady, mapError])
+  useEffect(
+    () => () => {
+      gpsMarkerRef.current?.remove()
+      gpsMarkerRef.current = null
+    },
+    []
+  )
 
   // Barrierefreie, unsichtbare Schaltflächen je Platz (Tastatur, Screenreader, Tests)
   const located = sites.filter((s) => primaryPosition(s))

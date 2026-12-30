@@ -125,7 +125,8 @@ export default function App() {
     })
   }, [])
   useEffect(() => {
-    if ((world !== 'meer' && world !== 'dive') || gpsEnabled || gpsUserDisabledRef.current) return
+    // v48: GPS auch in Navigation See automatisch starten, damit die Karte auf die Position ausgerichtet wird.
+    if (world === 'home' || gpsEnabled || gpsUserDisabledRef.current) return
     if (typeof window === 'undefined' || !window.isSecureContext || !('geolocation' in navigator)) return
     setGpsEnabled(true)
   }, [world, gpsEnabled])
@@ -304,7 +305,7 @@ export default function App() {
             const url=new URL(window.location.href)
             url.searchParams.delete('mvSite')
             history.replaceState(null,'',url)
-            setDiveTab('spots')
+            setDiveTab('karte')
             setMvPilotEnabled(false)
             setMvPilotState(false)
           }}

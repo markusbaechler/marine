@@ -1,7 +1,7 @@
 // Arbeitspaket B · Malediven-Tauchpilot (Zwei Navigationsebenen: Liste/Karte + Detail)
-// Konsistente Suche & Filter, separater Prüfbericht ohne Navigationsknopf, Quellen & Stand, Pilot-Schalter.
+// Konsistente Suche & Filter, Quellen & Stand, Pilot-Schalter.
 import { useEffect, useMemo, useState } from 'react'
-import { Map as MapIcon, List, Search, Star, AlertTriangle, Info, Home, SlidersHorizontal, WifiOff } from 'lucide-react'
+import { Map as MapIcon, List, Search, Star, Info, Home, SlidersHorizontal, WifiOff } from 'lucide-react'
 import {
   qualityLabel,
   profileChips,
@@ -31,7 +31,7 @@ interface MvDivePilotScreenProps {
   onDisablePilot: () => void
 }
 
-type PilotView = 'list' | 'map' | 'audit' | 'sources'
+type PilotView = 'list' | 'map' | 'sources'
 
 export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: MvDivePilotScreenProps) {
   const de = lang === 'de'
@@ -39,7 +39,8 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
   const [loading, setLoading] = useState(true)
 
   // Ebene 1 State (bleibt beim Zurückkehren aus Ebene 2 erhalten!)
-  const [view, setView] = useState<PilotView>('list')
+  // v48: Standardansicht ist die Karte (Satellit, auf GPS zentriert).
+  const [view, setView] = useState<PilotView>('map')
   const [query, setQuery] = useState('')
   const [atoll, setAtoll] = useState<string>('all')
   const [siteType, setSiteType] = useState<MvSiteType | 'all'>('all')
@@ -211,7 +212,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
 
           <button
             type="button"
-            onClick={() => setView(view === 'sources' ? 'list' : 'sources')}
+            onClick={() => setView(view === 'sources' ? 'map' : 'sources')}
             className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink"
           >
             <Info className="size-3.5" />
@@ -244,8 +245,8 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
           </div>
         )}
 
-        {/* Ansichts-Umschalter: Liste / Karte / Prüfbericht */}
-        <div className="grid grid-cols-3 gap-1.5">
+        {/* Ansichts-Umschalter: Karte / Liste (Prüfbericht nur noch im Repo dokumentiert) */}
+        <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={() => setView('list')}
@@ -267,17 +268,6 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
           >
             <MapIcon className="size-4" />
             {de ? 'Karte' : 'Map'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setView('audit')}
-            className={[
-              'inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold',
-              view === 'audit' ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-ink',
-            ].join(' ')}
-          >
-            <AlertTriangle className="size-4" />
-            {de ? 'Prüfbericht' : 'Audit'} ({bundle?.openCases?.count ?? 0})
           </button>
         </div>
 
@@ -418,8 +408,8 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
                 </p>
                 <p className="mt-1">
                   {de
-                    ? 'Es werden keine künstlichen Treffer erzeugt. Prüfe ggf. den Prüfbericht für noch ungeklärte Alt-Einträge.'
-                    : 'No artificial matches are generated. Check the Audit tab for unverified legacy entries.'}
+                    ? 'Es werden keine künstlichen Treffer erzeugt. Passe Suche oder Filter an.'
+                    : 'No artificial matches are generated. Adjust the search or filters.'}
                 </p>
               </div>
             )}
@@ -495,66 +485,9 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
             selectedSiteId={null}
             onSelectSite={(s) => setSelectedSite(s)}
             onFallbackToList={() => setView('list')}
+            userPos={userPos}
             lang={lang}
           />
-        )}
-
-        {/* ANSICHT: SEPARATER PRÜFBERICHT / OFFENE FÄLLE (ohne Navigationsknopf!) */}
-        {view === 'audit' && (
-          <div className="flex flex-col gap-2.5 text-xs">
-            <div className="rounded-2xl border border-line bg-surface p-3.5">
-              <h2 className="text-sm font-bold text-ink">
-                {de ? 'Prüfbericht · Ungeklärte Fälle (hold)' : 'Audit Report · Open Cases (hold)'}
-              </h2>
-              <p className="mt-1 text-muted">
-                {de
-                  ? 'Diese Einträge sind nicht in der Standardliste freigegeben und erhalten bewusst keinen Navigationsknopf, bis Identität und Position unabhängig belegt sind.'
-                  : 'These entries are excluded from the approved catalog and intentionally have no navigation button until identity and position are verified.'}
-              </p>
-              {bundle?.manifest && (
-                <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-                  <span className="rounded bg-page px-2 py-0.5">
-                    keep: {bundle.manifest.counts.legacyDecisions.keep}
-                  </span>
-                  <span className="rounded bg-page px-2 py-0.5">
-                    merge: {bundle.manifest.counts.legacyDecisions.merge}
-                  </span>
-                  <span className="rounded bg-page px-2 py-0.5">
-                    hold: {bundle.manifest.counts.legacyDecisions.hold}
-                  </span>
-                  <span className="rounded bg-page px-2 py-0.5">
-                    exclude: {bundle.manifest.counts.legacyDecisions.exclude}
-                  </span>
-                  <span className="rounded bg-page px-2 py-0.5 font-semibold">pending: 0</span>
-                </div>
-              )}
-            </div>
-
-            {(bundle?.openCases?.cases ?? []).map((c) => (
-              <div key={c.caseId} className="rounded-2xl border border-line bg-surface p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-ink">{c.name}</span>
-                  <span className="rounded border border-amber-600 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-950">
-                    {de ? 'In Prüfung' : 'Under review'}
-                  </span>
-                </div>
-                <div className="mt-0.5 text-[11px] text-muted">
-                  {c.region} · {c.legacyId || c.caseId}
-                </div>
-                <p className="mt-1 text-[11px] text-ink">{de ? c.missingEvidenceDe : c.missingEvidenceEn}</p>
-                {c.evidenceUrl && c.evidenceUrl.startsWith('http') && (
-                  <a
-                    href={c.evidenceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-1 inline-block text-[11px] text-accent underline"
-                  >
-                    {de ? 'Quellobjekt prüfen' : 'Review source'}
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
         )}
 
         {/* ANSICHT: QUELLEN, STAND & PILOT-SCHALTER */}

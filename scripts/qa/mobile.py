@@ -53,6 +53,7 @@ def run(browser):
     init(browser)
     pg.goto(url)
     pg.get_by_test_id('home-card-dive').click()
+    txt('Liste').click()  # v48: Standardansicht ist die Karte
     txt('Fish Head').wait_for()
     view='Liste'
     search=pg.get_by_role('searchbox')
@@ -97,6 +98,7 @@ def run(browser):
     pg.wait_for_timeout(250)
     check('Bali')
     pg.get_by_test_id('open-mv-pilot').click()
+    txt('Liste').click()  # v48: Standardansicht ist die Karte
     txt('Fish Head').wait_for()
     print('PASS list, alias, north, Ari, Baa, Fuvahmulah, Addu, Manta ×2, favorites, no WebGL, world and back')
     view='Kudarah'
@@ -209,9 +211,8 @@ def comparisons(browser):
     check('00.00 Uhr')
     shot('de-430-datenluecke')
     txt('Zurück').click()
-    pg.get_by_role('button',name='Prüfbericht',exact=False).click()
-    check('In Prüfung')
-    shot('de-430-pruefung')
+    # v48: Ansicht «Prüfbericht» aus der App entfernt, nur noch in docs/pruefbericht/ dokumentiert.
+    assert pg.get_by_role('button',name='Prüfbericht',exact=False).count()==0
     ctx.close()
     print('PASS model switch, time, local midnight and missing values, unresolved record')
 
@@ -220,11 +221,11 @@ def webgl(browser):
     init(browser,430,'en')
     pg.goto(url)
     pg.get_by_test_id('home-card-dive').click()
-    txt('Fish Head').wait_for()
+    txt('Map').wait_for()
     view='Karte mit WebGL'
     pg.get_by_role('searchbox').fill('Hanifaru')
     txt('Map').click()
-    check('OpenFreeMap')
+    check('Satellite: EOxCloudless')  # v48: Satellit ist Standard
     marker=pg.locator('button[aria-label*="Hanifaru Bay"]')
     marker.wait_for()
     assert 'Snorkel' not in marker.inner_text()
