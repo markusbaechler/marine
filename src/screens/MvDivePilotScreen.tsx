@@ -493,6 +493,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
             onSelectSite={(s) => setSelectedSite(s)}
             onFallbackToList={() => setView('list')}
             userPos={userPos}
+            loading={loading}
             lang={lang}
           />
         )}

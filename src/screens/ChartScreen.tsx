@@ -78,6 +78,7 @@ import {
 } from '../lib/ais'
 import { MAX_RADIUS_M, MIN_RADIUS_M } from '../lib/anchor'
 import { getEnv } from '../lib/env'
+import { ESRI_CLEAR_TILES, registerEsriClearProtocol } from '../lib/esriClearProtocol'
 import {
   bearingDeg,
   crossTrackErrorNm,
@@ -829,6 +830,7 @@ export function ChartScreen({
     if (!mapContainerRef.current || mapRef.current) return
     const start = revier === 'lago' ? LAGO_START : revier === 'dive' ? DIVE_START : SEA_START
     ensureLandFixProtocol()
+    registerEsriClearProtocol()
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: SEAMAP_STYLE,
@@ -860,7 +862,7 @@ export function ChartScreen({
       // Basiskarten: Esri Ozean-Bathymetrie / Esri Satellit + OpenSeaMap-Seezeichen (unter allen Overlays)
       baseLayerIdsRef.current = (map.getStyle().layers ?? []).map((l) => l.id)
       // Esri World Imagery: hochaufgeloest bis Zoom 19; EOX Sentinel-2 liegt darunter als lueckenloser Untergrund
-      map.addSource('bm-esri', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' })
+      map.addSource('bm-esri', { type: 'raster', tiles: [ESRI_CLEAR_TILES], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' })
       map.addSource('bm-satellite', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 15, attribution: 'Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2021)' })
       map.addSource('bm-sat-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri' })
       map.addSource('bm-seamarks', { type: 'raster', tiles: ['https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: 'OpenSeaMap' })

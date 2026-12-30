@@ -22,11 +22,13 @@ import {
 } from '../../lib/mv/currentFlow'
 import { dayPrefix, shortTime } from '../../lib/mv/siteCurrent'
 import { MvCurrentFlowOverlay } from './MvCurrentFlowOverlay'
+import { ESRI_CLEAR_TILES, registerEsriClearProtocol } from '../../lib/esriClearProtocol'
 import { computeDeflectedField, loadObstacles, type FlowGridField, type ObstacleSet } from '../../lib/mv/flowObstacles'
 
 const EOX_TILES =
   'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'
-const ESRI_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+// v51: über «esriclear», damit schwarze Esri-Platzhalter den EOx-Untergrund nicht verdecken.
+const ESRI_TILES = ESRI_CLEAR_TILES
 
 export const SITE_CLOSEUP_ZOOM = 15.5
 const PLAY_STEP_MS = 900
@@ -115,6 +117,7 @@ export function MvSiteSatellite({
     let m: maplibregl.Map | null = null
     let marker: maplibregl.Marker | null = null
     try {
+      registerEsriClearProtocol()
       m = new maplibregl.Map({
         container: ref.current,
         style: {
@@ -320,7 +323,8 @@ export function MvSiteSatellite({
         )}
       </div>
 
-      {hours.length > 1 && (
+      {/* v51: Regler schon während des Ladens als Platzhalter zeigen, damit das Layout nicht springt. */}
+      {(hours.length > 1 || (!cond && condLoading)) && (
         <div className="flex items-center gap-2 border-b border-line px-3 py-2" data-testid="mv-flow-controls">
           <button
             type="button"
@@ -328,7 +332,7 @@ export function MvSiteSatellite({
               if (!playing && idx >= hours.length - 1) onHourOffset(0)
               setPlaying((p) => !p)
             }}
-            disabled={field.mode === 'none' && !playing}
+            disabled={hours.length <= 1 || (field.mode === 'none' && !playing)}
             aria-label={playing ? (de ? 'Wiedergabe anhalten' : 'Pause playback') : de ? 'Nächste 24 Stunden abspielen' : 'Play next 24 hours'}
             className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-page text-accent disabled:opacity-40"
             data-testid="mv-flow-play"
@@ -338,7 +342,8 @@ export function MvSiteSatellite({
           <input
             type="range"
             min={0}
-            max={hours.length - 1}
+            max={Math.max(0, hours.length - 1)}
+            disabled={hours.length <= 1}
             step={1}
             value={idx}
             onChange={(e) => {

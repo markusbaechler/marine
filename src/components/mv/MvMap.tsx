@@ -16,6 +16,8 @@ interface MvMapProps {
   onFallbackToList: () => void
   /** Aktuelle GPS-Position; null, wenn kein Fix oder keine Freigabe vorliegt. */
   userPos?: { lat: number; lon: number } | null
+  /** v51: Katalog wird noch geladen – dann keinen Hinweis «keine Kartenposition» zeigen. */
+  loading?: boolean
   /** v49: Karte auf diesen Platz zentrieren (aus der Nahaufnahme im Detail). Hat Vorrang vor der GPS-Zentrierung. */
   focusSiteId?: string | null
   lang: Lang
@@ -34,7 +36,7 @@ function isWebGlSupported(): boolean {
   }
 }
 
-export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, userPos = null, focusSiteId = null, lang }: MvMapProps) {
+export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, userPos = null, focusSiteId = null, lang, loading = false }: MvMapProps) {
   const de = lang === 'de'
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -252,20 +254,23 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
       })
     }
     src.setData({ type: 'FeatureCollection', features })
+    // v51: Ein leerer LngLatBounds (Katalog noch nicht geladen oder Filter ohne Treffer) wirft bei toString().
+    // Traf ein GPS-Fix vor dem Katalog ein, stürzte die Karte dadurch ab und die App blieb leer.
+    const boundsKey = bounds.isEmpty() ? '' : bounds.toString()
     const gps = userPosRef.current
     const focusSite = focusSiteId ? sites.find((x) => x.siteId === focusSiteId) : undefined
     const focusPos = focusSite ? primaryPosition(focusSite) : null
     if (focusPos) {
       gpsCenteredRef.current = true
-      previousBounds.current = bounds.toString()
+      previousBounds.current = boundsKey
       map.jumpTo({ center: [focusPos.lon, focusPos.lat], zoom: 13 })
     } else if (gps && !gpsCenteredRef.current) {
       // Auf die GPS-Position ausgerichtet; der bisherige Gesamtausschnitt entfällt dann.
       gpsCenteredRef.current = true
-      previousBounds.current = bounds.toString()
+      previousBounds.current = boundsKey
       map.jumpTo({ center: [gps.lon, gps.lat], zoom: Math.max(map.getZoom(), 10.5) })
     } else if (!gpsCenteredRef.current && !bounds.isEmpty() && previousBounds.current !== bounds.toString()) {
-      previousBounds.current = bounds.toString()
+      previousBounds.current = boundsKey
       map.fitBounds(bounds, { duration: 0, maxZoom: 10, padding: { left: 40, right: 40, top: 70, bottom: 50 } })
     }
   }, [sites, styleReady, focusSiteId])
@@ -356,7 +361,7 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
         </button>
       </div>
 
-      {!sites.some((s) => primaryPosition(s)) && (
+      {!loading && !sites.some((s) => primaryPosition(s)) && (
         <div className="absolute inset-x-3 top-24 z-10 rounded-xl bg-surface p-3 text-sm">
           <p>{de ? 'Für diese Auswahl ist keine Kartenposition verfügbar.' : 'No map position for this selection.'}</p>
           <button type="button" onClick={onFallbackToList} className="mt-2 underline">
