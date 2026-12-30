@@ -4,17 +4,17 @@
  "counts": {
   "base": 5361,
   "worldwideBefore": 5115,
-  "new": 8701,
-  "worldwideTotal": 13816,
-  "enriched": 485,
-  "regions": 39,
-  "bytes": 1491199
+  "new": 9620,
+  "worldwideTotal": 14735,
+  "enriched": 541,
+  "regions": 41,
+  "bytes": 1712711
  },
  "regions": [
   {
    "id": "g2_16",
-   "file": "g2_16.5ae8d6cb7924.json",
-   "count": 119,
+   "file": "g2_16.a5ee535c78ce.json",
+   "count": 120,
    "updates": 15,
    "bounds": [
     144.558449,
@@ -22,11 +22,11 @@
     152.956467,
     -31.413428
    ],
-   "bytes": 22923
+   "bytes": 23174
   },
   {
    "id": "g3_11",
-   "file": "g3_11.df92768dec2b.json",
+   "file": "g3_11.c6317cc550e2.json",
    "count": 173,
    "updates": 1,
    "bounds": [
@@ -35,11 +35,11 @@
     57.82156,
     -12.663452
    ],
-   "bytes": 26304
+   "bytes": 26970
   },
   {
    "id": "g3_17",
-   "file": "g3_17.2378b1a39833.json",
+   "file": "g3_17.98e181fb87b2.json",
    "count": 125,
    "updates": 2,
    "bounds": [
@@ -48,50 +48,63 @@
     179.956741,
     -15.52308
    ],
-   "bytes": 18881
+   "bytes": 19103
   },
   {
    "id": "g4_13",
-   "file": "g4_13.d6a16e7c1985.json",
-   "count": 200,
+   "file": "g4_13.1de7feb501e4.json",
+   "count": 245,
    "updates": 6,
    "bounds": [
     80.061321,
-    -2.01577,
-    99.978032,
-    9.800118
+    -2.112098,
+    99.994812,
+    9.943151
    ],
-   "bytes": 31627
+   "bytes": 42088
   },
   {
    "id": "g4_14",
-   "file": "g4_14.85137272fac9.json",
-   "count": 397,
-   "updates": 42,
+   "file": "g4_14.6a9babbb0fd2.json",
+   "count": 603,
+   "updates": 59,
    "bounds": [
     100.015347,
-    -8.92239,
-    119.801359,
+    -9.847,
+    119.868264,
     9.803226
    ],
-   "bytes": 70781
+   "bytes": 123100
   },
   {
-   "id": "g4_15",
-   "file": "g4_15.5ebe662e1269.json",
-   "count": 353,
-   "updates": 66,
+   "id": "g4_15a",
+   "file": "g4_15a.bf243ed2ef1d.json",
+   "count": 482,
+   "updates": 38,
    "bounds": [
-    121.591702,
-    -8.562816,
+    120.40535,
+    -9.38,
+    136.366339,
+    0.487083
+   ],
+   "bytes": 90356
+  },
+  {
+   "id": "g4_15b",
+   "file": "g4_15b.485f947abbd3.json",
+   "count": 458,
+   "updates": 63,
+   "bounds": [
+    123.062153,
+    0.495065,
     138.213115,
     9.999535
    ],
-   "bytes": 64945
+   "bytes": 91154
   },
   {
    "id": "g5_1",
-   "file": "g5_1.b9838fe87486.json",
+   "file": "g5_1.3100dccda8a1.json",
    "count": 182,
    "updates": 0,
    "bounds": [
@@ -100,25 +113,25 @@
     -155.835571,
     22.10918
    ],
-   "bytes": 32896
+   "bytes": 33705
   },
   {
    "id": "g5_10",
-   "file": "g5_10.5bc82b399ad2.json",
-   "count": 341,
-   "updates": 66,
+   "file": "g5_10.e012f3afcc3a.json",
+   "count": 359,
+   "updates": 67,
    "bounds": [
     33.777294,
     19.62836,
     39.013653,
     29.548021
    ],
-   "bytes": 65210
+   "bytes": 71161
   },
   {
    "id": "g5_15",
-   "file": "g5_15.576c50009ca2.json",
-   "count": 405,
+   "file": "g5_15.73e0e174bdb5.json",
+   "count": 407,
    "updates": 10,
    "bounds": [
     120.000916,
@@ -126,11 +139,11 @@
     128.147278,
     26.744691
    ],
-   "bytes": 72420
+   "bytes": 75751
   },
   {
    "id": "g5_4a",
-   "file": "g5_4a.d8d8999cafc2.json",
+   "file": "g5_4a.98c829fabeef.json",
    "count": 524,
    "updates": 19,
    "bounds": [
@@ -139,11 +152,11 @@
     -81.294494,
     19.259051
    ],
-   "bytes": 92552
+   "bytes": 94287
   },
   {
    "id": "g5_4b",
-   "file": "g5_4b.1b5a7c3fdd65.json",
+   "file": "g5_4b.57d6b2520f9f.json",
    "count": 533,
    "updates": 11,
    "bounds": [
@@ -152,37 +165,37 @@
     -80.00021,
     29.984765
    ],
-   "bytes": 99856
+   "bytes": 102682
   },
   {
    "id": "g5_5a",
-   "file": "g5_5a.5c7a22e2b7ab.json",
-   "count": 487,
-   "updates": 35,
+   "file": "g5_5a.8355089e1f6c.json",
+   "count": 488,
+   "updates": 36,
    "bounds": [
     -79.996734,
     10.181808,
-    -68.28882,
+    -68.28732,
     26.812734
    ],
-   "bytes": 86372
+   "bytes": 88239
   },
   {
    "id": "g5_5b",
-   "file": "g5_5b.77def34550fc.json",
-   "count": 490,
-   "updates": 33,
+   "file": "g5_5b.8fb5e31d8d17.json",
+   "count": 492,
+   "updates": 32,
    "bounds": [
-    -68.288612,
+    -68.28721,
     11.085428,
     -60.489993,
     18.493285
    ],
-   "bytes": 88520
+   "bytes": 90136
   },
   {
    "id": "g5_8",
-   "file": "g5_8.27b253405a2b.json",
+   "file": "g5_8.f0495f60bae5.json",
    "count": 168,
    "updates": 0,
    "bounds": [
@@ -191,12 +204,12 @@
     -13.448789,
     29.37851
    ],
-   "bytes": 28202
+   "bytes": 28860
   },
   {
    "id": "g6_10",
-   "file": "g6_10.c3b1c6c3cddc.json",
-   "count": 524,
+   "file": "g6_10.0d7fc1911aef.json",
+   "count": 528,
    "updates": 1,
    "bounds": [
     20.001211,
@@ -204,12 +217,12 @@
     34.089031,
     42.464626
    ],
-   "bytes": 77806
+   "bytes": 79084
   },
   {
    "id": "g6_2",
-   "file": "g6_2.54ced82a2a61.json",
-   "count": 124,
+   "file": "g6_2.c8f3420eaf05.json",
+   "count": 125,
    "updates": 0,
    "bounds": [
     -124.23975,
@@ -217,11 +230,11 @@
     -120.068378,
     49.577329
    ],
-   "bytes": 20636
+   "bytes": 21197
   },
   {
    "id": "g6_3",
-   "file": "g6_3.3319296604cb.json",
+   "file": "g6_3.1aa0c885205c.json",
    "count": 160,
    "updates": 2,
    "bounds": [
@@ -230,11 +243,11 @@
     -104.758029,
     38.271417
    ],
-   "bytes": 29013
+   "bytes": 29693
   },
   {
    "id": "g6_5",
-   "file": "g6_5.1e41848d43a9.json",
+   "file": "g6_5.d14a45478b69.json",
    "count": 132,
    "updates": 0,
    "bounds": [
@@ -243,11 +256,11 @@
     -64.619951,
     45.024221
    ],
-   "bytes": 19357
+   "bytes": 19516
   },
   {
    "id": "g6_8",
-   "file": "g6_8.f19b21d51a28.json",
+   "file": "g6_8.38095bf4782c.json",
    "count": 303,
    "updates": 1,
    "bounds": [
@@ -256,12 +269,12 @@
     -0.016823,
     49.994498
    ],
-   "bytes": 47114
+   "bytes": 47925
   },
   {
    "id": "g6_9a",
-   "file": "g6_9a.001ae31ba9de.json",
-   "count": 642,
+   "file": "g6_9a.5db598c05395.json",
+   "count": 646,
    "updates": 29,
    "bounds": [
     0.106087,
@@ -269,50 +282,50 @@
     19.999838,
     42.10545
    ],
-   "bytes": 108698
+   "bytes": 112746
   },
   {
    "id": "g6_9b",
-   "file": "g6_9b.d6c9638e3149.json",
-   "count": 619,
-   "updates": 53,
+   "file": "g6_9b.59ed7caff0dd.json",
+   "count": 622,
+   "updates": 54,
    "bounds": [
     3.110483,
     42.106087,
     19.076634,
     49.946097
    ],
-   "bytes": 104409
+   "bytes": 107703
   },
   {
    "id": "g7_8",
-   "file": "g7_8.a287479c0334.json",
-   "count": 221,
+   "file": "g7_8.ec83e1a36e67.json",
+   "count": 223,
    "updates": 1,
    "bounds": [
     -10.302086,
     50.007739,
-    -1.949601,
-    56.538406
+    -0.547709,
+    58.94009
    ],
-   "bytes": 29908
+   "bytes": 30265
   },
   {
    "id": "g7_9",
-   "file": "g7_9.cf879d966302.json",
+   "file": "g7_9.675423a4dcff.json",
    "count": 83,
-   "updates": 40,
+   "updates": 41,
    "bounds": [
     0.440311,
     50.165161,
     18.802655,
     59.820143
    ],
-   "bytes": 17886
+   "bytes": 18184
   },
   {
    "id": "w0_1",
-   "file": "w0_1.324c5bc01492.json",
+   "file": "w0_1.e62effd17f26.json",
    "count": 18,
    "updates": 0,
    "bounds": [
@@ -321,11 +334,11 @@
     -64.925938,
     -33.019691
    ],
-   "bytes": 2886
+   "bytes": 2962
   },
   {
    "id": "w0_2",
-   "file": "w0_2.a41f1ce98117.json",
+   "file": "w0_2.035833a8a38d.json",
    "count": 5,
    "updates": 0,
    "bounds": [
@@ -334,11 +347,11 @@
     -57.504158,
     -38.04701
    ],
-   "bytes": 934
+   "bytes": 951
   },
   {
    "id": "w0_3",
-   "file": "w0_3.48c6ce8f12a1.json",
+   "file": "w0_3.b680c88630d0.json",
    "count": 19,
    "updates": 0,
    "bounds": [
@@ -347,7 +360,7 @@
     18.487158,
     -33.874976
    ],
-   "bytes": 3309
+   "bytes": 3421
   },
   {
    "id": "w0_4",
@@ -364,8 +377,8 @@
   },
   {
    "id": "w0_5",
-   "file": "w0_5.1c1724808baf.json",
-   "count": 93,
+   "file": "w0_5.4ffabd5bcd4c.json",
+   "count": 94,
    "updates": 2,
    "bounds": [
     138.462925,
@@ -373,25 +386,25 @@
     176.07816,
     -34.968968
    ],
-   "bytes": 15583
+   "bytes": 16165
   },
   {
    "id": "w1_0",
-   "file": "w1_0.32e5cf31bb56.json",
-   "count": 104,
+   "file": "w1_0.8cf943a10277.json",
+   "count": 105,
    "updates": 0,
    "bounds": [
     -172.36433,
     -21.277378,
-    -145.682144,
+    -145.462203,
     -13.43604
    ],
-   "bytes": 19606
+   "bytes": 20504
   },
   {
    "id": "w1_1",
-   "file": "w1_1.03f873a1c44e.json",
-   "count": 179,
+   "file": "w1_1.28c760ffa87e.json",
+   "count": 180,
    "updates": 17,
    "bounds": [
     -112.2975,
@@ -399,12 +412,12 @@
     -75.654774,
     28.3885
    ],
-   "bytes": 31002
+   "bytes": 31599
   },
   {
    "id": "w1_2",
-   "file": "w1_2.89aba33ddc2d.json",
-   "count": 188,
+   "file": "w1_2.0091ee17ff4e.json",
+   "count": 190,
    "updates": 0,
    "bounds": [
     -59.65647,
@@ -412,11 +425,11 @@
     -22.870874,
     16.911716
    ],
-   "bytes": 28394
+   "bytes": 29209
   },
   {
    "id": "w1_3",
-   "file": "w1_3.0407fb8522fe.json",
+   "file": "w1_3.0ee206a078c5.json",
    "count": 355,
    "updates": 4,
    "bounds": [
@@ -425,12 +438,12 @@
     58.505271,
     26.228451
    ],
-   "bytes": 56097
+   "bytes": 56785
   },
   {
    "id": "w1_4",
-   "file": "w1_4.53b19b6cb7af.json",
-   "count": 179,
+   "file": "w1_4.a93e1f46a89d.json",
+   "count": 180,
    "updates": 15,
    "bounds": [
     73.759568,
@@ -438,20 +451,20 @@
     119.97353,
     22.530951
    ],
-   "bytes": 33011
+   "bytes": 33830
   },
   {
    "id": "w1_5",
-   "file": "w1_5.d0befc297104.json",
-   "count": 116,
+   "file": "w1_5.7bf639b2d5a1.json",
+   "count": 149,
    "updates": 12,
    "bounds": [
-    144.622993,
+    122.653341,
     -29.92764,
     167.683082,
     13.476191
    ],
-   "bytes": 20230
+   "bytes": 25374
   },
   {
    "id": "w2_0",
@@ -468,20 +481,20 @@
   },
   {
    "id": "w2_1",
-   "file": "w2_1.13f4884022d0.json",
-   "count": 20,
-   "updates": 0,
+   "file": "w2_1.db57a3354789.json",
+   "count": 21,
+   "updates": 1,
    "bounds": [
-    -86.472015,
+    -87.31203,
     30.023922,
     -81.534348,
     45.316185
    ],
-   "bytes": 3245
+   "bytes": 3584
   },
   {
    "id": "w2_2",
-   "file": "w2_2.58da4c83e85b.json",
+   "file": "w2_2.5b9e11739d8c.json",
    "count": 89,
    "updates": 0,
    "bounds": [
@@ -490,20 +503,33 @@
     -25.00351,
     39.09916
    ],
-   "bytes": 14985
+   "bytes": 14979
   },
   {
    "id": "w2_3",
-   "file": "w2_3.b9b5022b8e19.json",
-   "count": 1,
+   "file": "w2_3.badfc77e724b.json",
+   "count": 2,
    "updates": 2,
    "bounds": [
     22.81807,
     54.26308,
-    23.6042,
+    38.046942,
     56.9348
    ],
-   "bytes": 466
+   "bytes": 643
+  },
+  {
+   "id": "w2_4",
+   "file": "w2_4.adfa8a78293f.json",
+   "count": 2,
+   "updates": 0,
+   "bounds": [
+    60.2,
+    57.714,
+    60.20443,
+    57.74433
+   ],
+   "bytes": 491
   },
   {
    "id": "w2_5",
