@@ -165,10 +165,11 @@ describe('curated dive sites & enriched metadata', () => {
     }
   })
 
-  it('finds dive sites by name and region', () => {
-    expect(searchDiveSites('Dhangethi')[0]?.name).toBe('Dhangethi Thila')
-    expect(searchDiveSites('Kudarah')[0]?.name).toBe('Kudarah Thila')
-    expect(searchDiveSites('Dhigurah').length).toBeGreaterThanOrEqual(4)
+  it('finds worldwide sites but never bypasses the Maldives pilot via v1 search', () => {
+    expect(searchDiveSites('Bali').length).toBeGreaterThan(0)
+    expect(searchDiveSites('Dhangethi')).toEqual([])
+    expect(searchDiveSites('Kudarah')).toEqual([])
+    expect(searchDiveSites('Dhigurah')).toEqual([])
   })
 })
 

@@ -1,3 +1,4 @@
+import { openMeteoFetch } from './mv/conditions'
 // 72h Wind-, Wolken- & Niederschlags-Raster für den Karten-Viewport (Open-Meteo Multi-Point)
 import type { SeaWeatherModel } from './liveData'
 
@@ -49,7 +50,7 @@ export async function fetchViewportWeatherGrid(
     `&hourly=wind_speed_10m,wind_direction_10m,precipitation,cloud_cover` +
     `&forecast_hours=72&wind_speed_unit=kn&timezone=auto${modelParam}`
 
-  const res = await fetch(url)
+  const res = await openMeteoFetch(url)
   if (!res.ok) throw new Error(`Open-Meteo Grid ${res.status}`)
   const raw = await res.json()
   const arr = Array.isArray(raw) ? raw : [raw]

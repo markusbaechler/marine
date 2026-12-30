@@ -1,3 +1,4 @@
+import { openMeteoFetch } from './mv/conditions'
 // Skipper-Briefing: Segel-Ampel, Drucktendenz, bestes 72h-Wetterfenster und 6-Modelle-Vergleich
 import type { SeaWeatherHour, SeaWeatherModel } from './liveData'
 
@@ -262,7 +263,7 @@ export async function fetchMultiModelForecast(
     `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
     `&hourly=wind_speed_10m,wind_gusts_10m,precipitation` +
     `&forecast_hours=72&wind_speed_unit=kn&timezone=auto&models=${modelsParam}`
-  const res = await fetch(url, { signal })
+  const res = await openMeteoFetch(url, { signal })
   if (!res.ok) throw new Error(`Open-Meteo Multi-Model ${res.status}`)
   return parseMultiModelResponse(await res.json())
 }

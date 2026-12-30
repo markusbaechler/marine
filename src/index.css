@@ -637,3 +637,22 @@ body,
   filter: grayscale(1) brightness(0.78) contrast(1.15);
   opacity: 0.85;
 }
+
+/* Use mode-specific notice colors and foregrounds, including red-only night mode. */
+.mv-pilot .bg-amber-50 { background-color: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
+.mv-pilot .bg-emerald-50 { background-color: var(--good-bg); color: var(--good-ink); border-color: var(--good-line); }
+.mv-pilot .bg-red-50 { background-color: var(--bad-bg); color: var(--bad-ink); border-color: var(--bad-line); }
+.mv-pilot .bg-accent { color:var(--accent-fg); }
+.mv-pilot .bg-page { background-color:var(--bg); }
+.mv-pilot .bg-surface { background-color:var(--surface); }
+.mv-pilot input::placeholder { color:var(--muted); }
+.mv-pilot code, .mv-pilot p { overflow-wrap:anywhere; }
+.mv-pilot select { max-width:100%; min-width:0; }
+[data-mode="night"] .mv-pilot {
+  --muted:#f84d49;
+  --ink:#ff6862;
+  --accent:#ff5550;
+  --line:#812424;
+  --warn-line:#bc4039;
+}
+[data-mode="night"] .mv-pilot .maplibregl-marker { background:#160000; color:#ff6862; border-color:#e64943; }

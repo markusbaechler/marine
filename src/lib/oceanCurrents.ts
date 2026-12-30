@@ -1,3 +1,4 @@
+import { getOpenMeteoBudgetUsage, openMeteoFetch } from './mv/conditions'
 // Unterwasserströmungen, Gezeiten, Atoll-Analyse & Küsten-/Riff-Maskierung (Open-Meteo Marine + OSM Overpass, kostenlos)
 import type { Lang } from './i18n'
 import type { AtollSide, DiveSite } from './diveSites'
@@ -562,7 +563,7 @@ export async function fetchSiteCurrentForecast(
     '&forecast_days=5&timezone=auto'
 
   try {
-    const res = await fetch(url)
+    const res = await openMeteoFetch(url)
     if (!res.ok) throw new Error('Open-Meteo Marine ' + res.status)
     const d = await res.json()
 
@@ -760,24 +761,41 @@ export async function fetchViewportCurrentGrid(
   const dLat = Math.max(0.06, bounds.north - bounds.south)
   const dLon = Math.max(0.06, bounds.east - bounds.west)
   const isWide = (opts?.zoom != null && opts.zoom < 7) || dLat > 6 || dLon > 6
-  const cols = isWide ? 6 : 3
-  const rows = isWide ? 6 : 3
   const south = bounds.south
   const west = bounds.west
   const north = south + dLat
   const east = west + dLon
+  const extent = [south, west, north, east].map(roundGridCoord).join(',')
+  const keyFor = (size: number) => GRID_CACHE_PREFIX + size + 'x' + size + ':' + extent
 
-  const cacheKey =
-    GRID_CACHE_PREFIX + cols + 'x' + rows + ':' +
-    [roundGridCoord(south), roundGridCoord(west), roundGridCoord(north), roundGridCoord(east)].join(',')
-
-  const mem = memGridCache.get(cacheKey)
-  if (mem && Date.now() - mem.fetchedAt <= CACHE_TTL_MS) return mem
-  const disk = readLocalCache<ViewportCurrentGrid>(cacheKey, CACHE_TTL_MS, false)
-  if (disk && Array.isArray(disk.cells) && Array.isArray(disk.hours) && Array.isArray(disk.hourlyCells)) {
-    memGridCache.set(cacheKey, disk)
-    return disk
+  // Existing 6x6 entries can still serve offline users. They cost no API units.
+  const sizes = isWide ? [5, 6, 3] : [3]
+  const cachedGrid = (allowStale: boolean) => {
+    for (const size of sizes) {
+      const key = keyFor(size)
+      const mem = memGridCache.get(key)
+      if (mem && (allowStale || Date.now() - mem.fetchedAt <= CACHE_TTL_MS)) return mem
+      const disk = readLocalCache<ViewportCurrentGrid>(key, CACHE_TTL_MS, allowStale)
+      if (disk && disk.cols === size && disk.rows === size && Array.isArray(disk.cells) &&
+          disk.cells.length === size * size && Array.isArray(disk.hours) && Array.isArray(disk.hourlyCells)) {
+        memGridCache.set(key, disk)
+        return disk
+      }
+    }
+    return null
   }
+  const fresh = cachedGrid(false)
+  if (fresh) return fresh
+
+  // Four fields over 48 h cost one unit per location. Use an odd side length
+  // for a real centre cell. openMeteoFetch alone debits the budget and enforces backoff.
+  const { limits, minute, hour, day, month } = getOpenMeteoBudgetUsage()
+  const remaining = Math.min(
+    limits.perMinute - minute, limits.perHour - hour, limits.perDay - day, limits.perMonth - month
+  )
+  const cols = isWide && remaining >= 25 ? 5 : 3
+  const rows = cols
+  const cacheKey = keyFor(cols)
 
   const pts: { lat: number; lon: number }[] = []
   for (let r = 0; r < rows; r++) {
@@ -795,7 +813,7 @@ export async function fetchViewportCurrentGrid(
     '&hourly=ocean_current_velocity,ocean_current_direction,sea_level_height_msl,wave_height&forecast_hours=48&timezone=auto'
 
   try {
-    const res = await fetch(url)
+    const res = await openMeteoFetch(url)
     if (!res.ok) throw new Error('Open-Meteo Marine Grid ' + res.status)
     const raw = await res.json()
     const arr = Array.isArray(raw) ? raw : [raw]
@@ -864,7 +882,7 @@ export async function fetchViewportCurrentGrid(
     writeLocalCache(cacheKey, grid)
     return grid
   } catch (err) {
-    const stale = memGridCache.get(cacheKey) ?? readLocalCache<ViewportCurrentGrid>(cacheKey, CACHE_TTL_MS, true)
+    const stale = cachedGrid(true)
     if (stale) return stale
     throw err
   }

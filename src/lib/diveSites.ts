@@ -82,11 +82,6 @@ export function bestMonthsForSite(site: DiveSite): number[] {
   return []
 }
 
-export function indiveSearchUrl(site: DiveSite): string {
-  const q = encodeURIComponent([site.name, site.country || site.region].filter(Boolean).join(' '))
-  return `https://www.google.com/search?q=site:indive.io+${q}`
-}
-
 export const CURATED_DIVE_SITES: DiveSite[] = [
   // MALEDIVEN – SOUTH ARI ATOLL (inkl. Dhigurah & Dhangethi Region)
   { id: 'mv-sa-dhangethi-thila', reefShape: 'thila', reefAxisDeg: 25, name: 'Dhangethi Thila', region: 'South Ari Atoll', lat: 3.5752, lon: 72.9428, siteType: 'thila', depthRange: '12–30 m', topDepthM: 12, maxDepthM: 30, difficulty: 'intermediate', currentExposure: 'medium', atollSide: 'east', highlightsDe: ['Weichkorallen', 'Füsiliere', 'Graue Riffhaie', 'Adlerrochen'], highlightsEn: ['Soft corals', 'Fusiliers', 'Grey reef sharks', 'Eagle rays'], noteDe: 'Fischreiche Unterwasser-Kuppe vor Dhangethi mit Überhängen und farbenfrohen Weichkorallen. Bei einströmendem Wasser sammeln sich Füsiliere, Schnapper und Riffhaie an der Luv-Kante.', noteEn: 'Fish-rich pinnacle off Dhangethi with overhangs and lush soft corals. On incoming flow, fusiliers, snappers and reef sharks gather on the up-current edge.', country: 'Malediven', bestMonths: [12,1,2,3,4,5], source: 'curated' },
@@ -261,10 +256,17 @@ export const CURATED_DIVE_SITES: DiveSite[] = [
   { id: "pw-blue-corner", name: "Blue Corner (Palau)", region: "Palau", country: "Palau", lat: 7.1365, lon: 134.2215, siteType: "wall", depthRange: "10–35 m", topDepthM: 10, maxDepthM: 35, difficulty: "advanced", currentExposure: "high", atollSide: "open", reefShape: "corner", bestMonths: [11,12,1,2,3,4,5], highlightsDe: ["Graue Riffhaie","Napoleon","Barrakudas","Riffhaken"], highlightsEn: ["Grey reef sharks","Napoleon wrasse","Barracuda","Reef hook"], noteDe: "Ikonisches Steilwand-Plateau in Palau — mit Riffhaken direkt vor dutzenden Riffhaien.", noteEn: "Iconic Palau wall plateau — hook in front-row to dozens of patrolling grey reef sharks.", source: 'curated' },
 ]
 
+// v1 has no verified Maldives access information. Use it only as an audit source.
+function outsidePilot(s:DiveSite) {
+  return !s.id.startsWith('mv-') && !/^(Malediven|Maldives|MV)$/i.test(s.country??'') &&
+    !(s.lat>=-0.95 && s.lat<=7.3 && s.lon>=72.3 && s.lon<=74)
+}
+export const WORLD_DIVE_SITES=CURATED_DIVE_SITES.filter(outsidePilot)
+
 export function searchDiveSites(query: string, limit = 6): DiveSite[] {
   const q = query.trim().toLowerCase()
   if (q.length < 2) return []
-  const matches = CURATED_DIVE_SITES.filter(
+  const matches = WORLD_DIVE_SITES.filter(
     (s) => s.name.toLowerCase().includes(q) || s.region.toLowerCase().includes(q)
   )
   matches.sort((a, b) => {
@@ -305,6 +307,7 @@ export async function fetchOverpassDiveSites(bounds: {
     if (raw) {
       const parsed = JSON.parse(raw) as { fetchedAt: number; sites: DiveSite[] }
       if (parsed && Array.isArray(parsed.sites) && Date.now() - parsed.fetchedAt <= OVERPASS_TTL_MS) {
+        parsed.sites=parsed.sites.filter(outsidePilot)
         memOverpass.set(key, parsed)
         return parsed.sites
       }
@@ -371,12 +374,12 @@ export async function fetchOverpassDiveSites(bounds: {
           source: 'osm',
         })
       }
-      const entry = { fetchedAt: Date.now(), sites }
+      const entry = { fetchedAt: Date.now(), sites:sites.filter(outsidePilot) }
       memOverpass.set(key, entry)
       try {
         localStorage.setItem(key, JSON.stringify(entry))
       } catch {}
-      return sites
+      return entry.sites
     } catch {
       continue
     }
@@ -514,7 +517,7 @@ let globalSitesPromise: Promise<DiveSite[]> | null = null
 let globalSitesCache: DiveSite[] | null = null
 
 export function getCachedGlobalDiveSites(): DiveSite[] {
-  return globalSitesCache ?? CURATED_DIVE_SITES
+  return globalSitesCache ?? WORLD_DIVE_SITES
 }
 
 export async function loadGlobalDiveSites(): Promise<DiveSite[]> {
@@ -524,13 +527,13 @@ export async function loadGlobalDiveSites(): Promise<DiveSite[]> {
       try {
         const base = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL : '/'
         const res = await fetch(`${base}data/dive-sites-global.json`)
-        if (!res.ok) return CURATED_DIVE_SITES
+        if (!res.ok) return WORLD_DIVE_SITES
         const payload = (await res.json()) as GlobalDiveDbPayload
-        const parsed = parseGlobalDiveDb(payload)
+        const parsed = parseGlobalDiveDb(payload).filter(outsidePilot)
         globalSitesCache = parsed
         return parsed
       } catch {
-        return CURATED_DIVE_SITES
+        return WORLD_DIVE_SITES
       }
     })()
   }

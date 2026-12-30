@@ -1,0 +1,127 @@
+{
+  "v": 2,
+  "region": "MV",
+  "reviewDate": "2026-12-30",
+  "schema": "marine-mv-pilot-v2",
+  "generatedAt": "2026-12-29T16:13:36.873Z",
+  "globalDbV1Sha256": "3c90ac97fce49fe36f78aa4509b5479cf5e7fbb298a58fc806753899a92b5c11",
+  "geofabrikPbf": {
+    "file": "maldives-261228.osm.pbf",
+    "sha256": "5ae20be9a5dedcab4a41867e441983058e6942ba00e84f94b2a56e9c8f0b41fe"
+  },
+  "files": {
+    "sites.v2.json": {
+      "sha256": "f94c6a1da7afb26a463966bcbe17019a38afbe1d5504a1cdef78fc9733a410e5",
+      "bytes": 2655312
+    },
+    "legacy-map.json": {
+      "sha256": "36328d39cd37f989d6347c7fe8a128e0b277717440734c233f4dbfcfc68eebcd",
+      "bytes": 145103
+    },
+    "open-cases.v2.json": {
+      "sha256": "98143b155b87b932140993a8be50a23159dd1bc3e1048b8dacaf2110cb975ebc",
+      "bytes": 180104
+    },
+    "species-summary.json": {
+      "sha256": "f4792d8748e4c4b2b2217209c6d0e579eb0ffdc8935a0fe31cee7eb92ae060ee",
+      "bytes": 56139
+    }
+  },
+  "licenses": {
+    "osm": "© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright",
+    "protectedAreas": "Maldives EPA / Baa Atoll Biosphere Reserve · official references only",
+    "gbif": "CC0 1.0 / CC BY 4.0 — iNaturalist Research-grade Observations via GBIF (DOI: 10.15468/ab3s5x)",
+    "worms": "CC BY 4.0 — WoRMS Editorial Board (DOI: 10.14284/170)",
+    "openMeteo": "CC BY 4.0 (non-commercial API) — Open-Meteo / E.U. Copernicus Marine Service Information (DOI: 10.48670/moi-00016, 10.48670/moi-00017)",
+    "openFreeMap": "OpenFreeMap / OpenMapTiles / ODbL 1.0",
+    "eoxCloudless": "CC BY-NC-SA 4.0 — EOxCloudless by EOX IT Services GmbH (Sentinel-2 2024)",
+    "manualReferences": "PADI, Euro-Divers, Saltus Maldives · links and site identity only",
+    "indive": "InDive (indive.io) · CC BY-NC-SA 4.0 · https://creativecommons.org/licenses/by-nc-sa/4.0/ · einmaliger Import 30.12.2026 · Daten: InDive, CC BY-NC-SA"
+  },
+  "coverageGaps": [
+    {
+      "atoll": "Thiladhunmathi (North) — Haa Alifu",
+      "adminRegion": "Haa Alifu (HA)",
+      "approvedSites": 1,
+      "noteDe": "1 amtlich dokumentierter Tauchplatz (H.A. Bilehdhoo Thila, ERA MPA). Übrige lokale Tauchplätze im Norden sind im Open-Data-Bestand weiterhin nicht abgedeckt.",
+      "noteEn": "1 officially documented site (H.A. Bilehdhoo Thila, ERA MPA). Remaining local sites in the north are not covered in open data."
+    },
+    {
+      "atoll": "Thiladhunmathi (South) — Haa Dhaalu",
+      "adminRegion": "Haa Dhaalu (HDh)",
+      "approvedSites": 1,
+      "noteDe": "1 amtlich dokumentierter Tauchplatz (H.Dh. Finey Thila, ERA CAP 2025–2035). Übrige lokale Tauchplätze vor Ort mit Tauchbasen klären.",
+      "noteEn": "1 officially documented site (H.Dh. Finey Thila, ERA CAP 2025–2035). Confirm remaining local sites with dive centres."
+    },
+    {
+      "atoll": "Gaafu Alifu / Gaafu Dhaalu (Huvadhu)",
+      "adminRegion": "Gaafu Alifu / Gaafu Dhaalu",
+      "approvedSites": 0,
+      "noteDe": "Keine belegten Tauchplätze im Open-Data-Bestand und keine ausgewiesenen Tauchplatz-Thilas/-Kandus im ERA-Portal für Huvadhu (dort nur Inselschutzgebiete Hithaadhoo & Dhigulaabadhoo). Lücke offen ausgewiesen.",
+      "noteEn": "No documented dive sites in open data and no designated dive-site thila/kandu MPAs on the ERA portal for Huvadhu. Gap openly disclosed."
+    },
+    {
+      "atoll": "Dhaalu Atoll",
+      "adminRegion": "Dhaalu Atoll",
+      "approvedSites": 0,
+      "noteDe": "Bisher kein ausreichend belegter Platz aus dem Altbestand im Katalog (ERA listet Dh. Fushikandu als MPA).",
+      "noteEn": "No sufficiently documented legacy site in this catalogue yet (ERA lists Dh. Fushikandu as MPA)."
+    },
+    {
+      "atoll": "Laamu Atoll",
+      "adminRegion": "Laamu Atoll",
+      "approvedSites": 0,
+      "noteDe": "Bisher kein ausreichend belegter Platz aus dem Altbestand im Katalog (ERA listet u. a. L. Gaadhoo Hithadhoo Kandu).",
+      "noteEn": "No sufficiently documented legacy site in this catalogue yet."
+    },
+    {
+      "atoll": "Meemu Atoll",
+      "adminRegion": "Meemu Atoll",
+      "approvedSites": 0,
+      "noteDe": "Bisher kein ausreichend belegter Platz aus dem Altbestand im Katalog (ERA listet M. Lhazikuraadi als MPA).",
+      "noteEn": "No sufficiently documented legacy site in this catalogue yet."
+    },
+    {
+      "atoll": "Noonu Atoll",
+      "adminRegion": "Noonu Atoll",
+      "approvedSites": 0,
+      "noteDe": "Bisher kein ausreichend belegter Platz aus dem Altbestand im Katalog (ERA listet N. Orimas Thila als MPA).",
+      "noteEn": "No sufficiently documented legacy site in this catalogue yet."
+    }
+  ],
+  "counts": {
+    "approvedSites": 826,
+    "planningAllowedSites": 0,
+    "legacyTotal": 246,
+    "legacyDecisions": {
+      "keep": 29,
+      "merge": 2,
+      "hold": 206,
+      "exclude": 9
+    },
+    "openCases": 259,
+    "byAtoll": {
+      "North Ari Atoll": 110,
+      "South Ari Atoll": 110,
+      "Baa Atoll": 65,
+      "North Malé Atoll": 102,
+      "Fuvahmulah": 23,
+      "Addu Atoll": 2,
+      "Rasdhoo Atoll": 22,
+      "South Malé Atoll": 109,
+      "Lhaviyani Atoll": 47,
+      "Vaavu Atoll": 56,
+      "Faafu Atoll": 2,
+      "Haa Alifu Atoll": 29,
+      "Haa Dhaalu Atoll": 15,
+      "Meemu Atoll": 62,
+      "Laamu Atoll": 26,
+      "Noonu Atoll": 34,
+      "Dhaalu Atoll": 2,
+      "Raa Atoll": 3,
+      "Thaa Atoll": 7
+    },
+    "visibleSites": 826,
+    "officialCards": 31
+  }
+}

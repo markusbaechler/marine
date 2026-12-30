@@ -1,0 +1,843 @@
+{
+  "source": "Environmental Regulatory Authority (ERA) — Maldives Protected Areas (nur Einzelfakten & Quellenverweise; keine rohen Grenzpolygone wegen ungeklärter Weitergaberechte in den Interim Terms vom 28.12.2026)",
+  "termsUrl": "https://protectedareas.environment.gov.mv/en/pages/terms-and-conditions",
+  "retrievedAt": "2026-12-30",
+  "areas": [
+    {
+      "siteId": "mv-aa-fish-head",
+      "slug": "mushimasmigili-thila",
+      "eraId": 74,
+      "title": "Mushimasmigili Thila",
+      "status": "Designated",
+      "areaHa": "269.00",
+      "referencePoint": {
+        "lat": 3.93694777,
+        "lon": 72.91652
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mushimasmigili-thila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.936948,72.916520": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 763
+          },
+          "coreArea": null
+        },
+        "3.935973,72.913141": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 470
+          },
+          "coreArea": null
+        },
+        "3.937800,72.915200": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 652
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-aa-maaya-thila",
+      "slug": "mayaa-thila",
+      "eraId": 71,
+      "title": "Mayaa Thila",
+      "status": "Designated",
+      "areaHa": "1,024.00",
+      "referencePoint": {
+        "lat": 4.08294926,
+        "lon": 72.85335
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mayaa-thila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "4.082949,72.853350": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 1597
+          },
+          "coreArea": null
+        },
+        "4.091363,72.861972": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 275
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-ad-kudarah-thila",
+      "slug": "kudarah-thila",
+      "eraId": 75,
+      "title": "Kudarah Thila",
+      "status": "Designated",
+      "areaHa": "269.00",
+      "referencePoint": {
+        "lat": 3.56157088,
+        "lon": 72.9196
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.561571,72.919600": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 802
+          },
+          "coreArea": null
+        },
+        "3.558200,72.912200": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 109
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-b-hanifaru-bay",
+      "slug": "hanifaru-region",
+      "eraId": 43,
+      "title": "Hanifaru Region",
+      "status": "Designated",
+      "areaHa": "529.00",
+      "referencePoint": {
+        "lat": 5.1793805443211,
+        "lon": 73.146457386724
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/hanifaru-region",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "5.179381,73.146457": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 587
+          },
+          "coreArea": null
+        },
+        "5.171500,73.145800": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 66
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-sa-rangali-madivaru",
+      "slug": "faruhulhuvalhi-beyru",
+      "eraId": 76,
+      "title": "Faruhulhuvalhi beyru",
+      "status": "Designated",
+      "areaHa": "861.00",
+      "referencePoint": {
+        "lat": 3.5886980805579,
+        "lon": 72.723305767212
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/faruhulhuvalhi-beyru",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.588698,72.723306": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 873
+          },
+          "coreArea": null
+        },
+        "3.595450,72.718930": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 71
+          },
+          "coreArea": null
+        },
+        "3.587970,72.719390": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 903
+          },
+          "coreArea": null
+        },
+        "3.619200,72.711500": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 2543
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-ad-british-loyalty",
+      "slug": "british-loyalty",
+      "eraId": 92,
+      "title": "British Loyalty Shipwreck",
+      "status": "Designated",
+      "areaHa": "64.70",
+      "referencePoint": {
+        "lat": -0.6388836,
+        "lon": 73.11379
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/british-loyalty",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "-0.638884,73.113790": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 72
+          },
+          "coreArea": null
+        },
+        "-0.665000,73.137000": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 3055
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-k-victory-wreck",
+      "slug": "maldives-victory-wreck",
+      "eraId": 66,
+      "title": "Maldives Victory Wreck",
+      "status": "Designated",
+      "areaHa": "4.75",
+      "referencePoint": {
+        "lat": 4.177998376,
+        "lon": 73.52680474
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/maldives-victory-wreck",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "4.177998,73.526805": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 0
+          },
+          "coreArea": null
+        },
+        "4.179900,73.525380": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 39
+          },
+          "coreArea": null
+        },
+        "4.187200,73.524200": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 714
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-gn-farikede",
+      "slug": "farikede",
+      "eraId": 89,
+      "title": "Farikede",
+      "status": "Designated",
+      "areaHa": "637.00",
+      "referencePoint": {
+        "lat": -0.317229,
+        "lon": 73.437688
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/farikede",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "-0.317229,73.437688": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 470
+          },
+          "coreArea": null
+        },
+        "-0.325970,73.449140": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 281
+          },
+          "coreArea": null
+        },
+        "-0.318000,73.442000": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 284
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-aa-rasdhoo-madivaru",
+      "slug": "aa-rasdhoo-madivaru-area",
+      "eraId": 72,
+      "title": "AA. Rasdhoo Madivaru Area",
+      "status": "Designated",
+      "areaHa": "266.08",
+      "referencePoint": {
+        "lat": 4.2674110719944,
+        "lon": 72.999872849627
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/aa-rasdhoo-madivaru-area",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "4.267411,72.999873": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 826
+          },
+          "coreArea": null
+        },
+        "4.263200,73.005200": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 73
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-ad-maamigili-beyru",
+      "slug": "south-ari-marine-park-sampa",
+      "eraId": 78,
+      "title": "South Ari Marine Protected Area (SAMPA)",
+      "status": "Designated",
+      "areaHa": "5,610.58",
+      "referencePoint": {
+        "lat": 3.4678413350823,
+        "lon": 72.843807146906
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/south-ari-marine-park-sampa",
+      "boundaryBasis": "Verfügung (IUL)438-ENV/438/2025/16 vom 01.02.2025 (Dok. 101, 94 Eckpunkte)",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.467841,72.843807": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 218
+          },
+          "coreArea": null
+        },
+        "3.462320,72.819300": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 300
+          },
+          "coreArea": null
+        },
+        "3.465500,72.842500": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 434
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-b-dharavandhoo-thila",
+      "slug": "bdharavandhoo-thila",
+      "eraId": 110,
+      "title": "B.Dharavandhoo Thila",
+      "status": "Designated",
+      "areaHa": "132.58",
+      "referencePoint": {
+        "lat": 5.16031944,
+        "lon": 73.12253056
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/bdharavandhoo-thila",
+      "proposedCoreArea": {
+        "name": "Core Area (vorgeschlagen, CAP 2025–2035, Abschnitt 6.1)",
+        "status": "proposed",
+        "sourceUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/92/download/en"
+      },
+      "pointFacts": {
+        "5.160319,73.122531": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 185
+          },
+          "coreArea": {
+            "inside": true,
+            "boundaryDistanceM": 131
+          }
+        },
+        "5.161224,73.121948": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 299
+          },
+          "coreArea": {
+            "inside": true,
+            "boundaryDistanceM": 91
+          }
+        },
+        "5.158500,73.112500": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 286
+          },
+          "coreArea": {
+            "inside": false,
+            "boundaryDistanceM": 957
+          }
+        }
+      }
+    },
+    {
+      "siteId": "mv-k-bodu-hithi-thila",
+      "slug": "boduhithi-thila",
+      "eraId": 120,
+      "title": "K. Boduhithi Thila Region",
+      "status": "Designated",
+      "areaHa": "127.47",
+      "referencePoint": {
+        "lat": 4.4553273393029,
+        "lon": 73.364971602915
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/boduhithi-thila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "4.455327,73.364972": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 203
+          },
+          "coreArea": null
+        },
+        "4.432000,73.379000": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 1688
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-k-okobe-thila",
+      "slug": "okkobethila",
+      "eraId": 119,
+      "title": "K. Okkobe Thila Region",
+      "status": "Designated",
+      "areaHa": "379.31",
+      "referencePoint": {
+        "lat": 4.29538,
+        "lon": 73.53302
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/okkobethila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "4.295380,73.533020": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 0
+          },
+          "coreArea": null
+        },
+        "4.262500,73.524500": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 2223
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-k-banana-reef",
+      "slug": "gaathugiri-aiydhashugiri",
+      "eraId": 60,
+      "title": "Gaathugiri/ Aiydhashugiri",
+      "status": "Designated",
+      "areaHa": "4.42",
+      "referencePoint": {
+        "lat": 4.23933042,
+        "lon": 73.53187
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/gaathugiri-aiydhashugiri",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "4.239330,73.531870": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 485
+          },
+          "coreArea": null
+        },
+        "4.241200,73.532500": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 265
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-k-embudu-kandu",
+      "slug": "emboodhoo-kanduolhi",
+      "eraId": 64,
+      "title": "Emboodhoo Kanduolhi",
+      "status": "Designated",
+      "areaHa": "632.00",
+      "referencePoint": {
+        "lat": 4.08589985,
+        "lon": 73.53005
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/emboodhoo-kanduolhi",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "4.085900,73.530050": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 232
+          },
+          "coreArea": null
+        },
+        "4.085491,73.529577": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 215
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-k-guraidhoo-kandu",
+      "slug": "guraidhoo-kanduolhi",
+      "eraId": 65,
+      "title": "Guraidhoo Kanduolhi",
+      "status": "Designated",
+      "areaHa": "352.00",
+      "referencePoint": {
+        "lat": 3.8929275381251,
+        "lon": 73.465076144844
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/guraidhoo-kanduolhi",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.892928,73.465076": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 270
+          },
+          "coreArea": null
+        },
+        "3.891037,73.468430": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 254
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-lh-fushifaru-thila",
+      "slug": "fushifaru-thila",
+      "eraId": 51,
+      "title": "Lh. Fushifaru Thila",
+      "status": "Designated",
+      "areaHa": "1,393.00",
+      "referencePoint": {
+        "lat": 5.4904443308232,
+        "lon": 73.520451763433
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/fushifaru-thila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "5.490444,73.520452": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 181
+          },
+          "coreArea": null
+        },
+        "5.492000,73.516000": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 333
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-lh-kuredu-express",
+      "slug": "kuredhu-kanduolhi",
+      "eraId": 52,
+      "title": "Lh. Kuredhu Kanduolhi",
+      "status": "Designated",
+      "areaHa": "392.00",
+      "referencePoint": {
+        "lat": 5.55637984,
+        "lon": 73.47549
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kuredhu-kanduolhi",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "5.556380,73.475490": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 245
+          },
+          "coreArea": null
+        },
+        "5.547000,73.474000": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 330
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-v-miyaru-kandu",
+      "slug": "miyaru-kandu",
+      "eraId": 79,
+      "title": "V. Miyaru Kandu Region",
+      "status": "Designated",
+      "areaHa": "1,383.00",
+      "referencePoint": {
+        "lat": 3.57935829,
+        "lon": 73.50064
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/miyaru-kandu",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.579358,73.500640": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 1268
+          },
+          "coreArea": null
+        },
+        "3.598370,73.503860": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 731
+          },
+          "coreArea": null
+        },
+        "3.588200,73.493500": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 207
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-v-rakeedhoo-corner",
+      "slug": "v-rakeedhoo-corner",
+      "eraId": 113,
+      "title": "V. Rakeedhoo Corner",
+      "status": "Designated",
+      "areaHa": "6.34",
+      "referencePoint": {
+        "lat": 3.30987778,
+        "lon": 73.471375
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/v-rakeedhoo-corner",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.309878,73.471375": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 13
+          },
+          "coreArea": null
+        },
+        "3.314000,73.469000": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 389
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-b-dhigali-haa",
+      "slug": "dhigali-haa-and-dhigali-giri",
+      "eraId": 41,
+      "title": "Dhigali Haa and Dhigali Giri",
+      "status": "Designated",
+      "areaHa": "125.00",
+      "referencePoint": {
+        "lat": 5.1498867607566,
+        "lon": 73.036833481445
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/dhigali-haa-and-dhigali-giri",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "5.149887,73.036833": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 215
+          },
+          "coreArea": null
+        },
+        "5.134500,73.035500": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 1149
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-f-filitheyo-kandu",
+      "slug": "filitheyo-kandu",
+      "eraId": 82,
+      "title": "Filitheyo Kandu",
+      "status": "Designated",
+      "areaHa": "168.00",
+      "referencePoint": {
+        "lat": 3.20129446,
+        "lon": 73.03915
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/filitheyo-kandu",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.201294,73.039150": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 71
+          },
+          "coreArea": null
+        },
+        "3.218000,73.038000": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 887
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-aa-orimas-thila",
+      "slug": "aa-orimas-thila",
+      "eraId": 104,
+      "title": "AA. Orimas Thila",
+      "status": "Designated",
+      "areaHa": "1,306.70",
+      "referencePoint": {
+        "lat": 3.9713254626257,
+        "lon": 72.9487384021
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/aa-orimas-thila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "3.971325,72.948738": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 1398
+          },
+          "coreArea": null
+        },
+        "3.988500,72.948500": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 510
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-s-maa-kandu",
+      "slug": "kandihera-and-maa-kandu-olhi",
+      "eraId": 91,
+      "title": "Kandihera and Maakandu Kandu Olhi",
+      "status": "Designated",
+      "areaHa": "735.00",
+      "referencePoint": {
+        "lat": -0.609631,
+        "lon": 73.15527
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kandihera-and-maa-kandu-olhi",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "-0.609631,73.155270": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 943
+          },
+          "coreArea": null
+        },
+        "-0.608000,73.176000": {
+          "mpa": {
+            "inside": false,
+            "boundaryDistanceM": 899
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-ha-bilehdhoo-thila",
+      "slug": "h-a-bilehdhoo-thila",
+      "eraId": 27,
+      "title": "H A. Bilehdhoo Thila",
+      "status": "Designated",
+      "areaHa": "4,338.00",
+      "referencePoint": {
+        "lat": 7.0806853354237,
+        "lon": 72.82030184167
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/h-a-bilehdhoo-thila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "7.080685,72.820302": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 2093
+          },
+          "coreArea": null
+        }
+      }
+    },
+    {
+      "siteId": "mv-hdh-finey-thila",
+      "slug": "h-dh-finey-thila",
+      "eraId": 29,
+      "title": "H Dh. Finey Thila",
+      "status": "Designated",
+      "areaHa": "97.50",
+      "referencePoint": {
+        "lat": 6.7374582962531,
+        "lon": 73.058913946558
+      },
+      "sourceUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/h-dh-finey-thila",
+      "proposedCoreArea": null,
+      "pointFacts": {
+        "6.737458,73.058914": {
+          "mpa": {
+            "inside": true,
+            "boundaryDistanceM": 300
+          },
+          "coreArea": null
+        }
+      }
+    }
+  ]
+}

@@ -362,7 +362,7 @@ export function HomeLauncher({
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               <span className="home-pill">
                 <Compass className="size-3.5 shrink-0 opacity-85" />
-                {de ? "5'361 Spots" : '5,361 Sites'}
+                {de ? 'Malediven-Pilot' : 'Maldives Pilot'}
               </span>
               <span className="home-pill">
                 <Satellite className="size-3.5 shrink-0 opacity-85" />

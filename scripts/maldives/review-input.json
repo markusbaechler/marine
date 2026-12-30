@@ -1,0 +1,2156 @@
+{
+  "globalDbV1Sha256": "3c90ac97fce49fe36f78aa4509b5479cf5e7fbb298a58fc806753899a92b5c11",
+  "geofabrikPbf": {
+    "file": "maldives-261228.osm.pbf",
+    "sha256": "5ae20be9a5dedcab4a41867e441983058e6942ba00e84f94b2a56e9c8f0b41fe"
+  },
+  "coverageGaps": [
+    {
+      "atoll": "Thiladhunmathi (North) — Haa Alifu",
+      "adminRegion": "Haa Alifu (HA)",
+      "approvedSites": 1,
+      "noteDe": "1 amtlich dokumentierter Tauchplatz (H.A. Bilehdhoo Thila, ERA MPA). Übrige lokale Tauchplätze im Norden sind im Open-Data-Bestand weiterhin nicht abgedeckt.",
+      "noteEn": "1 officially documented site (H.A. Bilehdhoo Thila, ERA MPA). Remaining local sites in the north are not covered in open data."
+    },
+    {
+      "atoll": "Thiladhunmathi (South) — Haa Dhaalu",
+      "adminRegion": "Haa Dhaalu (HDh)",
+      "approvedSites": 1,
+      "noteDe": "1 amtlich dokumentierter Tauchplatz (H.Dh. Finey Thila, ERA CAP 2025–2035). Übrige lokale Tauchplätze vor Ort mit Tauchbasen klären.",
+      "noteEn": "1 officially documented site (H.Dh. Finey Thila, ERA CAP 2025–2035). Confirm remaining local sites with dive centres."
+    },
+    {
+      "atoll": "Gaafu Alifu / Gaafu Dhaalu (Huvadhu)",
+      "adminRegion": "Gaafu Alifu / Gaafu Dhaalu",
+      "approvedSites": 0,
+      "noteDe": "Keine belegten Tauchplätze im Open-Data-Bestand und keine ausgewiesenen Tauchplatz-Thilas/-Kandus im ERA-Portal für Huvadhu (dort nur Inselschutzgebiete Hithaadhoo & Dhigulaabadhoo). Lücke offen ausgewiesen.",
+      "noteEn": "No documented dive sites in open data and no designated dive-site thila/kandu MPAs on the ERA portal for Huvadhu. Gap openly disclosed."
+    },
+    {
+      "atoll": "Dhaalu Atoll",
+      "adminRegion": "Dhaalu Atoll",
+      "approvedSites": 0,
+      "noteDe": "Bisher kein ausreichend belegter Platz aus dem Altbestand im Katalog (ERA listet Dh. Fushikandu als MPA).",
+      "noteEn": "No sufficiently documented legacy site in this catalogue yet (ERA lists Dh. Fushikandu as MPA)."
+    },
+    {
+      "atoll": "Laamu Atoll",
+      "adminRegion": "Laamu Atoll",
+      "approvedSites": 0,
+      "noteDe": "Bisher kein ausreichend belegter Platz aus dem Altbestand im Katalog (ERA listet u. a. L. Gaadhoo Hithadhoo Kandu).",
+      "noteEn": "No sufficiently documented legacy site in this catalogue yet."
+    },
+    {
+      "atoll": "Meemu Atoll",
+      "adminRegion": "Meemu Atoll",
+      "approvedSites": 0,
+      "noteDe": "Bisher kein ausreichend belegter Platz aus dem Altbestand im Katalog (ERA listet M. Lhazikuraadi als MPA).",
+      "noteEn": "No sufficiently documented legacy site in this catalogue yet."
+    },
+    {
+      "atoll": "Noonu Atoll",
+      "adminRegion": "Noonu Atoll",
+      "approvedSites": 0,
+      "noteDe": "Bisher kein ausreichend belegter Platz aus dem Altbestand im Katalog (ERA listet N. Orimas Thila als MPA).",
+      "noteEn": "No sufficiently documented legacy site in this catalogue yet."
+    }
+  ],
+  "licenses": {
+    "osm": "© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright",
+    "protectedAreas": "Maldives EPA / Baa Atoll Biosphere Reserve · official references only",
+    "gbif": "CC0 1.0 / CC BY 4.0 — iNaturalist Research-grade Observations via GBIF (DOI: 10.15468/ab3s5x)",
+    "worms": "CC BY 4.0 — WoRMS Editorial Board (DOI: 10.14284/170)",
+    "openMeteo": "CC BY 4.0 (non-commercial API) — Open-Meteo / E.U. Copernicus Marine Service Information (DOI: 10.48670/moi-00016, 10.48670/moi-00017)",
+    "openFreeMap": "OpenFreeMap / OpenMapTiles / ODbL 1.0",
+    "eoxCloudless": "CC BY-NC-SA 4.0 — EOxCloudless by EOX IT Services GmbH (Sentinel-2 2024)",
+    "manualReferences": "PADI, Euro-Divers, Saltus Maldives · links and site identity only"
+  },
+  "reviewDate": "2026-12-30",
+  "attributions": [
+    "© OpenStreetMap contributors (ODbL 1.0, Geofabrik-Auszug 2026-12-28)",
+    "Maldives Protected Areas / Environmental Regulatory Authority (ERA, amtliches Portal protectedareas.environment.gov.mv, geprüft 2026-12-29)"
+  ],
+  "definitions": {
+    "mv-aa-fish-head": {
+      "name": "Fish Head",
+      "aliases": [
+        "Mushimasmingili Thila",
+        "Mushimasmigili Thila",
+        "Shark Point"
+      ],
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-sa-fish-head",
+        "osm-8584458547"
+      ],
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (MPA)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mushimasmigili-thila",
+        "gazetteUrl": "https://storage.googleapis.com/gazette.gov.mv/docs/iulaan/43336.pdf#page=7",
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "osmId": "8584458547",
+      "epaCoord": {
+        "lat": 3.936948,
+        "lon": 72.91652,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/mushimasmigili-thila"
+      },
+      "depths": {
+        "reefTop": [
+          "10–15",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/mushimasmigili-thila"
+        ],
+        "legacyRange": true
+      },
+      "access": {
+        "status": "unknown",
+        "source": null,
+        "validFrom": null,
+        "validUntil": null,
+        "conditionsMet": false,
+        "noteDe": "Keine aktuelle Freigabe für Gerätetauchen belegt. Schutzverfügung E/95/32 (1995) schützt das Riff; Ausschreibung 43336 betrifft nur Erhebungen.",
+        "noteEn": "Current scuba permission is unverified. Directive E/95/32 (1995) protects the reef; tender 43336 only identifies a survey area."
+      }
+    },
+    "mv-aa-maaya-thila": {
+      "name": "Maaya Thila",
+      "aliases": [
+        "Mayaa Thila",
+        "Maya Thila"
+      ],
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "siteType": "thila",
+      "legacyIds": [
+        "osm-8584458555"
+      ],
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (MPA)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/mayaa-thila",
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "osmId": "8584458555",
+      "epaCoord": {
+        "lat": 4.082949,
+        "lon": 72.85335,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/mayaa-thila"
+      },
+      "depths": {
+        "reefTop": [
+          "7–12",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/mayaa-thila"
+        ]
+      },
+      "access": {
+        "status": "unknown",
+        "source": null,
+        "validFrom": null,
+        "validUntil": null,
+        "conditionsMet": false,
+        "noteDe": "Keine aktuelle Freigabe für Gerätetauchen belegt (Schutzverfügung E/95/32, 1995). Buchung und aktuelle Auflagen müssen lokal geprüft werden.",
+        "noteEn": "Current scuba permission is unverified (Directive E/95/32, 1995). Check booking requirements and current rules locally."
+      }
+    },
+    "mv-ad-kudarah-thila": {
+      "name": "Kudarah Thila",
+      "aliases": [
+        "KudarahThila",
+        "Kuda Rah Thila"
+      ],
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-sa-kudarah-thila"
+      ],
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (MPA)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila",
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "rejected": [
+        3.5535,
+        72.9045
+      ],
+      "epaConflictCoord": {
+        "lat": 3.561571,
+        "lon": 72.9196,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/kudarah-thila"
+      }
+    },
+    "mv-b-hanifaru-bay": {
+      "name": "Hanifaru Bay",
+      "aliases": [
+        "Hanifaru Region",
+        "Hanifaru"
+      ],
+      "atoll": "Baa Atoll",
+      "adminRegion": "Baa (B)",
+      "siteType": "manta",
+      "legacyIds": [
+        "mv-baa-hanifaru"
+      ],
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area · Baa Atoll UNESCO Biosphere Reserve (Reg. 2012/R-23)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/hanifaru-region",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/29/download/dv",
+        "guideProcessUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/79/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "epaCoord": {
+        "lat": 5.179381,
+        "lon": 73.146457,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/hanifaru-region"
+      },
+      "access": {
+        "status": "snorkel_only",
+        "source": "https://protectedareas.environment.gov.mv/en/knowledge/documents/29/download/dv",
+        "validFrom": "2012-01-01",
+        "validUntil": "2030-12-31",
+        "conditionsMet": false,
+        "noteDe": "Nur Schnorcheln unter lokalen Auflagen (Hanifaru-Verordnung 2012/R-23 & Conservation Action Plan 2025–2030). Lokale Besuchsgebühr vor Ort für Besuchendenkategorie «Resort»: MVR 310 Zugangsgebühr + MVR 310 Servicegebühr (getrennt von den App-Kosten von CHF 0). Gerätetauchen ist gesperrt.",
+        "noteEn": "Snorkelling only under local rules (Hanifaru Regulation 2012/R-23 & Conservation Action Plan 2025–2030). Local on-site visit fee for visitor category 'Resort': MVR 310 access fee + MVR 310 service fee (separate from CHF 0 app cost). Scuba diving is prohibited."
+      }
+    },
+    "mv-sa-rangali-madivaru": {
+      "name": "Manta Point (Rangali Madivaru)",
+      "aliases": [
+        "Faruhulhuvalhi Beyru",
+        "Rangali Kandu",
+        "Rangali Manta Point"
+      ],
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "siteType": "reef",
+      "legacyIds": [
+        "mv-sa-rangali-madivaru"
+      ],
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (MPA · Directive 10-C/99/38)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/faruhulhuvalhi-beyru",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/35/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "identityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/faruhulhuvalhi-beyru",
+      "epaCoord": {
+        "lat": 3.588698,
+        "lon": 72.723306,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/faruhulhuvalhi-beyru"
+      },
+      "depths": {
+        "reefTop": [
+          "10",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/faruhulhuvalhi-beyru"
+        ],
+        "bottom": [
+          "40",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/faruhulhuvalhi-beyru"
+        ]
+      }
+    },
+    "mv-nm-lankan-manta": {
+      "name": "Manta Point (Lankan Finolhu)",
+      "aliases": [],
+      "atoll": "North Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "siteType": "reef",
+      "legacyIds": [
+        "mv-nm-lankan-manta"
+      ],
+      "protectedStatus": {
+        "isProtected": null,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "identityUrl": "https://www.euro-divers.com/club-med-kani-diving-centre/",
+      "access": {
+        "status": "unknown",
+        "source": null,
+        "validFrom": null,
+        "validUntil": null,
+        "conditionsMet": false,
+        "noteDe": "Keine aktuelle Freigabe für Gerätetauchen belegt. Hinweis: Das amtliche Schutzgebiet Lankan Thila (4.2833/73.5333) liegt 1.5 km westlich von Lankan und ist nicht mit dem Aussenriff Lankan Manta Point gleichzusetzen.",
+        "noteEn": "Current scuba permission is unverified. Note: Official MPA Lankan Thila (4.2833/73.5333) lies 1.5 km west of Lankan and is not conflated with Lankan Manta Point outer reef."
+      }
+    },
+    "mv-fu-tiger-zoo": {
+      "name": "Tiger Harbour (Fuvahmulah)",
+      "aliases": [
+        "Tiger Zoo",
+        "Fuvahmulah Harbour Shark Point",
+        "Tiger sharks feeding point"
+      ],
+      "atoll": "Fuvahmulah",
+      "adminRegion": "Gnaviyani (Gn)",
+      "siteType": "reef",
+      "legacyIds": [
+        "mv-fu-tiger-zoo"
+      ],
+      "protectedStatus": {
+        "isProtected": null,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "identityUrl": "https://www.padi.com/dive-site/maldives/tiger-zoo/",
+      "access": {
+        "status": "unknown",
+        "source": null,
+        "validFrom": null,
+        "validUntil": null,
+        "conditionsMet": false,
+        "noteDe": "Keine amtliche Geräte-Freigabe hinterlegt. Lokale Hai-Verhaltensregeln (ERA Codes of Conduct for Shark Interactions in Fuvahmulah, 2025) und Tauchbasis-Vorgaben vor Ort klären.",
+        "noteEn": "No official scuba clearance recorded. Verify local shark interaction codes of conduct (ERA 2025) and dive centre rules on site."
+      }
+    },
+    "mv-ad-british-loyalty": {
+      "name": "British Loyalty Wreck",
+      "aliases": [],
+      "atoll": "Addu Atoll",
+      "adminRegion": "Seenu (S)",
+      "siteType": "wreck",
+      "legacyIds": [
+        "mv-ad-british-loyalty"
+      ],
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area · Addu UNESCO Biosphere Reserve (Reg. 2018-R-105)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/british-loyalty",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/27/download/dv",
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "identityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/british-loyalty",
+      "epaCoord": {
+        "lat": -0.638884,
+        "lon": 73.11379,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/british-loyalty"
+      },
+      "depths": {
+        "bottom": [
+          "33",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/british-loyalty"
+        ]
+      },
+      "access": {
+        "status": "unknown",
+        "source": null,
+        "validFrom": null,
+        "validUntil": null,
+        "conditionsMet": false,
+        "noteDe": "Keine geprüfte Freigabe für Gerätetauchen in englischer/deutscher Fassung belegt (Addu Protected Areas Regulation 2018-R-105 inkl. 1. Änderung 2026 liegt auf Dhivehi vor). Lokal klären.",
+        "noteEn": "No verified English scuba clearance recorded (Addu Protected Areas Regulation 2018-R-105 and 2026 1st Amendment are in Dhivehi). Verify locally."
+      }
+    },
+    "mv-k-victory-wreck": {
+      "name": "Maldives Victory Wreck",
+      "aliases": [
+        "Victory Wreck",
+        "Hulhulé Wreck"
+      ],
+      "atoll": "North Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "siteType": "wreck",
+      "legacyIds": [
+        "mv-nm-victory-wreck",
+        "osm-11300291678"
+      ],
+      "nearestIsland": "Hulhulé",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Category VII · (IUL)438-ENV/438/2021/24)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/maldives-victory-wreck",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/46/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 4.177998,
+        "lon": 73.526805,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/maldives-victory-wreck"
+      },
+      "depths": {
+        "bottom": [
+          "37",
+          "Ministry of Environment Directive (IUL)438-ENV/438/2021/24",
+          "https://protectedareas.environment.gov.mv/en/knowledge/documents/46/download/en"
+        ]
+      },
+      "access": {
+        "status": "scuba_allowed",
+        "source": "https://protectedareas.environment.gov.mv/en/knowledge/documents/46/download/en",
+        "validFrom": "2021-02-13",
+        "validUntil": null,
+        "internalReviewDate": "2027-12-31",
+        "conditionsMet": true,
+        "noteDe": "Gebietstätigkeit: Gerätetauchen gemäss Verfügung (IUL)438-ENV/438/2021/24 (in Kraft seit 13.02.2021, unbefristet; kein amtliches Ablaufdatum) zulässig. Auflage: Sonderbewilligung nur für Forschung; Ankern, Fischen, Füttern und Berühren/Beschädigen des Wracks verboten. Eine Gebietserlaubnis belegt keine genaue Objekt- oder Einstiegslage; Geräteplanung bleibt ohne bestätigte Objekt-/Einstiegsposition gesperrt. Tiefenangabe 37 m ist die Grund-/Wracktiefe, keine empfohlene Tauchtiefe.",
+        "noteEn": "Area activity: scuba diving permitted under Directive (IUL)438-ENV/438/2021/24 (effective 2021-02-13, open-ended; no official expiry date). Condition: special permit required for research only; anchoring, fishing, feeding and touching/damaging the wreck are prohibited. Area permission does not prove exact object or entry coordinates; scuba planning stays blocked without confirmed object/entry position. Depth 37 m is seabed/wreck depth, not a recommended dive depth.",
+        "breakdown": {
+          "areaActivityDe": "Gerätetauchen in der Wrack-Schutzzone zulässig (Verfügung (IUL)438-ENV/438/2021/24, seit 13.02.2021, ohne amtliches Ablaufdatum).",
+          "areaActivityEn": "Scuba diving permitted in the wreck MPA (Directive (IUL)438-ENV/438/2021/24, effective 2021-02-13, no official expiry date).",
+          "visitorConditionDe": "Sonderbewilligung nur für Forschung; Verbot von Ankern, Fischen, Füttern und Berühren des Wracks. Genaue Objekt- und Einstiegslage separat zu belegen.",
+          "visitorConditionEn": "Special permit for research only; no anchoring, fishing, feeding or touching the wreck. Exact object and entry location require separate proof.",
+          "conditionFulfilled": "met"
+        }
+      }
+    },
+    "mv-gn-farikede": {
+      "name": "Farikede",
+      "aliases": [
+        "Farikede Faru",
+        "Fuvahmulah South Plateau",
+        "Thresher Point"
+      ],
+      "atoll": "Fuvahmulah",
+      "adminRegion": "Gnaviyani (Gn)",
+      "siteType": "reef",
+      "legacyIds": [
+        "mv-fu-farikede"
+      ],
+      "nearestIsland": "Fuvahmulah",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area · Fuvahmulah UNESCO Biosphere Reserve (CAP 2026–2036)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/farikede",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/108/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": -0.317229,
+        "lon": 73.437688,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/farikede"
+      },
+      "depths": {
+        "reefTop": [
+          "35–60",
+          "ERA Farikede Conservation Action Plan 2026–2036",
+          "https://protectedareas.environment.gov.mv/en/knowledge/documents/108/download/en"
+        ]
+      },
+      "access": {
+        "status": "permit_required",
+        "source": "https://protectedareas.environment.gov.mv/en/knowledge/documents/108/download/en",
+        "validFrom": "2020-07-22",
+        "validUntil": "2036-12-31",
+        "conditionsMet": false,
+        "noteDe": "Gebietstätigkeit: Gerätetauchen im Mehrzweck-Schutzgebiet grundsätzlich vorgesehen (CAP 2026–2036, Abschn. 8, S. 16). Auflage für Besuchende: Verfügung (IUL)438-ENV/438/2020/129 Ziff. f.1 und CAP Abschn. 8 führen touristische Besuche unter Sonderbewilligung. Erfüllung: ungeklärt (laut Fussnote 5 fehlt aktuell ein Besuchssystem; die fehlende Abwicklung hebt die Auflage nicht automatisch auf). Geräteplanung bleibt auch bei bestätigter Riffposition gesperrt. Tiefenangabe 35–60 m ist eine Riff-/Geländetiefe, keine empfohlene Tauchtiefe.",
+        "noteEn": "Area activity: scuba diving foreseen in principle in this multi-use MPA (CAP 2026–2036, Section 8, p. 16). Visitor condition: Directive (IUL)438-ENV/438/2020/129 f.1 and CAP Section 8 list tourist visits under special permit. Fulfilment: unclear (Footnote 5 notes no visitation system is currently in place; lack of a system does not automatically waive the condition). Scuba planning stays blocked even with a confirmed reef position. Depth 35–60 m is a reef/terrain reference, not a recommended dive depth.",
+        "breakdown": {
+          "areaActivityDe": "Gerätetauchen im Mehrzweck-Schutzgebiet grundsätzlich vorgesehen (CAP 2026–2036, Abschn. 8, S. 16).",
+          "areaActivityEn": "Scuba diving foreseen in principle in this multi-use MPA (CAP 2026–2036, Section 8, p. 16).",
+          "visitorConditionDe": "Sonderbewilligung für touristische Besuche gemäss Verfügung (IUL)438-ENV/438/2020/129 Ziff. f.1 und CAP 2026–2036 Abschn. 8, S. 16; laut Fussnote 5 besteht aktuell kein Besuchssystem.",
+          "visitorConditionEn": "Special permit required for tourist visits under Directive (IUL)438-ENV/438/2020/129 f.1 and CAP 2026–2036 Section 8, p. 16; Footnote 5 notes no visitation system currently exists.",
+          "conditionFulfilled": "unclear"
+        }
+      }
+    },
+    "mv-aa-rasdhoo-madivaru": {
+      "name": "Rasdhoo Madivaru",
+      "aliases": [
+        "AA. Rasdhoo Madivaru Area",
+        "Hammerhead Point"
+      ],
+      "atoll": "Rasdhoo Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "siteType": "wall",
+      "legacyIds": [
+        "mv-ra-madivaru"
+      ],
+      "nearestIsland": "Rasdhoo",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area ((IUL)438-ENV/438/2018/262)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/aa-rasdhoo-madivaru-area",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/40/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 4.267411,
+        "lon": 72.999873,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/aa-rasdhoo-madivaru-area"
+      },
+      "access": {
+        "status": "scuba_allowed",
+        "source": "https://protectedareas.environment.gov.mv/en/knowledge/documents/40/download/en",
+        "validFrom": "2018-10-07",
+        "validUntil": null,
+        "internalReviewDate": "2027-12-31",
+        "conditionsMet": true,
+        "noteDe": "Gebietstätigkeit: Gerätetauchen in Kern- und Pufferzone ausdrücklich zulässig gemäss Verfügung (IUL)438-ENV/438/2018/262 (Tabelle Abschn. 1.c, seit 07.10.2018, unbefristet; kein amtliches Ablaufdatum). Auflage: kein Ankern in der Kernzone, keine Haifischerei, keine Korallenentnahme. Eine Gebietserlaubnis belegt keine genaue Riff- oder Einstiegslage; Geräteplanung bleibt ohne bestätigte Riffposition gesperrt.",
+        "noteEn": "Area activity: scuba diving explicitly permitted in Core and Buffer zones under Directive (IUL)438-ENV/438/2018/262 (Section 1.c table, effective 2018-10-07, open-ended; no official expiry date). Condition: no anchoring in core zone, no shark fishing, no coral removal. Area permission does not prove exact reef or entry coordinates; scuba planning stays blocked without confirmed reef position.",
+        "breakdown": {
+          "areaActivityDe": "Gerätetauchen in Kern- und Pufferzone zulässig (Verfügung (IUL)438-ENV/438/2018/262, seit 07.10.2018, ohne amtliches Ablaufdatum).",
+          "areaActivityEn": "Scuba diving permitted in Core and Buffer zones (Directive (IUL)438-ENV/438/2018/262, effective 2018-10-07, no official expiry date).",
+          "visitorConditionDe": "Kein Ankern in der Kernzone, keine Haifischerei, keine Korallenentnahme. Genaue Riff- und Einstiegslage separat zu belegen.",
+          "visitorConditionEn": "No anchoring in core zone, no shark fishing, no coral removal. Exact reef and entry location require separate proof.",
+          "conditionFulfilled": "met"
+        }
+      }
+    },
+    "mv-ad-maamigili-beyru": {
+      "name": "Maamigili Beyru (SAMPA)",
+      "aliases": [
+        "South Ari Marine Protected Area",
+        "Whale Shark Point"
+      ],
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "siteType": "reef",
+      "legacyIds": [
+        "mv-sa-maamigili-beyru"
+      ],
+      "nearestIsland": "Maamigili",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "South Ari Marine Protected Area (SAMPA · Management Plan 2026)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/south-ari-marine-park-sampa",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/129/download/en",
+        "guideProcessUrl": "https://protectedareas.environment.gov.mv/en/bookings/create?protected_area=78&booking_type=8",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 3.467841,
+        "lon": 72.843807,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/south-ari-marine-park-sampa"
+      },
+      "access": {
+        "status": "permit_required",
+        "source": "https://protectedareas.environment.gov.mv/en/knowledge/documents/129/download/en",
+        "validFrom": "2026-09-06",
+        "validUntil": null,
+        "conditionsMet": false,
+        "noteDe": "Bewilligung & zertifizierter SAMPA-Guide Pflicht gemäss konsolidiertem SAMPA Management Plan (Stand 06.09.2026): registriertes Tauchboot mit Propellerschutz, Live-Standortfreigabe, Online-Buchung und Megafauna-Abstandsregeln (max. 6 Boote im 250-m-Bereich).",
+        "noteEn": "Permit & certified SAMPA Guide mandatory under Consolidated SAMPA Management Plan (6 Sep 2026): registered dive vessel with propeller guard, live location sharing, online booking and megafauna distance rules."
+      }
+    },
+    "mv-b-dharavandhoo-thila": {
+      "name": "Dharavandhoo Thila",
+      "aliases": [
+        "B. Dharavandhoo Thila"
+      ],
+      "atoll": "Baa Atoll",
+      "adminRegion": "Baa (B)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-baa-dharavandhoo-thila"
+      ],
+      "nearestIsland": "Dharavandhoo",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area · Baa UNESCO Biosphere Reserve (CAP 2025–2035)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/bdharavandhoo-thila",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/92/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 5.160319,
+        "lon": 73.122531,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/bdharavandhoo-thila"
+      },
+      "osmId": "9180047752",
+      "access": {
+        "status": "permit_required",
+        "source": "https://protectedareas.environment.gov.mv/en/knowledge/documents/92/download/en",
+        "validFrom": "2025-01-01",
+        "validUntil": "2035-12-31",
+        "conditionsMet": false,
+        "noteDe": "Bewilligungssystem und Zugangsauflagen gemäss Dharavandhoo Thila CAP 2025–2035 (Kernzone: kontrollierter Tourismus über Bewilligung, max. 4 Boote gleichzeitig, 5 kn Tempolimit, max. 2 h Aufenthalt). Vor Ort klären.",
+        "noteEn": "Permit system and access rules under Dharavandhoo Thila CAP 2025–2035 (Core Area: controlled tourism via permit, max 4 vessels, 5 kn speed limit, 2-hour limit). Verify locally."
+      }
+    },
+    "mv-k-bodu-hithi-thila": {
+      "name": "Bodu Hithi Thila",
+      "aliases": [
+        "K. Boduhithi Thila Region",
+        "Bodu Hithi Thila (Manta Point)"
+      ],
+      "atoll": "North Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-nm-bodu-hithi-thila"
+      ],
+      "nearestIsland": "Bodu Hithi",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Category VII · CAP 2025)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/boduhithi-thila",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/98/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 4.455327,
+        "lon": 73.364972,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/boduhithi-thila"
+      },
+      "depths": {
+        "reefTop": [
+          "8",
+          "ERA K. Bodu Hithi Thila CAP (2025)",
+          "https://protectedareas.environment.gov.mv/en/knowledge/documents/98/download/en"
+        ]
+      },
+      "access": {
+        "status": "permit_required",
+        "source": "https://protectedareas.environment.gov.mv/en/protected-areas/boduhithi-thila",
+        "validFrom": "2025-07-08",
+        "validUntil": null,
+        "conditionsMet": false,
+        "noteDe": "Amtliches Tauchbuchungs-Portal (ERA) und regulierter Besuch gemäss K. Boduhithi Thila CAP (Juli 2025). Ankern und Füttern verboten; Buchung und Auflagen vor Ort klären.",
+        "noteEn": "Official ERA diving booking listed and regulated visiting under K. Boduhithi Thila CAP (July 2025). Anchoring and feeding prohibited; confirm booking and rules locally."
+      }
+    },
+    "mv-k-okobe-thila": {
+      "name": "Okobe Thila",
+      "aliases": [
+        "K. Okkobe Thila Region",
+        "Okkobey Thila",
+        "Barracuda Giri"
+      ],
+      "atoll": "North Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-nm-okobe-thila"
+      ],
+      "nearestIsland": "",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Category VII · CAP 2025)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/okkobethila",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/97/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 4.29538,
+        "lon": 73.53302,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/okkobethila"
+      },
+      "depths": {
+        "reefTop": [
+          "10",
+          "ERA K. Okkobe Thila CAP (2025)",
+          "https://protectedareas.environment.gov.mv/en/knowledge/documents/97/download/en"
+        ],
+        "bottom": [
+          "25",
+          "ERA K. Okkobe Thila CAP (2025)",
+          "https://protectedareas.environment.gov.mv/en/knowledge/documents/97/download/en"
+        ]
+      }
+    },
+    "mv-k-banana-reef": {
+      "name": "Banana Reef (Gaathugiri)",
+      "aliases": [
+        "Gaathugiri",
+        "Aiydhashugiri"
+      ],
+      "atoll": "North Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "siteType": "reef",
+      "legacyIds": [
+        "mv-nm-banana-reef"
+      ],
+      "nearestIsland": "Furana",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Directive E/95/32 · 1995)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/gaathugiri-aiydhashugiri",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/34/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 4.23933,
+        "lon": 73.53187,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/gaathugiri-aiydhashugiri"
+      }
+    },
+    "mv-k-embudu-kandu": {
+      "name": "Embudu Kandu",
+      "aliases": [
+        "Emboodhoo Kanduolhi",
+        "Emboodhoo Channel"
+      ],
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "siteType": "channel",
+      "legacyIds": [
+        "osm-663869951"
+      ],
+      "nearestIsland": "Embudu",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Directive E/95/32 · 1995)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/emboodhoo-kanduolhi",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/34/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 4.0859,
+        "lon": 73.53005,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/emboodhoo-kanduolhi"
+      },
+      "osmId": "663869951",
+      "depths": {
+        "reefTop": [
+          "10–15",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/emboodhoo-kanduolhi"
+        ]
+      }
+    },
+    "mv-k-guraidhoo-kandu": {
+      "name": "Guraidhoo Kandu",
+      "aliases": [
+        "Guraidhoo Kanduolhi"
+      ],
+      "atoll": "South Malé Atoll",
+      "adminRegion": "Kaafu (K)",
+      "siteType": "channel",
+      "legacyIds": [
+        "osm-14345794224"
+      ],
+      "nearestIsland": "Guraidhoo",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Directive E/95/32 · CAP 2025–2035)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/guraidhoo-kanduolhi",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/94/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 3.892928,
+        "lon": 73.465076,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/guraidhoo-kanduolhi"
+      },
+      "osmId": "14345794224"
+    },
+    "mv-lh-fushifaru-thila": {
+      "name": "Fushifaru Thila",
+      "aliases": [
+        "Lh. Fushifaru Thila",
+        "Fushivaru Thila"
+      ],
+      "atoll": "Lhaviyani Atoll",
+      "adminRegion": "Lhaviyani (Lh)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-lh-fushivaru-thila"
+      ],
+      "nearestIsland": "Fushifaru",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Directive E/95/32 · 1995)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/fushifaru-thila",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/34/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 5.490444,
+        "lon": 73.520452,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/fushifaru-thila"
+      },
+      "depths": {
+        "reefTop": [
+          "10",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/fushifaru-thila"
+        ]
+      }
+    },
+    "mv-lh-kuredu-express": {
+      "name": "Kuredu Express (Kuredhu Kanduolhi)",
+      "aliases": [
+        "Lh. Kuredhu Kanduolhi",
+        "Kuredu Express"
+      ],
+      "atoll": "Lhaviyani Atoll",
+      "adminRegion": "Lhaviyani (Lh)",
+      "siteType": "channel",
+      "legacyIds": [
+        "mv-lh-kuredu-express"
+      ],
+      "nearestIsland": "Kuredu",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Directive 10-C/99/38 · 1999)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kuredhu-kanduolhi",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/35/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 5.55638,
+        "lon": 73.47549,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/kuredhu-kanduolhi"
+      }
+    },
+    "mv-v-miyaru-kandu": {
+      "name": "Miyaru Kandu",
+      "aliases": [
+        "V. Miyaru Kandu Region"
+      ],
+      "atoll": "Vaavu Atoll",
+      "adminRegion": "Vaavu (V)",
+      "siteType": "channel",
+      "legacyIds": [
+        "mv-vv-miyaru-kandu"
+      ],
+      "nearestIsland": "Alimathaa",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Directive E/95/32 · Update May 2026)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/miyaru-kandu",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/34/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 3.579358,
+        "lon": 73.50064,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/miyaru-kandu"
+      }
+    },
+    "mv-v-rakeedhoo-corner": {
+      "name": "Rakeedhoo Corner",
+      "aliases": [
+        "V. Rakeedhoo Corner",
+        "V. Rakidhoo Kandu"
+      ],
+      "atoll": "Vaavu Atoll",
+      "adminRegion": "Vaavu (V)",
+      "siteType": "channel",
+      "legacyIds": [
+        "mv-va-rakeedhoo-kandu"
+      ],
+      "nearestIsland": "Rakeedhoo",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Iulaan 2023)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/v-rakeedhoo-corner",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 3.309878,
+        "lon": 73.471375,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/v-rakeedhoo-corner"
+      }
+    },
+    "mv-b-dhigali-haa": {
+      "name": "Dhigali Haa",
+      "aliases": [
+        "Dhigali Haa and Dhigali Giri"
+      ],
+      "atoll": "Baa Atoll",
+      "adminRegion": "Baa (B)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-ba-dhigali-haa"
+      ],
+      "nearestIsland": "Horubadhoo",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area · Baa UNESCO Biosphere Reserve (Directive 10-C/99/38)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/dhigali-haa-and-dhigali-giri",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/35/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 5.149887,
+        "lon": 73.036833,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/dhigali-haa-and-dhigali-giri"
+      },
+      "depths": {
+        "reefTop": [
+          "12–16",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/dhigali-haa-and-dhigali-giri"
+        ],
+        "bottom": [
+          "32",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/dhigali-haa-and-dhigali-giri"
+        ]
+      }
+    },
+    "mv-f-filitheyo-kandu": {
+      "name": "Filitheyo Kandu",
+      "aliases": [
+        "Filitheyo Thila"
+      ],
+      "atoll": "Faafu Atoll",
+      "adminRegion": "Faafu (F)",
+      "siteType": "channel",
+      "legacyIds": [
+        "mv-fa-filitheyo-out"
+      ],
+      "nearestIsland": "Filitheyo",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Directive 10-C/99/38 · 1999)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/filitheyo-kandu",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/35/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 3.201294,
+        "lon": 73.03915,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/filitheyo-kandu"
+      },
+      "depths": {
+        "reefTop": [
+          "10",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/filitheyo-kandu"
+        ],
+        "bottom": [
+          "30",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/filitheyo-kandu"
+        ]
+      }
+    },
+    "mv-aa-orimas-thila": {
+      "name": "Orimas Thila",
+      "aliases": [
+        "AA. Orimas Thila"
+      ],
+      "atoll": "North Ari Atoll",
+      "adminRegion": "Alifu Alifu (AA)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-na-orimas-thila"
+      ],
+      "nearestIsland": "",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Directive E/95/32 · 1995)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/aa-orimas-thila",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/34/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 3.971325,
+        "lon": 72.948738,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/aa-orimas-thila"
+      },
+      "depths": {
+        "reefTop": [
+          "5",
+          "Maldives Protected Areas (ERA)",
+          "https://protectedareas.environment.gov.mv/en/protected-areas/aa-orimas-thila"
+        ]
+      }
+    },
+    "mv-s-maa-kandu": {
+      "name": "Maa Kandu (Addu)",
+      "aliases": [
+        "Kandihera and Maakandu Kandu Olhi",
+        "Addu Manta Point"
+      ],
+      "atoll": "Addu Atoll",
+      "adminRegion": "Seenu (S)",
+      "siteType": "channel",
+      "legacyIds": [
+        "mv-ad-maa-kandu"
+      ],
+      "nearestIsland": "Kandihera",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area · Addu UNESCO Biosphere Reserve (Reg. 2018-R-105)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/kandihera-and-maa-kandu-olhi",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/27/download/dv",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": -0.609631,
+        "lon": 73.15527,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/kandihera-and-maa-kandu-olhi"
+      }
+    },
+    "mv-ha-bilehdhoo-thila": {
+      "name": "H.A. Bilehdhoo Thila",
+      "aliases": [
+        "Bilehdhoo Thila",
+        "Bileiydhoo Thila"
+      ],
+      "atoll": "Haa Alifu Atoll",
+      "adminRegion": "Haa Alifu (HA)",
+      "siteType": "thila",
+      "legacyIds": [],
+      "nearestIsland": "Innafinolhu",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (Boduthiladhunmathi Directive 2019)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/h-a-bilehdhoo-thila",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/42/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 7.080685,
+        "lon": 72.820302,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/h-a-bilehdhoo-thila"
+      }
+    },
+    "mv-hdh-finey-thila": {
+      "name": "H.Dh. Finey Thila",
+      "aliases": [
+        "Finey Thila"
+      ],
+      "atoll": "Haa Dhaalu Atoll",
+      "adminRegion": "Haa Dhaalu (HDh)",
+      "siteType": "thila",
+      "legacyIds": [],
+      "nearestIsland": "Finey",
+      "protectedStatus": {
+        "isProtected": true,
+        "designation": "Marine Protected Area (CAP 2025–2035)",
+        "authorityUrl": "https://protectedareas.environment.gov.mv/en/protected-areas/h-dh-finey-thila",
+        "regulationUrl": "https://protectedareas.environment.gov.mv/en/knowledge/documents/93/download/en",
+        "checkedAt": "2026-12-29"
+      },
+      "epaCoord": {
+        "lat": 6.737458,
+        "lon": 73.058914,
+        "url": "https://protectedareas.environment.gov.mv/en/protected-areas/h-dh-finey-thila"
+      },
+      "depths": {
+        "reefTop": [
+          "12–18",
+          "ERA Finey Thila CAP (2025–2035)",
+          "https://protectedareas.environment.gov.mv/en/knowledge/documents/93/download/en"
+        ]
+      }
+    },
+    "mv-sa-hudhu-thila": {
+      "name": "Hudhu Thila",
+      "aliases": [
+        "Five rocks"
+      ],
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-sa-hudhu-thila"
+      ],
+      "protectedStatus": {
+        "isProtected": null,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "osmId": "9572676008"
+    },
+    "mv-sa-broken-rock": {
+      "name": "Broken Rock",
+      "aliases": [],
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "siteType": "thila",
+      "legacyIds": [
+        "mv-sa-broken-rock"
+      ],
+      "protectedStatus": {
+        "isProtected": null,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "osmId": "8584320417"
+    },
+    "mv-sa-dhigurah-arches": {
+      "name": "Dhigurah Arches",
+      "aliases": [],
+      "atoll": "South Ari Atoll",
+      "adminRegion": "Alifu Dhaalu (ADh)",
+      "siteType": "cave",
+      "legacyIds": [
+        "mv-sa-dhigurah-arches"
+      ],
+      "protectedStatus": {
+        "isProtected": null,
+        "designation": null,
+        "authorityUrl": null,
+        "checkedAt": "2026-12-29"
+      },
+      "nearestIsland": "",
+      "osmId": "9562074179"
+    }
+  },
+  "history": {
+    "mv-sa-fish-head": [
+      "merge",
+      "mv-aa-fish-head"
+    ],
+    "osm-8584458547": [
+      "merge",
+      "mv-aa-fish-head"
+    ],
+    "osm-8584458555": [
+      "keep",
+      "mv-aa-maaya-thila"
+    ],
+    "mv-sa-kudarah-thila": [
+      "keep",
+      "mv-ad-kudarah-thila"
+    ],
+    "mv-baa-hanifaru": [
+      "keep",
+      "mv-b-hanifaru-bay"
+    ],
+    "osm-663869884": [
+      "hold",
+      ""
+    ],
+    "mv-sa-maaya-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-dhangethi-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-hudhu-thila": [
+      "keep",
+      "mv-sa-hudhu-thila"
+    ],
+    "mv-sa-thinfushi-ethere-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-broken-rock": [
+      "keep",
+      "mv-sa-broken-rock"
+    ],
+    "mv-sa-dhigurah-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-dhigurah-arches": [
+      "keep",
+      "mv-sa-dhigurah-arches"
+    ],
+    "mv-sa-dhigurah-corner": [
+      "hold",
+      ""
+    ],
+    "osm-9555754853": [
+      "merge",
+      "mv-sa-dhigurah-beyru"
+    ],
+    "mv-sa-dhigurah-beyru": [
+      "keep",
+      "mv-sa-dhigurah-beyru"
+    ],
+    "mv-sa-kuda-rah-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-sa-vilamendhoo-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-radhdhiggaa-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-five-rocks": [
+      "hold",
+      ""
+    ],
+    "mv-sa-sun-island-outreef": [
+      "hold",
+      ""
+    ],
+    "mv-sa-lux-house-reef": [
+      "hold",
+      ""
+    ],
+    "mv-sa-maamigili-beyru": [
+      "hold",
+      ""
+    ],
+    "mv-sa-rangali-madivaru": [
+      "keep",
+      "mv-sa-rangali-madivaru"
+    ],
+    "mv-sa-hukuru-elhi-faru": [
+      "hold",
+      ""
+    ],
+    "mv-sa-machchafushi-wreck": [
+      "hold",
+      ""
+    ],
+    "mv-sa-ranveli-rock": [
+      "hold",
+      ""
+    ],
+    "mv-sa-panettone": [
+      "hold",
+      ""
+    ],
+    "mv-sa-moofushi-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-nm-banana-reef": [
+      "hold",
+      ""
+    ],
+    "mv-nm-hp-reef": [
+      "hold",
+      ""
+    ],
+    "mv-nm-lankan-manta": [
+      "keep",
+      "mv-nm-lankan-manta"
+    ],
+    "mv-sm-kandooma-thila": [
+      "keep",
+      "mv-sm-kandooma-thila"
+    ],
+    "mv-ra-madivaru": [
+      "hold",
+      ""
+    ],
+    "mv-vv-alimathaa": [
+      "keep",
+      "mv-vv-alimathaa"
+    ],
+    "mv-vv-miyaru-kandu": [
+      "keep",
+      "mv-vv-miyaru-kandu"
+    ],
+    "mv-sa-vilamendhoo-housereef": [
+      "keep",
+      "mv-sa-vilamendhoo-housereef"
+    ],
+    "mv-sa-kudimaa-wreck": [
+      "hold",
+      ""
+    ],
+    "mv-sa-fenfushi-corner": [
+      "hold",
+      ""
+    ],
+    "mv-sa-angaga-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-reethi-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-vakarufalhi-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-sa-7th-heaven": [
+      "hold",
+      ""
+    ],
+    "mv-sa-kuda-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-mahibadhoo-rock": [
+      "hold",
+      ""
+    ],
+    "mv-sa-omadhoo-south": [
+      "hold",
+      ""
+    ],
+    "mv-sa-lily-beach-reef": [
+      "hold",
+      ""
+    ],
+    "mv-sa-himendhoo-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-digga-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sa-maamigili-corner": [
+      "hold",
+      ""
+    ],
+    "mv-na-halaveli-wreck": [
+      "hold",
+      ""
+    ],
+    "mv-na-fesdu-wreck": [
+      "hold",
+      ""
+    ],
+    "osm-8584458552": [
+      "merge",
+      "mv-na-bathala-maaga"
+    ],
+    "mv-na-bathala-maaga": [
+      "keep",
+      "mv-na-bathala-maaga"
+    ],
+    "mv-na-hafza-thila": [
+      "hold",
+      ""
+    ],
+    "mv-na-orimas-thila": [
+      "hold",
+      ""
+    ],
+    "mv-na-donkalo-manta": [
+      "hold",
+      ""
+    ],
+    "mv-ra-kuramathi-reef": [
+      "hold",
+      ""
+    ],
+    "mv-nm-nassimo-thila": [
+      "hold",
+      ""
+    ],
+    "mv-nm-okobe-thila": [
+      "hold",
+      ""
+    ],
+    "mv-nm-victory-wreck": [
+      "hold",
+      ""
+    ],
+    "mv-nm-kuda-haa": [
+      "hold",
+      ""
+    ],
+    "mv-sm-cocoa-corner": [
+      "keep",
+      "mv-sm-cocoa-corner"
+    ],
+    "osm-14345794223": [
+      "merge",
+      "mv-sm-guraidhoo-corner"
+    ],
+    "mv-sm-guraidhoo-corner": [
+      "keep",
+      "mv-sm-guraidhoo-corner"
+    ],
+    "osm-663869951": [
+      "merge",
+      "mv-sm-embudu-express"
+    ],
+    "mv-sm-embudu-express": [
+      "keep",
+      "mv-sm-embudu-express"
+    ],
+    "mv-sm-kuda-giri": [
+      "hold",
+      ""
+    ],
+    "mv-vv-fotteyo-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-baa-dharavandhoo-thila": [
+      "keep",
+      "mv-baa-dharavandhoo-thila"
+    ],
+    "mv-baa-nelivaru-haa": [
+      "hold",
+      ""
+    ],
+    "mv-sa-kuda-rah-reef": [
+      "keep",
+      "mv-sa-kuda-rah-reef"
+    ],
+    "mv-sa-mirihi-wreck": [
+      "hold",
+      ""
+    ],
+    "mv-sa-rangali-manta": [
+      "hold",
+      ""
+    ],
+    "mv-sa-theluveligaa": [
+      "hold",
+      ""
+    ],
+    "mv-sa-diddhoo-beyru": [
+      "hold",
+      ""
+    ],
+    "mv-sa-nalaguraidhoo-out": [
+      "hold",
+      ""
+    ],
+    "osm-7158528485": [
+      "merge",
+      "mv-na-maaya-fushi"
+    ],
+    "mv-na-maaya-fushi": [
+      "keep",
+      "mv-na-maaya-fushi"
+    ],
+    "mv-na-himandhoo-manta": [
+      "hold",
+      ""
+    ],
+    "mv-na-gangehi-kandu": [
+      "keep",
+      "mv-na-gangehi-kandu"
+    ],
+    "mv-na-kari-beyru-thila": [
+      "hold",
+      ""
+    ],
+    "mv-na-bodu-hohola": [
+      "hold",
+      ""
+    ],
+    "mv-na-kuda-hohola": [
+      "hold",
+      ""
+    ],
+    "mv-na-madivaru-north-ari": [
+      "hold",
+      ""
+    ],
+    "mv-na-ellaidhoo-house": [
+      "keep",
+      "mv-na-ellaidhoo-house"
+    ],
+    "osm-8584208531": [
+      "merge",
+      "mv-ra-caves"
+    ],
+    "mv-ra-caves": [
+      "keep",
+      "mv-ra-caves"
+    ],
+    "mv-ra-three-palms": [
+      "hold",
+      ""
+    ],
+    "mv-ra-veligandu-north": [
+      "hold",
+      ""
+    ],
+    "mv-nm-kuda-faru": [
+      "hold",
+      ""
+    ],
+    "mv-nm-bodu-hithi-thila": [
+      "hold",
+      ""
+    ],
+    "mv-nm-shark-tank": [
+      "hold",
+      ""
+    ],
+    "mv-nm-colosseum": [
+      "hold",
+      ""
+    ],
+    "mv-nm-lions-head": [
+      "hold",
+      ""
+    ],
+    "mv-nm-kurumba-thila": [
+      "hold",
+      ""
+    ],
+    "mv-nm-rasfari": [
+      "hold",
+      ""
+    ],
+    "mv-nm-meeru-corner": [
+      "hold",
+      ""
+    ],
+    "mv-nm-helengeli-thila": [
+      "hold",
+      ""
+    ],
+    "mv-sm-losfushi-corner": [
+      "hold",
+      ""
+    ],
+    "osm-663869948": [
+      "merge",
+      "mv-sm-medhu-faru"
+    ],
+    "mv-sm-medhu-faru": [
+      "keep",
+      "mv-sm-medhu-faru"
+    ],
+    "mv-sm-vadhoo-caves": [
+      "hold",
+      ""
+    ],
+    "mv-sm-embudu-canyons": [
+      "hold",
+      ""
+    ],
+    "mv-sm-kandooma-caves": [
+      "keep",
+      "mv-sm-kandooma-caves"
+    ],
+    "osm-663869910": [
+      "merge",
+      "mv-sm-rannaalhi-thila"
+    ],
+    "mv-sm-rannaalhi-thila": [
+      "keep",
+      "mv-sm-rannaalhi-thila"
+    ],
+    "mv-sm-villivaru-giri": [
+      "hold",
+      ""
+    ],
+    "mv-va-devana-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-va-kunaavashi-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-va-golden-wall": [
+      "hold",
+      ""
+    ],
+    "mv-va-rakeedhoo-kandu": [
+      "keep",
+      "mv-va-rakeedhoo-kandu"
+    ],
+    "mv-va-dhiggiri-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-va-keyodhoo-wreck": [
+      "hold",
+      ""
+    ],
+    "mv-ba-dhigali-haa": [
+      "hold",
+      ""
+    ],
+    "mv-ba-horubadhoo-thila": [
+      "hold",
+      ""
+    ],
+    "mv-ba-angafaru": [
+      "hold",
+      ""
+    ],
+    "mv-ba-kakani-thila": [
+      "hold",
+      ""
+    ],
+    "mv-ba-donfanu-thila": [
+      "keep",
+      "mv-ba-donfanu-thila"
+    ],
+    "mv-ba-muthaafushi-thila": [
+      "hold",
+      ""
+    ],
+    "mv-lh-kuredu-express": [
+      "hold",
+      ""
+    ],
+    "mv-lh-shipyard": [
+      "hold",
+      ""
+    ],
+    "mv-lh-fushivaru-thila": [
+      "hold",
+      ""
+    ],
+    "mv-lh-anemone-thila": [
+      "hold",
+      ""
+    ],
+    "mv-lh-kuredu-caves": [
+      "hold",
+      ""
+    ],
+    "mv-me-muli-corner": [
+      "hold",
+      ""
+    ],
+    "mv-me-vanhuravalhi-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-me-hakuraa-thila": [
+      "hold",
+      ""
+    ],
+    "mv-me-mantas-and-more": [
+      "hold",
+      ""
+    ],
+    "mv-fu-tiger-zoo": [
+      "keep",
+      "mv-fu-tiger-zoo"
+    ],
+    "mv-fu-plateau": [
+      "hold",
+      ""
+    ],
+    "mv-fu-farikede": [
+      "hold",
+      ""
+    ],
+    "mv-la-fushi-kandu": [
+      "hold",
+      ""
+    ],
+    "mv-la-hitadhoo-corner": [
+      "hold",
+      ""
+    ],
+    "mv-la-munyafushi": [
+      "hold",
+      ""
+    ],
+    "mv-no-orimas-thila": [
+      "hold",
+      ""
+    ],
+    "mv-no-christmas-rock": [
+      "hold",
+      ""
+    ],
+    "mv-fa-filitheyo-out": [
+      "hold",
+      ""
+    ],
+    "mv-fa-dolphins-corner": [
+      "hold",
+      ""
+    ],
+    "mv-dh-shark-point": [
+      "hold",
+      ""
+    ],
+    "mv-ad-british-loyalty": [
+      "keep",
+      "mv-ad-british-loyalty"
+    ],
+    "mv-ad-maa-kandu": [
+      "hold",
+      ""
+    ],
+    "osm-519024092": [
+      "exclude",
+      ""
+    ],
+    "osm-519024102": [
+      "exclude",
+      ""
+    ],
+    "osm-519024107": [
+      "exclude",
+      ""
+    ],
+    "osm-663869881": [
+      "hold",
+      ""
+    ],
+    "osm-663869882": [
+      "hold",
+      ""
+    ],
+    "osm-663869883": [
+      "exclude",
+      ""
+    ],
+    "osm-663869885": [
+      "exclude",
+      ""
+    ],
+    "osm-663869886": [
+      "hold",
+      ""
+    ],
+    "osm-663869888": [
+      "hold",
+      ""
+    ],
+    "osm-663869889": [
+      "hold",
+      ""
+    ],
+    "osm-663869890": [
+      "hold",
+      ""
+    ],
+    "osm-663869891": [
+      "hold",
+      ""
+    ],
+    "osm-663869892": [
+      "hold",
+      ""
+    ],
+    "osm-663869893": [
+      "hold",
+      ""
+    ],
+    "osm-663869894": [
+      "hold",
+      ""
+    ],
+    "osm-663869895": [
+      "hold",
+      ""
+    ],
+    "osm-663869896": [
+      "hold",
+      ""
+    ],
+    "osm-663869897": [
+      "hold",
+      ""
+    ],
+    "osm-663869898": [
+      "hold",
+      ""
+    ],
+    "osm-663869899": [
+      "hold",
+      ""
+    ],
+    "osm-663869900": [
+      "hold",
+      ""
+    ],
+    "osm-663869901": [
+      "hold",
+      ""
+    ],
+    "osm-663869902": [
+      "hold",
+      ""
+    ],
+    "osm-663869903": [
+      "hold",
+      ""
+    ],
+    "osm-663869904": [
+      "hold",
+      ""
+    ],
+    "osm-663869905": [
+      "hold",
+      ""
+    ],
+    "osm-663869906": [
+      "hold",
+      ""
+    ],
+    "osm-663869907": [
+      "hold",
+      ""
+    ],
+    "osm-663869909": [
+      "hold",
+      ""
+    ],
+    "osm-663869911": [
+      "hold",
+      ""
+    ],
+    "osm-663869912": [
+      "hold",
+      ""
+    ],
+    "osm-663869913": [
+      "hold",
+      ""
+    ],
+    "osm-663869914": [
+      "hold",
+      ""
+    ],
+    "osm-663869915": [
+      "hold",
+      ""
+    ],
+    "osm-663869916": [
+      "hold",
+      ""
+    ],
+    "osm-663869917": [
+      "hold",
+      ""
+    ],
+    "osm-663869918": [
+      "hold",
+      ""
+    ],
+    "osm-663869919": [
+      "hold",
+      ""
+    ],
+    "osm-663869920": [
+      "hold",
+      ""
+    ],
+    "osm-663869921": [
+      "hold",
+      ""
+    ],
+    "osm-663869922": [
+      "hold",
+      ""
+    ],
+    "osm-663869923": [
+      "hold",
+      ""
+    ],
+    "osm-663869924": [
+      "hold",
+      ""
+    ],
+    "osm-663869925": [
+      "hold",
+      ""
+    ],
+    "osm-663869926": [
+      "hold",
+      ""
+    ],
+    "osm-663869927": [
+      "hold",
+      ""
+    ],
+    "osm-663869930": [
+      "hold",
+      ""
+    ],
+    "osm-663869931": [
+      "hold",
+      ""
+    ],
+    "osm-663869932": [
+      "hold",
+      ""
+    ],
+    "osm-663869935": [
+      "hold",
+      ""
+    ],
+    "osm-663869937": [
+      "hold",
+      ""
+    ],
+    "osm-663869938": [
+      "hold",
+      ""
+    ],
+    "osm-663869939": [
+      "hold",
+      ""
+    ],
+    "osm-663869940": [
+      "hold",
+      ""
+    ],
+    "osm-663869941": [
+      "hold",
+      ""
+    ],
+    "osm-663869942": [
+      "hold",
+      ""
+    ],
+    "osm-663869943": [
+      "hold",
+      ""
+    ],
+    "osm-663869944": [
+      "hold",
+      ""
+    ],
+    "osm-663869945": [
+      "hold",
+      ""
+    ],
+    "osm-663869946": [
+      "hold",
+      ""
+    ],
+    "osm-663869947": [
+      "hold",
+      ""
+    ],
+    "osm-663869950": [
+      "hold",
+      ""
+    ],
+    "osm-672632385": [
+      "hold",
+      ""
+    ],
+    "osm-672632386": [
+      "hold",
+      ""
+    ],
+    "osm-682245357": [
+      "exclude",
+      ""
+    ],
+    "osm-682245383": [
+      "exclude",
+      ""
+    ],
+    "osm-786623659": [
+      "exclude",
+      ""
+    ],
+    "osm-1563574516": [
+      "exclude",
+      ""
+    ],
+    "osm-3314137175": [
+      "hold",
+      ""
+    ],
+    "osm-4584554103": [
+      "hold",
+      ""
+    ],
+    "osm-4584554104": [
+      "hold",
+      ""
+    ],
+    "osm-6013133717": [
+      "hold",
+      ""
+    ],
+    "osm-6013133718": [
+      "hold",
+      ""
+    ],
+    "osm-7151743385": [
+      "hold",
+      ""
+    ],
+    "osm-7156015285": [
+      "hold",
+      ""
+    ],
+    "osm-7156015385": [
+      "hold",
+      ""
+    ],
+    "osm-7156015386": [
+      "hold",
+      ""
+    ],
+    "osm-7156015485": [
+      "hold",
+      ""
+    ],
+    "osm-8584208529": [
+      "hold",
+      ""
+    ],
+    "osm-8584208530": [
+      "hold",
+      ""
+    ],
+    "osm-8584208532": [
+      "hold",
+      ""
+    ],
+    "osm-8584302415": [
+      "hold",
+      ""
+    ],
+    "osm-8584458546": [
+      "hold",
+      ""
+    ],
+    "osm-8584458550": [
+      "hold",
+      ""
+    ],
+    "osm-8584458557": [
+      "hold",
+      ""
+    ],
+    "osm-8584458560": [
+      "hold",
+      ""
+    ],
+    "osm-9180047748": [
+      "hold",
+      ""
+    ],
+    "osm-9180047749": [
+      "hold",
+      ""
+    ],
+    "osm-9180047750": [
+      "hold",
+      ""
+    ],
+    "osm-9318704315": [
+      "hold",
+      ""
+    ],
+    "osm-9516447813": [
+      "hold",
+      ""
+    ],
+    "osm-9518535640": [
+      "hold",
+      ""
+    ],
+    "osm-9521887499": [
+      "hold",
+      ""
+    ],
+    "osm-9521898155": [
+      "hold",
+      ""
+    ],
+    "osm-9524191069": [
+      "hold",
+      ""
+    ],
+    "osm-9526089944": [
+      "hold",
+      ""
+    ],
+    "osm-9526089945": [
+      "hold",
+      ""
+    ],
+    "osm-9555754854": [
+      "hold",
+      ""
+    ],
+    "osm-9557518245": [
+      "hold",
+      ""
+    ],
+    "osm-9562069130": [
+      "hold",
+      ""
+    ],
+    "osm-9620859251": [
+      "hold",
+      ""
+    ],
+    "osm-11300291678": [
+      "hold",
+      ""
+    ],
+    "osm-11300299755": [
+      "hold",
+      ""
+    ],
+    "osm-14345794224": [
+      "hold",
+      ""
+    ]
+  },
+  "exclude": {
+    "osm-519024092": "Ein-/Ausstiegsnummer (Teilpunkt, kein eigenständiger Katalogplatz); Nummer bleibt im OSM-Abgleich erhalten",
+    "osm-519024102": "Ein-/Ausstiegsnummer (Teilpunkt, kein eigenständiger Katalogplatz); Nummer bleibt im OSM-Abgleich erhalten",
+    "osm-519024107": "Ein-/Ausstiegsnummer (Teilpunkt, kein eigenständiger Katalogplatz); Nummer bleibt im OSM-Abgleich erhalten",
+    "osm-663869883": "Nur sport=scuba_diving ohne ausdrückliche Tauchplatz-Markierung (gemäss Arbeitspaket A keine Freigabe)",
+    "osm-663869885": "Nur sport=scuba_diving ohne ausdrückliche Tauchplatz-Markierung (gemäss Arbeitspaket A keine Freigabe)",
+    "osm-682245357": "Ein-/Ausstiegsnummer (Teilpunkt, kein eigenständiger Katalogplatz); Nummer bleibt im OSM-Abgleich erhalten",
+    "osm-682245383": "Ein-/Ausstiegsnummer (Teilpunkt, kein eigenständiger Katalogplatz); Nummer bleibt im OSM-Abgleich erhalten",
+    "osm-786623659": "Ein-/Ausstiegsnummer (Teilpunkt, kein eigenständiger Katalogplatz); Nummer bleibt im OSM-Abgleich erhalten",
+    "osm-1563574516": "Nur sport=scuba_diving ohne ausdrückliche Tauchplatz-Markierung (gemäss Arbeitspaket A keine Freigabe)"
+  },
+  "osmFlagged": [
+    "osm-663869886",
+    "osm-663869888",
+    "osm-663869889",
+    "osm-663869890",
+    "osm-663869891",
+    "osm-663869892",
+    "osm-663869893",
+    "osm-663869894",
+    "osm-663869895",
+    "osm-663869896",
+    "osm-663869897",
+    "osm-663869898",
+    "osm-663869899",
+    "osm-663869900",
+    "osm-663869901",
+    "osm-663869902",
+    "osm-663869903",
+    "osm-663869904",
+    "osm-663869905",
+    "osm-663869906",
+    "osm-663869907",
+    "osm-663869909",
+    "osm-663869911",
+    "osm-663869912",
+    "osm-663869913",
+    "osm-663869914",
+    "osm-663869915",
+    "osm-663869916",
+    "osm-663869917",
+    "osm-663869918",
+    "osm-663869919",
+    "osm-663869920",
+    "osm-663869921",
+    "osm-663869922",
+    "osm-663869923",
+    "osm-663869924",
+    "osm-663869925",
+    "osm-663869926",
+    "osm-663869927",
+    "osm-663869930",
+    "osm-663869931",
+    "osm-663869932",
+    "osm-663869935",
+    "osm-663869937",
+    "osm-663869938",
+    "osm-663869939",
+    "osm-663869940",
+    "osm-663869942",
+    "osm-663869943",
+    "osm-663869944",
+    "osm-663869945",
+    "osm-663869946",
+    "osm-663869947"
+  ],
+  "osmReferenceSha256": "5b9622b2e7635bd838c4287e1bcb09c29902bad410b79415ba594577b9840856",
+  "osmAdded": [
+    "way/679477256",
+    "way/679477257"
+  ]
+}

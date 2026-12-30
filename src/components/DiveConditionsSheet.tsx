@@ -1,10 +1,10 @@
 import { Component, type ReactNode, useEffect, useMemo, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, Calendar, Check, CheckCircle2, Compass, Copy, ExternalLink, MapPin, Navigation, Pencil, RefreshCw, ShieldAlert, Sparkles, Thermometer, Waves } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Calendar, Check, CheckCircle2, Compass, Copy, MapPin, Navigation, Pencil, RefreshCw, ShieldAlert, Sparkles, Thermometer, Waves } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
 import { ReefSplitDiagram } from './ReefSplitDiagram'
 import { distNm, formatDistance, type LatLon } from '../lib/geo'
 import type { Lang } from '../lib/i18n'
-import { bestMonthsForSite, currentExposureLabel, difficultyLabel, diveSiteTypeLabel, findNearbyDiveSites, getCachedGlobalDiveSites, indiveSearchUrl, sourceLabel, type DiveSite } from '../lib/diveSites'
+import { bestMonthsForSite, currentExposureLabel, difficultyLabel, diveSiteTypeLabel, findNearbyDiveSites, getCachedGlobalDiveSites, sourceLabel, type DiveSite } from '../lib/diveSites'
 import {
   buildDivePlan,
   cardinalDirection,
@@ -836,21 +836,13 @@ function DiveConditionsSheetInner({
           )
         })()}
 
-        {/* Datenquelle & InDive-Absprung */}
+        {/* Datenquelle */}
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2 px-3 py-2 text-[11px]">
           <span className="font-semibold text-muted">
             {lang === 'de' ? 'Quelle: ' : 'Source: '}
             <strong className="text-ink">{sourceLabel(site.source, lang)}</strong>
           </span>
-          <a
-            href={indiveSearchUrl(site)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-teal hover:underline"
-          >
-            <span>{lang === 'de' ? 'Auf indive.io suchen' : 'Find on indive.io'}</span>
-            <ExternalLink className="size-3" />
-          </a>
+
         </div>
 
         {/* Aktions-Buttons unten */}

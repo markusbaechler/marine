@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Compass, Gauge, MapPin, Search, Waves, X } from 'lucide-react'
 import {
   bestMonthsForSite,
-  CURATED_DIVE_SITES,
+  WORLD_DIVE_SITES,
   difficultyLabel,
   distanceMeters,
   diveSiteTypeLabel,
@@ -57,7 +57,7 @@ function fmtDist(meters: number, lang: Lang): string {
 export function DiveSpotsScreen({ lang, referencePos, onSelectSite, onJumpToSite, onGoHome }: Props) {
   const de = lang === 'de'
   const [sites, setSites] = useState<DiveSite[]>(() => getCachedGlobalDiveSites())
-  const [loading, setLoading] = useState(() => getCachedGlobalDiveSites().length <= CURATED_DIVE_SITES.length)
+  const [loading, setLoading] = useState(() => getCachedGlobalDiveSites().length <= WORLD_DIVE_SITES.length)
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<DiveSiteType | 'all'>('all')
   const [diffFilter, setDiffFilter] = useState<DiveDifficulty | 'all'>('all')

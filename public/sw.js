@@ -1,30 +1,66 @@
-// Service Worker für marine.mb73.ch (Offline App-Shell v36 + Offline-Paket + Seekarten-Kachel-Cache)
-const SHELL = 'marine-shell-v46';
-const TILES = 'marine-tiles-v1';
-const OFFLINE_TILES = 'marine-offline-tiles-v1';
-const MAX_TILES = 4000;
+const TILES = 'marine-tiles-v2';
+
+const MAX_TILES = 3000;
 const CACHEABLE_HOSTS = [
+  'tiles.openfreemap.org',
   'tiles.openwaters.io',
   'tiles.versatiles.org',
   'tiles.openseamap.org',
-  'tile.openstreetmap.org',
   'fonts.googleapis.com',
   'fonts.gstatic.com',
 ];
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches
-      .open(SHELL)
-      .then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/images/card-lago.webp', '/images/card-meer.webp', '/data/dive-sites-global.json']).catch(() => undefined))
-  );
-  self.skipWaiting();
+// Generated from the production bundle. Installation fails as a unit on any bad response.
+const INPUTS = /*build-inputs*/[];
+const SHELL = 'marine-shell-v48-__REVISION__';
+const ASSETS = new Set(INPUTS.map(([path]) => path));
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    if (!INPUTS.length) throw new Error('Missing build assets');
+    const cache = await caches.open(SHELL);
+    await cache.addAll(INPUTS.map(([path, integrity]) =>
+      new Request(path, { cache: 'reload', integrity })));
+    // A replacement worker waits until existing tabs have closed.
+  })());
 });
-
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    (async () => {
-      const keep = [SHELL, TILES, OFFLINE_TILES];
-      for (const k of await caches.keys()) {
-        if (!keep.includes(k)) await caches.delete(k);
-      }
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith('marine-shell-') && key !== SHELL) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin === self.location.origin) {
+    const navigation = req.mode === 'navigate';
+    // Catalog downloads are validated as a whole by the application. Never mix versions.
+    if (req.headers.has('X-Marine-Refresh') || req.cache === 'no-store' || (!navigation && !ASSETS.has(url.pathname))) return;
+    const path = navigation ? '/index.html' : url.pathname;
+    e.respondWith(caches.open(SHELL).then(async cache =>
+      (await cache.match(path)) || fetch(req)));
+    return;
+  }
+  // Erlaubte Kachel-Hosts (niemals tile.openstreetmap.org vorladen)
+  if (CACHEABLE_HOSTS.includes(url.hostname)) {
+    e.respondWith(
+      caches.match(req).then((hit) => {
+        if (hit) return hit;
+        return fetch(req).then((res) => {
+          if (res && (res.ok || res.type === 'opaque')) {
+            const copy = res.clone();
+            caches.open(TILES).then(async (c) => {
+              const keys = await c.keys();
+              if (keys.length >= MAX_TILES) await c.delete(keys[0]);
+              await c.put(req, copy);
+            }).catch(() => undefined);
+          }
+          return res;
+        });
+      })
+    );
+  }
+});

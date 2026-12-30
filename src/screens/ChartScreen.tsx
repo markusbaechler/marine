@@ -36,7 +36,7 @@ import {
 import { BottomSheet } from '../components/BottomSheet'
 import { OfflinePackCard } from '../components/OfflinePackCard'
 import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
-import { CURATED_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, filterDiveSites, loadGlobalDiveSites, searchDiveSites, type DiveDifficulty, type DiveSite, type DiveSiteType } from '../lib/diveSites'
+import { WORLD_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, filterDiveSites, loadGlobalDiveSites, searchDiveSites, type DiveDifficulty, type DiveSite, type DiveSiteType } from '../lib/diveSites'
 import { extractLandRingsFromFeatures, getVisibleWorldLandRings, getWorldLandRings, isPointOnLand, loadWorldLandRings, type WorldLandRing } from '../lib/worldLand'
 import {
   cardinalDirection,
@@ -602,8 +602,8 @@ export function ChartScreen({
   const [currentPlaying, setCurrentPlaying] = useState(false)
   const [scrubberExpanded, setScrubberExpanded] = useState(false)
   const [selectedDiveSite, setSelectedDiveSite] = useState<DiveSite | null>(null)
-  const [globalDiveSites, setGlobalDiveSites] = useState<DiveSite[]>(CURATED_DIVE_SITES)
-  const globalDiveSitesRef = useRef<DiveSite[]>(CURATED_DIVE_SITES)
+  const [globalDiveSites, setGlobalDiveSites] = useState<DiveSite[]>(WORLD_DIVE_SITES)
+  const globalDiveSitesRef = useRef<DiveSite[]>(WORLD_DIVE_SITES)
   globalDiveSitesRef.current = globalDiveSites
   const [diveTypeFilter, setDiveTypeFilter] = useState<DiveSiteType | 'all'>('all')
   const [diveDiffFilter, setDiveDiffFilter] = useState<DiveDifficulty | 'all'>('all')
@@ -614,7 +614,7 @@ export function ChartScreen({
     if (!isMarine || !layers.diveSites) return
     let active = true
     loadGlobalDiveSites().then((all) => {
-      if (active && all.length > CURATED_DIVE_SITES.length) setGlobalDiveSites(all)
+      if (active && all.length > WORLD_DIVE_SITES.length) setGlobalDiveSites(all)
     })
     return () => { active = false }
   }, [isMarine, layers.diveSites])

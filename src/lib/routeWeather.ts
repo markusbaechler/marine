@@ -1,3 +1,4 @@
+import { openMeteoFetch } from './mv/conditions'
 // Zeitgenaues Wetter entlang der geplanten Route (ETA je Wegpunkt + Open-Meteo Batch-Abruf)
 import { bearingDeg, distNm } from './geo'
 import type { Waypoint } from './gpx'
@@ -176,7 +177,7 @@ export async function fetchPassageWeather(
     `https://marine-api.open-meteo.com/v1/marine?latitude=${lats}&longitude=${lons}` +
     `&hourly=wave_height,wave_period&forecast_hours=72&timezone=auto`
 
-  const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl, { signal }), fetch(marUrl, { signal })])
+  const [wxRes, marRes] = await Promise.allSettled([openMeteoFetch(wxUrl, { signal }), openMeteoFetch(marUrl, { signal })])
   if (wxRes.status !== 'fulfilled' || !wxRes.value.ok) {
     throw new Error('Routenwetter konnte nicht geladen werden.')
   }

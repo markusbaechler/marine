@@ -1,0 +1,2100 @@
+{
+ "osm-10173028869": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-10182456752": {
+  "_osmType": "node",
+  "scuba_diving:depth": "5",
+  "scuba_diving:difficulty": "1",
+  "sport": "scuba_diving"
+ },
+ "osm-10185709789": {
+  "_osmType": "node",
+  "scuba_diving:depth": "16",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:type:sharks": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-1018795436": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-10294188264": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "seamark:type": "wreck"
+ },
+ "osm-1037308279": {
+  "_osmType": "way",
+  "sport": "scuba_diving"
+ },
+ "osm-1038227609": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1046174220": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1046285677": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1060672059": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1060672252": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1060823931": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1061615628": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1061617190": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1061624189": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1061628982": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1061856118": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1062251266": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1066921040": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1067516361": {
+  "_osmType": "way",
+  "scuba_diving:type:snorkeling": "yes"
+ },
+ "osm-1068722090": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1078103255": {
+  "_osmType": "way",
+  "historic": "wreck",
+  "seamark:type": "wreck",
+  "wreck:visible_at_high_tide": "yes",
+  "wreck:visible_at_low_tide": "yes"
+ },
+ "osm-10862236265": {
+  "_osmType": "node",
+  "seamark:type": "small_craft_facility"
+ },
+ "osm-10862236266": {
+  "_osmType": "node",
+  "seamark:type": "small_craft_facility"
+ },
+ "osm-1093176335": {
+  "_osmType": "way",
+  "seamark:type": "obstruction"
+ },
+ "osm-1093176336": {
+  "_osmType": "way",
+  "seamark:type": "obstruction"
+ },
+ "osm-1093176337": {
+  "_osmType": "way",
+  "seamark:type": "obstruction"
+ },
+ "osm-1098492679": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-11113779910": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "seamark:type": "wreck"
+ },
+ "osm-1128276821": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-11300291678": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving",
+  "wreck:date_sunk": "1981-02-23",
+  "wreck:visible_at_high_tide": "no",
+  "wreck:visible_at_low_tide": "no"
+ },
+ "osm-11300299755": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving",
+  "wreck:visible_at_high_tide": "no",
+  "wreck:visible_at_low_tide": "no"
+ },
+ "osm-114936800": {
+  "_osmType": "way",
+  "sport": "scuba_diving"
+ },
+ "osm-1205471880": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1205473292": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1205474386": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1205474552": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1205480724": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1205482614": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1205490396": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1205490414": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1213267026": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1216004268": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1224009752": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1236896548": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1237114034": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1238111452": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1255415485": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415488": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415489": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415490": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415491": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415492": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415493": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415494": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415495": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-1255415496": {
+  "_osmType": "way",
+  "seamark:type": "shoreline_construction"
+ },
+ "osm-12889149933": {
+  "_osmType": "node",
+  "seamark:type": "beacon_lateral"
+ },
+ "osm-12889149934": {
+  "_osmType": "node",
+  "seamark:type": "beacon_lateral"
+ },
+ "osm-1293789963": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293789976": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293789998": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790009": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790027": {
+  "_osmType": "node",
+  "seamark:type": "beacon_lateral"
+ },
+ "osm-1293790040": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790058": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790076": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790088": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790100": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790106": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790120": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790139": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790151": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790164": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790189": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1293790199": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-129707415": {
+  "_osmType": "way",
+  "sport": "scuba_diving"
+ },
+ "osm-12996649331": {
+  "_osmType": "node",
+  "seamark:type": "rescue_station"
+ },
+ "osm-1305031371": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1305031504": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1305034852": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1314123732": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1314127766": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1327790824": {
+  "_osmType": "way",
+  "seamark:type": "small_craft_facility"
+ },
+ "osm-1330339226": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1330339319": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1332146384": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1345046024": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1358954512": {
+  "_osmType": "relation",
+  "scuba_diving:current": "2",
+  "scuba_diving:dangers": "current",
+  "scuba_diving:entry": "boat",
+  "scuba_diving:type": "snorkeling",
+  "sport": "scuba_diving"
+ },
+ "osm-1358954514": {
+  "_osmType": "relation",
+  "scuba_diving:current": "2",
+  "scuba_diving:dangers": "current",
+  "scuba_diving:entry": "boat",
+  "scuba_diving:type": "snorkeling",
+  "sport": "scuba_diving"
+ },
+ "osm-1361131043": {
+  "_osmType": "way",
+  "historic": "wreck",
+  "seamark:type": "wreck"
+ },
+ "osm-13980044547": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "seamark:type": "wreck",
+  "wreck:visible_at_high_tide": "no",
+  "wreck:visible_at_low_tide": "no"
+ },
+ "osm-13980100063": {
+  "_osmType": "node",
+  "seamark:type": "channel"
+ },
+ "osm-14169133680": {
+  "_osmType": "node",
+  "seamark:type": "landmark"
+ },
+ "osm-14258603601": {
+  "_osmType": "node",
+  "historic": "wreck"
+ },
+ "osm-142868565": {
+  "_osmType": "way",
+  "scuba_diving:type:training": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-14345794222": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-14345794223": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-14345794224": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-14345794225": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-14345794226": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-1444214776": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1447059186": {
+  "_osmType": "relation",
+  "scuba_diving:type:snorkeling": "yes"
+ },
+ "osm-1466413357": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1466413358": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1466413365": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1466413376": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1466413379": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1466425062": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1466425063": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1466425064": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1466427831": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1481943981": {
+  "_osmType": "way",
+  "historic": "wreck",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving",
+  "wreck:date_sunk": "2015",
+  "wreck:visible_at_high_tide": "no",
+  "wreck:visible_at_low_tide": "no"
+ },
+ "osm-1500209058": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-150655824": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-150655848": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-150750960": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-150750961": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1508617216": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1532909024": {
+  "_osmType": "way",
+  "seamark:type": "small_craft_facility"
+ },
+ "osm-1549973475": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-1563574505": {
+  "_osmType": "node",
+  "scuba_diving:type:cavern": "yes",
+  "scuba_diving:type:drift": "yes",
+  "scuba_diving:type:reef": "yes",
+  "scuba_diving:type:wall": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-1563574507": {
+  "_osmType": "node",
+  "scuba_diving:type:cavern": "yes",
+  "scuba_diving:type:drift": "yes",
+  "scuba_diving:type:reef": "yes",
+  "scuba_diving:type:wall": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-1563574516": {
+  "_osmType": "node",
+  "scuba_diving:type:cavern": "yes",
+  "scuba_diving:type:drift": "yes",
+  "scuba_diving:type:reef": "yes",
+  "scuba_diving:type:wall": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-1586886452": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-1632363266": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1740956684": {
+  "_osmType": "relation",
+  "seamark:type": "seaplane_landing_area"
+ },
+ "osm-1754211114": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211115": {
+  "_osmType": "node",
+  "seamark:type": "pilot_boarding"
+ },
+ "osm-1754211116": {
+  "_osmType": "node",
+  "seamark:type": "buoy_lateral"
+ },
+ "osm-1754211118": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211119": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211120": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211121": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211122": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211123": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211124": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211125": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211126": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211127": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211128": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211129": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-1754211130": {
+  "_osmType": "node",
+  "seamark:type": "mooring"
+ },
+ "osm-1754211131": {
+  "_osmType": "node",
+  "seamark:type": "mooring"
+ },
+ "osm-1842455262": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1847081262": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1873460130": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-1873460195": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-1931693278": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1932677188": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1951233152": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-1956186154": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-203450359": {
+  "_osmType": "way",
+  "sport": "scuba_diving"
+ },
+ "osm-2037590872": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2037596696": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2074616558": {
+  "_osmType": "relation",
+  "sport": "scuba_diving"
+ },
+ "osm-2076455218": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2092348440": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2092571354": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2121344118": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2121344504": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2121647862": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2123231256": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2123234380": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2123248378": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2123257964": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2123712236": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2123940650": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2124502532": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2133842080": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2135032722": {
+  "_osmType": "relation",
+  "scuba_diving:type:snorkeling": "yes"
+ },
+ "osm-2137444180": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2156206510": {
+  "_osmType": "relation",
+  "historic": "wreck",
+  "seamark:type": "wreck",
+  "wreck:visible_at_high_tide": "yes",
+  "wreck:visible_at_low_tide": "yes"
+ },
+ "osm-2196985358": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2256553642": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2271652896": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-229873600": {
+  "_osmType": "relation",
+  "sport": "scuba_diving"
+ },
+ "osm-2426534052": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2432008536": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2448019504": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2464500101": {
+  "_osmType": "node",
+  "seamark:type": "light_minor"
+ },
+ "osm-2464500115": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "seamark:type": "wreck"
+ },
+ "osm-2473793096": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2474228068": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2476222904": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-259414830": {
+  "_osmType": "relation",
+  "sport": "scuba_diving"
+ },
+ "osm-260620507": {
+  "_osmType": "way",
+  "sport": "scuba_diving"
+ },
+ "osm-2610062742": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2610063008": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2610069704": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2628247464": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2628255532": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2655581648": {
+  "_osmType": "relation",
+  "seamark:type": "small_craft_facility"
+ },
+ "osm-2660678452": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2660678638": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2664292768": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2681995394": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-2722262086": {
+  "_osmType": "relation",
+  "historic": "wreck",
+  "seamark:type": "wreck"
+ },
+ "osm-285737130": {
+  "_osmType": "relation",
+  "scuba_diving:type:training": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-292483581": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483582": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483583": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483584": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483585": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483586": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483587": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483588": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483589": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483590": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483591": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-292483592": {
+  "_osmType": "way",
+  "seamark:type": "anchorage"
+ },
+ "osm-2932826714": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2932826716": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2932826730": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2932826752": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2932826758": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2932850124": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2932850126": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2932850128": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2932855662": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-2960323931": {
+  "_osmType": "node",
+  "seamark:type": "wreck"
+ },
+ "osm-2963887962": {
+  "_osmType": "relation",
+  "historic": "wreck",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving",
+  "wreck:date_sunk": "2015",
+  "wreck:visible_at_high_tide": "no",
+  "wreck:visible_at_low_tide": "no"
+ },
+ "osm-301311648": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-301311696": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-301501920": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-301501922": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-3065818048": {
+  "_osmType": "relation",
+  "seamark:type": "small_craft_facility"
+ },
+ "osm-3099946950": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-328834942": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-328834946": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-328834955": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-328835042": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-328835047": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-3314137175": {
+  "_osmType": "node",
+  "scuba_diving:entry": "shore",
+  "sport": "scuba_diving"
+ },
+ "osm-359160107": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-364915954": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-4016221933": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-4016221953": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-406900718": {
+  "_osmType": "relation",
+  "sport": "scuba_diving"
+ },
+ "osm-44091147": {
+  "_osmType": "way",
+  "scuba_diving:air_fill": "yes",
+  "scuba_diving:education": "yes",
+  "scuba_diving:nitrox": "yes",
+  "scuba_diving:organization": "PADI",
+  "scuba_diving:rental": "yes",
+  "scuba_diving:spoken_languages": "en, de, fr, it",
+  "sport": "scuba_diving"
+ },
+ "osm-446011108": {
+  "_osmType": "way",
+  "sport": "scuba_diving"
+ },
+ "osm-4584554103": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-4584554104": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-45854108": {
+  "_osmType": "way",
+  "sport": "scuba_diving"
+ },
+ "osm-465261681": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-4753300252": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-5163058503": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-519024092": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-519024096": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-519024100": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-519024102": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-519024107": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-519024128": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-519024133": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-521241014": {
+  "_osmType": "relation",
+  "sport": "scuba_diving"
+ },
+ "osm-584967162": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967164": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967166": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967168": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967170": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967172": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967174": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967176": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967178": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967180": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967182": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-584967184": {
+  "_osmType": "relation",
+  "seamark:type": "anchorage"
+ },
+ "osm-598141111": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-598141135": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-598141848": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-6013133717": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-6013133718": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-602735940": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-602736646": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-602737193": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-602737276": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-602740362": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-602741307": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-602745198": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-602745207": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-617871721": {
+  "_osmType": "node",
+  "scuba_diving:air_fill": "yes",
+  "scuba_diving:education": "yes",
+  "scuba_diving:rental": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-6365500295": {
+  "_osmType": "node",
+  "scuba_diving:type": "snorkeling",
+  "sport": "scuba_diving"
+ },
+ "osm-6467711018": {
+  "_osmType": "node",
+  "seamark:type": "mooring"
+ },
+ "osm-657669884": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-657669892": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-657669910": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-657670084": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-657670094": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-663869881": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:type:wreck": "yes",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving",
+  "wreck:date_sunk": "1991"
+ },
+ "osm-663869882": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "scuba_diving:depth": "30",
+  "scuba_diving:entry:boat": "yes",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving"
+ },
+ "osm-663869883": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-663869884": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-663869885": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-663869886": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869887": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-663869888": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869889": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869890": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869891": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869892": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869893": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869894": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869895": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869896": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869897": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869898": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869899": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869900": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "scuba_diving:entry:boat": "yes",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving"
+ },
+ "osm-663869901": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869902": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869903": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869904": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869905": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869906": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869907": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869908": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869909": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869910": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869911": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869912": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869913": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869914": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869915": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869916": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869917": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869918": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869919": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869920": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869921": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869922": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869923": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869924": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869925": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869926": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869927": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869928": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869930": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869931": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869932": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869935": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869937": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869938": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869939": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869940": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869941": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869942": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869943": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving"
+ },
+ "osm-663869944": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869945": {
+  "_osmType": "node",
+  "historic": "wreck",
+  "scuba_diving:entry:boat": "yes",
+  "seamark:type": "wreck",
+  "sport": "scuba_diving"
+ },
+ "osm-663869946": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869947": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869948": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869949": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869950": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-663869951": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-672523012": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-672632385": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-672632386": {
+  "_osmType": "node",
+  "scuba_diving:difficulty": "1",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-672632616": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-679477256": {
+  "_osmType": "way",
+  "scuba_diving:current": "2",
+  "scuba_diving:dangers": "current",
+  "scuba_diving:entry": "boat",
+  "scuba_diving:type": "snorkeling",
+  "sport": "scuba_diving"
+ },
+ "osm-679477257": {
+  "_osmType": "way",
+  "scuba_diving:current": "2",
+  "scuba_diving:dangers": "current",
+  "scuba_diving:entry": "boat",
+  "scuba_diving:type": "snorkeling",
+  "sport": "scuba_diving"
+ },
+ "osm-682245357": {
+  "_osmType": "node",
+  "scuba_diving:entry": "shore",
+  "sport": "scuba_diving"
+ },
+ "osm-682245383": {
+  "_osmType": "node",
+  "scuba_diving:entry": "shore",
+  "sport": "scuba_diving"
+ },
+ "osm-682245388": {
+  "_osmType": "node",
+  "scuba_diving:entry": "shore",
+  "sport": "scuba_diving"
+ },
+ "osm-7146807585": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7146807685": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7151724888": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7151743385": {
+  "_osmType": "node",
+  "scuba_diving:current": "3",
+  "scuba_diving:depth": "30",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7151743485": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7151743585": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7151744385": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7156015285": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7156015385": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7156015386": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-7156015485": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-7158528485": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-722107388": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-723529593": {
+  "_osmType": "way",
+  "scuba_diving:type:snorkeling": "yes"
+ },
+ "osm-729831908": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-750104529": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-754308608": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-756669638": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-756670229": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-786623654": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-786623659": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-786623671": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-786623714": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-816181633": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-8584208529": {
+  "_osmType": "node",
+  "scuba_diving:type:drift": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584208530": {
+  "_osmType": "node",
+  "sport": "scuba_diving"
+ },
+ "osm-8584208531": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:type:sharks": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584208532": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584302415": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584302416": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584320417": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373025": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373026": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373027": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373028": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373029": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373030": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373031": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373032": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584373033": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458546": {
+  "_osmType": "node",
+  "scuba_diving:current": "2",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458547": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:type:sharks": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458548": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458549": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458550": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458551": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458552": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458553": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458554": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:type:bigfish": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458555": {
+  "_osmType": "node",
+  "scuba_diving:type:sharks": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458556": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458557": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:type:sharks": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458558": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458559": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-8584458560": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-868202184": {
+  "_osmType": "way",
+  "seamark:type": "navigation_line"
+ },
+ "osm-870478342": {
+  "_osmType": "way",
+  "seamark:type": "seaplane_landing_area"
+ },
+ "osm-88182294": {
+  "_osmType": "relation",
+  "scuba_diving:air_fill": "yes",
+  "scuba_diving:education": "yes",
+  "scuba_diving:nitrox": "yes",
+  "scuba_diving:organization": "PADI",
+  "scuba_diving:rental": "yes",
+  "scuba_diving:spoken_languages": "en, de, fr, it",
+  "sport": "scuba_diving"
+ },
+ "osm-892022216": {
+  "_osmType": "relation",
+  "sport": "scuba_diving"
+ },
+ "osm-91708216": {
+  "_osmType": "relation",
+  "sport": "scuba_diving"
+ },
+ "osm-9180047748": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9180047749": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9180047750": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9180047751": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9180047752": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-921227631": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-923540631": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-930523362": {
+  "_osmType": "relation",
+  "seamark:type": "harbour"
+ },
+ "osm-9318704315": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9503661560": {
+  "_osmType": "node",
+  "seamark:type": "buoy_lateral"
+ },
+ "osm-9503661561": {
+  "_osmType": "node",
+  "seamark:type": "buoy_lateral"
+ },
+ "osm-9516447813": {
+  "_osmType": "node",
+  "scuba_diving:current": "2",
+  "scuba_diving:depth": "40",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:type:sharks": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9518535640": {
+  "_osmType": "node",
+  "scuba_diving:current": "0",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9521887499": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:maxdepth": "25",
+  "sport": "scuba_diving"
+ },
+ "osm-9521898155": {
+  "_osmType": "node",
+  "scuba_diving:current": "2",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9524191069": {
+  "_osmType": "node",
+  "scuba_diving:current": "0",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9526089944": {
+  "_osmType": "node",
+  "scuba_diving:depth": "40",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9526089945": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:maxdepth": "25",
+  "sport": "scuba_diving"
+ },
+ "osm-9543513687": {
+  "_osmType": "node",
+  "scuba_diving:current": "0",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9555754853": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9555754854": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9557518245": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9559425949": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-9562069129": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9562069130": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9562074179": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9569446458": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9569446459": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "scuba_diving:type:snorkeling": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9572676008": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-9620859251": {
+  "_osmType": "node",
+  "scuba_diving:entry:boat": "yes",
+  "sport": "scuba_diving"
+ },
+ "osm-965846639": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-966338594": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-975616576": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-978093077": {
+  "_osmType": "way",
+  "seamark:type": "harbour"
+ },
+ "osm-9886660148": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ },
+ "osm-9886660149": {
+  "_osmType": "node",
+  "seamark:type": "harbour"
+ }
+}

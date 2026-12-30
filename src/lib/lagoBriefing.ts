@@ -1,3 +1,4 @@
+import { openMeteoFetch } from './mv/conditions'
 /**
  * Lago-Maggiore-Briefing: Antworten auf die 4 Skipper-Fragen
  * 1) Seewetter aktuell  2) Windentwicklung heute  3) Niederschlag & Gewitter  4) Prognose naechste Tage
@@ -133,14 +134,14 @@ const FIELDS_D = 'weather_code,temperature_2m_max,temperature_2m_min,precipitati
 export async function fetchLagoBriefing(signal?: AbortSignal): Promise<LagoBriefingData> {
   const base = `https://api.open-meteo.com/v1/forecast?latitude=${LAGO_LAT}&longitude=${LAGO_LON}&wind_speed_unit=kn&timezone=auto&forecast_days=7`
   const [ch2, bm] = await Promise.allSettled([
-    fetch(
+    openMeteoFetch(
       `${base}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=${FIELDS_H}&daily=${FIELDS_D}&models=${ICON_CH2}`,
       { signal },
     ).then((r) => {
       if (!r.ok) throw new Error(`Open-Meteo ${r.status}`)
       return r.json() as Promise<RawForecast>
     }),
-    fetch(`${base}&hourly=weather_code&daily=${FIELDS_D}`, { signal }).then((r) => {
+    openMeteoFetch(`${base}&hourly=weather_code&daily=${FIELDS_D}`, { signal }).then((r) => {
       if (!r.ok) throw new Error(`Open-Meteo ${r.status}`)
       return r.json() as Promise<RawForecast>
     }),

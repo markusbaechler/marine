@@ -1,3 +1,4 @@
+import { openMeteoFetch } from './mv/conditions'
 // Live-Wetter-, Pegel-, Gezeiten-, Radar- und Geocode-Daten für Meer & Lago Maggiore
 
 export interface Spot {
@@ -61,7 +62,7 @@ export async function fetchWind(spot: Spot = LOCARNO): Promise<WindNow> {
     `&hourly=wind_speed_10m,wind_gusts_10m,weather_code&forecast_hours=12&wind_speed_unit=kn&timezone=auto` +
     `&models=${LAGO_MODEL}`
 
-  const res = await fetch(url)
+  const res = await openMeteoFetch(url)
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`)
   const d = await res.json()
 
@@ -113,7 +114,7 @@ export async function fetchLake(spot: Spot = LOCARNO): Promise<LakeNow> {
     `https://api.existenz.ch/apiv1/hydro/latest?locations=${spot.hydroStation}` +
     `&parameters=height&app=marine-mb73&version=1.0`
 
-  const res = await fetch(url)
+  const res = await openMeteoFetch(url)
   if (!res.ok) throw new Error(`existenz.ch ${res.status}`)
   const d = await res.json()
 
@@ -156,7 +157,7 @@ export async function fetchLakeConditions(): Promise<LakeCondition[]> {
     `&current=weather_code,temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m` +
     `&wind_speed_unit=kn&timezone=auto&models=${LAGO_MODEL}`
 
-  const res = await fetch(url)
+  const res = await openMeteoFetch(url)
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`)
   const d = await res.json()
   const arr = Array.isArray(d) ? d : [d]
@@ -209,7 +210,7 @@ export async function fetchLakeForecast(): Promise<LakeForecast> {
     `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max` +
     `&forecast_days=3&wind_speed_unit=kn&timezone=auto&models=${LAGO_MODEL}`
 
-  const res = await fetch(url)
+  const res = await openMeteoFetch(url)
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`)
   const d = await res.json()
 
@@ -342,7 +343,7 @@ export async function fetchSeaWeather(
     `&current=wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature` +
     `&hourly=wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction&forecast_hours=72&timezone=auto`
 
-  const [wxRes, marRes] = await Promise.allSettled([fetch(wxUrl), fetch(marineUrl)])
+  const [wxRes, marRes] = await Promise.allSettled([openMeteoFetch(wxUrl), openMeteoFetch(marineUrl)])
   if (wxRes.status !== 'fulfilled' || !wxRes.value.ok) {
     throw new Error('Open-Meteo Wetter nicht erreichbar')
   }
@@ -503,7 +504,7 @@ export async function fetchTides(lat: number, lon: number): Promise<TideData | n
     const mUrl =
       `https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
       `&hourly=sea_level_height_msl&forecast_hours=24&timezone=auto`
-    const mRes = await fetch(mUrl)
+    const mRes = await openMeteoFetch(mUrl)
     if (!mRes.ok) return null
     const m = await mRes.json()
     const times: string[] = m.hourly?.time ?? []
@@ -577,7 +578,7 @@ export async function fetchRouteWeather(
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     `&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&forecast_days=3&wind_speed_unit=kn&timezone=GMT${modelParam}`
-  const res = await fetch(url)
+  const res = await openMeteoFetch(url)
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`)
   const raw = await res.json()
   const arr = Array.isArray(raw) ? raw : [raw]
@@ -614,7 +615,7 @@ export interface GeocodeResult {
 
 export async function geocodeSearch(query: string): Promise<GeocodeResult[]> {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`
-  const res = await fetch(url, { headers: { Accept: 'application/json' } })
+  const res = await openMeteoFetch(url, { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new Error(`Nominatim ${res.status}`)
   const d = (await res.json()) as { display_name: string; lat: string; lon: string }[]
   return d.map((r) => ({

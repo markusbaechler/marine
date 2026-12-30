@@ -6,7 +6,6 @@ import {
   CURATED_DIVE_SITES,
   filterDiveSites,
   findNearbyDiveSites,
-  indiveSearchUrl,
   parseGlobalDiveDb,
   type GlobalDiveDbPayload,
 } from './diveSites'
@@ -58,10 +57,10 @@ describe('3-Modi Chart-Style & globale Tauchplatz-Datenbank (v44)', () => {
     expect(nearby[0].distNm).toBeLessThan(3)
   })
 
-  it('liefert Saison-Monate und InDive-Suchlink fuer kuratierte Spots', () => {
+  it('liefert Saison-Monate fuer kuratierte Spots', () => {
     const hanifaru = CURATED_DIVE_SITES.find((s) => s.id === 'mv-baa-hanifaru')!
     expect(bestMonthsForSite(hanifaru)).toContain(8)
-    expect(indiveSearchUrl(hanifaru)).toContain('indive.io')
+    expect(fs.readFileSync(path.resolve(process.cwd(),'src/components/DiveConditionsSheet.tsx'),'utf8')).not.toContain('indiveSearchUrl')
   })
 
   it('hat 0 kuratierte Tauchplaetze auf 50m-Festland-Polygonen', () => {
