@@ -124,6 +124,9 @@ class DiveSheetErrorBoundary extends Component<
   }
 }
 
+// v53: Bedingungen/Briefing-Textblöcke im weltweiten Detail ausgeblendet, nicht gelöscht.
+const SHOW_TEXT_SECTIONS = false
+
 export function DiveConditionsSheet(props: DiveConditionsSheetProps) {
   if (!props.site) return null
   return (
@@ -459,8 +462,8 @@ function DiveConditionsSheetInner({
             />
 
             {/* Dynamischer Tauchplan & Einstiegsempfehlung */}
-            {divePlan && (
-              <div className="rounded-3xl border border-line bg-surface-2 p-4 shadow-xs" data-testid="dive-plan-card">
+            {/* v53: Textblöcke im Detail ausgeblendet (Wunsch Markus: nur grafisch); Code bleibt erhalten. */}
+            {SHOW_TEXT_SECTIONS && divePlan && (              <div className="rounded-3xl border border-line bg-surface-2 p-4 shadow-xs" data-testid="dive-plan-card">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
                     {lang === 'de' ? 'Tauchplan für jetzt' : 'Dive plan for now'}
@@ -487,7 +490,7 @@ function DiveConditionsSheetInner({
             )}
 
             {/* Spot-Briefing & Highlights */}
-            <div className="rounded-3xl border border-line bg-surface-2 p-4">
+            {SHOW_TEXT_SECTIONS && (<div className="rounded-3xl border border-line bg-surface-2 p-4">
               <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
                 <Sparkles className="size-3.5 text-teal" />
                 <span>{lang === 'de' ? 'Spot-Briefing & Highlights' : 'Site briefing & highlights'}</span>
@@ -504,7 +507,8 @@ function DiveConditionsSheetInner({
                   ))}
                 </div>
               )}
-            </div>
+            </div>)}
+
 
             {/* 2x2 Live-Bedingungen */}
             <div className="grid grid-cols-2 gap-2.5">

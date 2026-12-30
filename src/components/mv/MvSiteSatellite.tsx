@@ -21,16 +21,19 @@ import {
   type FlowGrid,
 } from '../../lib/mv/currentFlow'
 import { dayPrefix, shortTime } from '../../lib/mv/siteCurrent'
-import { MvCurrentFlowOverlay } from './MvCurrentFlowOverlay'
+import { MvReefFlowOverlay } from './MvReefFlowOverlay'
+import { computeReefFlow, traceStreamlines, type ReefFlowField } from '../../lib/mv/reefFlow'
+import { combineObstacles, loadReefShapes, metresBetween, shiftObstacles, type ReefShapes } from '../../lib/mv/reefShapes'
 import { ESRI_CLEAR_TILES, registerEsriClearProtocol } from '../../lib/esriClearProtocol'
-import { computeDeflectedField, loadObstacles, type FlowGridField, type ObstacleSet } from '../../lib/mv/flowObstacles'
+import { loadObstacles, type ObstacleSet } from '../../lib/mv/flowObstacles'
 
 const EOX_TILES =
   'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'
 // v51: über «esriclear», damit schwarze Esri-Platzhalter den EOx-Untergrund nicht verdecken.
 const ESRI_TILES = ESRI_CLEAR_TILES
 
-export const SITE_CLOSEUP_ZOOM = 15.5
+// v53: etwas weiter herausgezoomt, damit Riffumriss und Aufteilung der Strömung im Bild liegen.
+export const SITE_CLOSEUP_ZOOM = 14.1
 const PLAY_STEP_MS = 900
 
 interface Props {
@@ -77,8 +80,6 @@ export function MvSiteSatellite({
   lon,
   siteId,
   name,
-  positionText,
-  precisionNote,
   onOpenMap,
   lang,
   cond,
@@ -91,13 +92,17 @@ export function MvSiteSatellite({
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const [failed, setFailed] = useState(() => !webGlOk())
   const [retryKey, setRetryKey] = useState(0)
-  const [tileIssue, setTileIssue] = useState(false)
+  const [, setTileIssue] = useState(false)
   const openRef = useRef(onOpenMap)
   openRef.current = onOpenMap
   const reducedMotion = usePrefersReducedMotion()
   // v50b: kartierte Inseln/Riffe (OSM) um den Platz, lazy geladen.
   const [obstacles, setObstacles] = useState<ObstacleSet | null>(null)
   const [obstaclesLoaded, setObstaclesLoaded] = useState(false)
+  // v53: Riffkörper aus dem Allen Coral Atlas und optionaler Anzeige-Pin auf der Riffkante.
+  const [reefs, setReefs] = useState<ReefShapes | null>(null)
+  const [reefsLoaded, setReefsLoaded] = useState(false)
+  const markerRef = useRef<maplibregl.Marker | null>(null)
   const [playing, setPlaying] = useState(false)
   const [grid, setGrid] = useState<FlowGrid | null>(null)
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
@@ -149,6 +154,7 @@ export function MvSiteSatellite({
       el.style.cssText =
         'width:18px;height:18px;border-radius:9999px;background:#f59e0b;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45)'
       marker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(m)
+      markerRef.current = marker
       m.on('click', () => openRef.current?.())
       m.on('error', (e) => {
         const src = (e as unknown as { sourceId?: string }).sourceId
@@ -196,6 +202,24 @@ export function MvSiteSatellite({
 
   useEffect(() => {
     let alive = true
+    setReefs(null)
+    setReefsLoaded(false)
+    loadReefShapes(siteId)
+      .then((r) => {
+        if (!alive) return
+        setReefs(r)
+        setReefsLoaded(true)
+      })
+      .catch(() => {
+        if (alive) setReefsLoaded(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [siteId])
+
+  useEffect(() => {
+    let alive = true
     setObstacles(null)
     setObstaclesLoaded(false)
     loadObstacles(siteId)
@@ -223,13 +247,37 @@ export function MvSiteSatellite({
 
   // Umlenkung nur neu rechnen, wenn sich die Anströmrichtung merklich ändert (auf 3° gerundet).
   const siteVec = field.site
-  const dirBucket = siteVec && Math.hypot(siteVec.u, siteVec.v) > 1e-9 ? Math.round(((Math.atan2(siteVec.u, siteVec.v) * 180) / Math.PI) / 3) : null
-  const deflected = useMemo<FlowGridField | null>(() => {
-    if (!obstacles || !obstacles.polys.length || dirBucket === null || field.mode === 'none') return null
-    const a = (dirBucket * 3 * Math.PI) / 180
-    return computeDeflectedField(obstacles, Math.sin(a), Math.cos(a))
+  // v53: Anzeige-Pin. Nur wenn die Riffdatei für diesen Platz eine Verschiebung auf die Riffkante enthält.
+  const snap = reefs?.snap ?? null
+  const dispLat = snap ? snap.lat : lat
+  const dispLon = snap ? snap.lon : lon
+  const shift = useMemo(() => (snap ? metresBetween(lat, lon, snap.lat, snap.lon) : { dx: 0, dy: 0 }), [snap, lat, lon])
+  useEffect(() => {
+    markerRef.current?.setLngLat([dispLon, dispLat])
+    if (map && snap) map.setCenter([dispLon, dispLat])
+  }, [map, dispLat, dispLon, snap])
+
+  const shiftedLagoons = useMemo<[number, number][][]>(
+    () => (reefs?.lagoons ?? []).map((ring) => ring.map(([x, y]) => [x - shift.dx, y - shift.dy] as [number, number])),
+    [reefs, shift.dx, shift.dy]
+  )
+
+  const obstaclesForFlow = useMemo(() => {
+    if (!obstaclesLoaded || !reefsLoaded) return null
+    const combined = combineObstacles(siteId, obstacles, reefs)
+    return shiftObstacles(combined, shift.dx, shift.dy)
+  }, [obstacles, reefs, obstaclesLoaded, reefsLoaded, siteId, shift.dx, shift.dy])
+
+  // Stromfunktion nur neu rechnen, wenn sich die Anströmrichtung merklich ändert (auf 5° gerundet).
+  const flowBucket = siteVec && Math.hypot(siteVec.u, siteVec.v) > 1e-9 ? Math.round(((Math.atan2(siteVec.u, siteVec.v) * 180) / Math.PI) / 5) : null
+  const reefFlow = useMemo<ReefFlowField | null>(() => {
+    if (!obstaclesForFlow || flowBucket === null || field.mode === 'none') return null
+    const a = (flowBucket * 5 * Math.PI) / 180
+    return computeReefFlow(obstaclesForFlow, Math.sin(a), Math.cos(a), {}, shiftedLagoons)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [obstacles, dirBucket, field.mode === 'none'])
+  }, [obstaclesForFlow, flowBucket, field.mode === 'none', shiftedLagoons])
+  const streamlines = useMemo(() => (reefFlow ? traceStreamlines(reefFlow, 46) : []), [reefFlow])
+  const reefMapped = Boolean(reefFlow?.reefNearSite)
 
   // Wiedergabe
   const idxRef = useRef(idx)
@@ -276,7 +324,7 @@ export function MvSiteSatellite({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="mv-site-satellite">
-      <div className="relative h-[230px] w-full bg-[#0b3a4a]">
+      <div className="relative h-[58svh] min-h-[380px] max-h-[600px] w-full bg-[#0b3a4a]" data-testid="mv-site-closeup">
         {failed ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-white/90">
             <span>{de ? 'Satellitenbild nicht verfügbar (WebGL fehlt oder unterbrochen).' : 'Satellite image unavailable (WebGL missing or interrupted).'}</span>
@@ -301,7 +349,7 @@ export function MvSiteSatellite({
             aria-label={de ? `Satelliten-Nahaufnahme ${name}` : `Satellite close-up ${name}`}
           />
         )}
-        {!failed && <MvCurrentFlowOverlay map={map} field={field} slackDirToDeg={hour?.currentDirToDeg ?? null} reducedMotion={reducedMotion} deflected={deflected} obstacles={obstacles} siteLat={lat} siteLon={lon} />}
+        {!failed && <MvReefFlowOverlay map={map} field={reefFlow} lines={streamlines} siteKn={field.site ? speedOf(field.site) : null} active={field.mode !== 'none'} reducedMotion={reducedMotion} siteLat={dispLat} siteLon={dispLon} lang={lang} />}
         {!failed && legend && field.mode !== 'none' && (
           <div
             className="pointer-events-none absolute left-2 top-2 z-10 rounded-lg border border-white/40 bg-black/55 px-2 py-1 text-[11px] font-bold text-white backdrop-blur"
@@ -313,7 +361,7 @@ export function MvSiteSatellite({
         )}
         {!failed && (
           <div
-            className="pointer-events-none absolute bottom-1 left-2 right-2 z-10 flex flex-col items-start gap-0.5"
+            className="pointer-events-none absolute bottom-1.5 left-2 right-2 z-10 flex flex-wrap items-center gap-1"
             data-testid="mv-flow-note"
           >
             {noDataReason ? (
@@ -321,22 +369,23 @@ export function MvSiteSatellite({
                 {noDataReason}
               </span>
             ) : (
-              <span className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] leading-snug text-white/90">
-                {obstacles && obstacles.polys.length
-                  ? de
-                    ? 'Simuliert: Modellströmung an kartierten Inseln und Riffen (OSM) – keine Messung'
-                    : 'Simulated: model current at mapped islands and reefs (OSM) – not a measurement'
-                  : de
-                    ? 'Modellströmung (~8 km Raster), keine lokalen Riff-/Kanalwirbel'
-                    : 'Model current (~8 km grid), no local reef/channel eddies'}
-                {obstaclesLoaded && (!obstacles || !obstacles.hasReef) ? (de ? ' · Riffform nicht kartiert' : ' · reef shape not mapped') : ''}
-                {reducedMotion ? (de ? ' · Pfeile (reduzierte Bewegung)' : ' · arrows (reduced motion)') : ''}
+              <span className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold leading-snug text-white/90" data-testid="mv-flow-simulation">
+                Simulation
+              </span>
+            )}
+            {!noDataReason && reefsLoaded && obstaclesLoaded && !reefMapped && (
+              <span className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold leading-snug text-white/90" data-testid="mv-reef-unmapped">
+                {de ? 'Riff nicht kartiert' : 'Reef not mapped'}
+              </span>
+            )}
+            {snap && (
+              <span className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold leading-snug text-white/90" data-testid="mv-pin-snapped">
+                {de ? 'verschoben auf Riffkante' : 'moved to reef edge'}
               </span>
             )}
             {stored && fetched && field.mode !== 'none' && (
-              <span className="rounded bg-amber-400/90 px-1.5 py-0.5 text-[10px] font-semibold leading-snug text-amber-950" data-testid="mv-flow-stored">
-                {de ? 'Gespeicherter Stand vom ' : 'Saved data from '}
-                {fetched.fullLabel}
+              <span className="rounded-full bg-amber-400/90 px-2 py-0.5 text-[10px] font-semibold leading-snug text-amber-950" data-testid="mv-flow-stored">
+                {de ? 'Gespeicherter Stand' : 'Saved data'}
               </span>
             )}
           </div>
@@ -392,21 +441,6 @@ export function MvSiteSatellite({
         </div>
       )}
 
-      <div className="flex flex-col gap-0.5 px-3 py-2 text-[11px] text-muted">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <span className="font-semibold text-ink" data-testid="mv-site-satellite-position">
-            {positionText}
-          </span>
-          {precisionNote && (
-            <span data-testid="mv-site-precision">{precisionNote}</span>
-          )}
-        </div>
-        <div className="text-[10px] leading-snug">
-          {de ? 'Satellit: ' : 'Satellite: '}Esri, Vantor, Earthstar Geographics · EOxCloudless (Sentinel-2, CC BY-NC-SA 4.0)
-          {tileIssue && !failed ? (de ? ' · Bildkacheln derzeit nicht geladen (offline?)' : ' · Image tiles not loaded (offline?)') : ''}
-          {obstacles && obstacles.polys.length ? (de ? ' · Inseln/Riffe: © OpenStreetMap-Mitwirkende (ODbL)' : ' · Islands/reefs: © OpenStreetMap contributors (ODbL)') : ''}
-        </div>
-      </div>
     </section>
   )
 }

@@ -32,6 +32,7 @@ import {
 import { MvSiteSatellite } from './MvSiteSatellite'
 import { AppErrorBoundary } from '../AppErrorBoundary'
 import { MvSiteCurrentBox } from './MvSiteCurrentBox'
+import { MvSiteGraphics } from './MvSiteGraphics'
 import { parseGarminFitFile, type ParsedFitDive } from '../../lib/mv/fitParser'
 import {
   deleteLocalDive,
@@ -69,6 +70,10 @@ export function MvSiteDetail({
 }: MvSiteDetailProps) {
   const de = lang === 'de'
   const [tab, setTab] = useState<DetailTab>('site')
+  // v53: rein grafisches Detail. Reiter und Ansichten «Bedingungen», «Briefing», «Meine Tauchgänge»
+  // sowie Textblöcke sind ausgeblendet; Code und Daten bleiben erhalten (nichts gelöscht).
+  const showLegacyDetail = false
+  const [infoOpen, setInfoOpen] = useState(false)
   const pos = primaryPosition(site)
   // v49: Tier-Highlights (z. B. «Graue Riffhaie») im Detail nicht mehr anzeigen; die Daten bleiben im Katalog, die Liste unverändert.
   const wildlifeChips = new Set(
@@ -330,6 +335,19 @@ export function MvSiteDetail({
         </button>
       </div>
 
+      {!showLegacyDetail && (
+        <div className="flex items-center gap-2 px-0.5" data-testid="mv-detail-header">
+          <h1 className="min-w-0 truncate text-lg font-bold leading-tight text-ink">{site.name}</h1>
+          <span className="min-w-0 truncate text-xs text-muted">{site.atoll}</span>
+          {qualityLabel(site, lang) && (
+            <span className="ml-auto shrink-0 rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted" data-testid="mv-quality">
+              {qualityLabel(site, lang)}
+            </span>
+          )}
+        </div>
+      )}
+      {showLegacyDetail && (
+        <>
       {/* Kennwerte: Name, Atoll, Position, Tiefe, Qualitätslabel */}
       <div className="rounded-2xl border border-line bg-surface p-3.5">
         {qualityLabel(site, lang) && (
@@ -402,6 +420,9 @@ export function MvSiteDetail({
         })}
       </div>
 
+        </>
+      )}
+
       {/* TAB 1: TAUCHPLATZ – v49: Satelliten-Nahaufnahme und Strömung zuoberst */}
       {tab === 'site' && (
         <div className="flex flex-col gap-3">
@@ -430,7 +451,11 @@ export function MvSiteDetail({
             />
             </AppErrorBoundary>
           )}
-          <MvSiteCurrentBox cond={cond} loading={condLoading} hasPosition={Boolean(pos)} lang={lang} highlightOffset={flowHour} />
+          <MvSiteGraphics cond={cond} loading={condLoading} hourOffset={flowHour} lang={lang} />
+          {showLegacyDetail && (
+            <MvSiteCurrentBox cond={cond} loading={condLoading} hasPosition={Boolean(pos)} lang={lang} highlightOffset={flowHour} />
+          )}
+          {showLegacyDetail && (
           <section className="rounded-2xl border border-line bg-surface p-3.5 text-xs">
             <h2 className="text-sm font-bold text-ink">{de ? 'Tiefe' : 'Depth'}</h2>
             <ul className="mt-2 space-y-1.5">
@@ -478,11 +503,12 @@ export function MvSiteDetail({
                 (de ? 'Keine Daten' : 'No data')}
             </p>
           </section>
+          )}
         </div>
       )}
 
       {/* TAB 2: BEDINGUNGEN (Arbeitspaket C) */}
-      {tab === 'conditions' && (
+      {showLegacyDetail && tab === 'conditions' && (
         <div className="flex flex-col gap-3 text-xs">
           <section className="rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -740,7 +766,7 @@ export function MvSiteDetail({
       )}
 
       {/* TAB 4: BRIEFING & LOKALE BEOBACHTUNGEN */}
-      {tab === 'briefing' && (
+      {showLegacyDetail && tab === 'briefing' && (
         <div className="flex flex-col gap-3 text-xs">
           <section className="rounded-2xl border border-line bg-surface p-3.5">
             <h2 className="text-sm font-bold text-ink">{de ? 'Belegte Hinweise' : 'Evidenced notes'}</h2>
@@ -883,7 +909,7 @@ export function MvSiteDetail({
       )}
 
       {/* TAB 5: MEINE TAUCHGÄNGE (Arbeitspaket E) */}
-      {tab === 'logbook' && (
+      {showLegacyDetail && tab === 'logbook' && (
         <div className="flex flex-col gap-3 text-xs">
           <section className="rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1125,6 +1151,35 @@ export function MvSiteDetail({
               </ul>
             )}
           </section>
+        </div>
+      )}
+      {!showLegacyDetail && (
+        <div className="flex flex-col items-end gap-1">
+          <button
+            type="button"
+            onClick={() => setInfoOpen((o) => !o)}
+            aria-expanded={infoOpen}
+            aria-label={de ? 'Quellen und Hinweise' : 'Sources and notes'}
+            className="grid size-6 place-items-center rounded-full border border-line bg-surface text-[11px] font-bold text-muted"
+            data-testid="mv-detail-info"
+          >
+            i
+          </button>
+          {infoOpen && (
+            <div className="w-full rounded-xl border border-line bg-surface p-2.5 text-[10px] leading-snug text-muted" data-testid="mv-detail-info-panel">
+              {site.indive && <p data-testid="mv-indive-attribution">Daten: InDive, CC BY-NC-SA</p>}
+              <p>
+                {de ? 'Satellit: ' : 'Satellite: '}Esri, Vantor, Earthstar Geographics · EOxCloudless (Sentinel-2, CC BY-NC-SA 4.0)
+              </p>
+              <p>{de ? 'Riffe: Allen Coral Atlas (CC BY 4.0) · Inseln: © OpenStreetMap-Mitwirkende (ODbL)' : 'Reefs: Allen Coral Atlas (CC BY 4.0) · Islands: © OpenStreetMap contributors (ODbL)'}</p>
+              <p>
+                {de
+                  ? 'Simulation: Modellströmung (Météo-France SMOC, Raster ~8 km) um kartierte Riffe und Inseln gerechnet. Keine Messung; lokal kann die Strömung stärker sein und anders laufen. Gezeiten aus dem Modell, ±1 h.'
+                  : 'Simulation: model current (Météo-France SMOC, ~8 km grid) computed around mapped reefs and islands. Not a measurement; locally the current can be stronger and run differently. Tides from the model, ±1 h.'}
+              </p>
+              {pos && <p data-testid="mv-site-satellite-position">{formatPosition(pos.lat, pos.lon)}</p>}
+            </div>
+          )}
         </div>
       )}
     </div>
