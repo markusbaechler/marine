@@ -190,24 +190,24 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
   const budget = getOpenMeteoBudgetUsage()
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-page">
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-3 px-3 pb-6 pt-3">
+    <div className="mv-dive-screen flex h-full flex-col overflow-y-auto bg-page">
+      <div className="mv-dive-content mx-auto flex w-full max-w-xl flex-col gap-3 px-3 pt-3">
         {/* Header */}
-        <div className="mv-dive-header relative flex min-h-[120px] items-end justify-between gap-2 overflow-hidden rounded-2xl p-3" data-testid="mv-dive-header">
+        <div className="mv-dive-header relative flex min-h-[120px] flex-col items-start justify-center gap-2 overflow-hidden rounded-2xl p-3" data-testid="mv-dive-header">
           <img
             src={import.meta.env.BASE_URL + 'images/card-tauchen.webp'}
             alt=""
             aria-hidden="true"
             decoding="async"
-            className="home-photo pointer-events-none absolute right-0 top-0 h-full w-[65%] object-cover object-[60%_27%]"
+            className="home-photo pointer-events-none absolute right-0 top-0 h-full object-contain object-right"
           />
           <span className="mv-dive-header-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="relative flex items-center gap-2">
+          <div className="relative flex w-full min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={onGoHome}
               aria-label={de ? 'Startbildschirm' : 'Home'}
-              className="grid size-9 place-items-center rounded-xl border border-line bg-surface text-ink"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink"
             >
               <Home className="size-4" />
             </button>
@@ -292,7 +292,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
         {(view === 'list' || view === 'map') && (
           <div className="flex flex-col gap-2">
             <div className="flex gap-1.5">
-              <div className="relative flex-1">
+              <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted" />
                 <input
                   type="search"
@@ -410,7 +410,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
 
         {/* ANSICHT: LISTE */}
         {view === 'list' && (
-          <div className="flex flex-col gap-2">
+          <div className="mv-dive-list flex flex-col gap-2">
             {matchedGap && (
               <div className="rounded-2xl border border-amber-600 bg-amber-50 p-3 text-xs text-amber-950">
                 <strong>{de ? 'Ausgewiesene Datenlücke:' : 'Documented coverage gap:'}</strong> {matchedGap.atoll} (
@@ -452,7 +452,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
                   className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-3 text-left transition-colors hover:border-accent"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 break-words">
                       <div className="text-sm font-bold text-ink">{site.name}</div>
                       <div className="text-[11px] text-muted">
                         {site.atoll}

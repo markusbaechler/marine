@@ -376,11 +376,11 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
   }
 
   return (
-    <div className="relative flex h-[58vh] min-h-[340px] w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
-      <div ref={containerRef} className="h-full w-full" />
+    <div className="mv-overview-map relative flex w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
+      <div ref={containerRef} className="mv-overview-map-canvas w-full" />
 
       {/* Ebenen-Umschalter oben links */}
-      <div className="absolute left-2.5 top-2.5 z-10 flex flex-wrap items-center gap-1.5">
+      <div className="absolute left-2.5 right-12 top-2.5 z-10 flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => setSatelliteOn((v) => !v)}
@@ -416,53 +416,55 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
           </button>
         ))}
       </div>
-      <div className="pointer-events-none absolute bottom-7 left-2.5 z-10 rounded-lg bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-ink" data-testid="mv-map-count">
-        {located.length} {de ? 'Tauchplätze' : 'dive sites'}
-      </div>
+      <div className="relative z-10 w-full shrink-0">
+        <div className="mv-overview-map-count pointer-events-none absolute left-2.5 z-10 rounded-lg bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-ink" data-testid="mv-map-count">
+          {located.length} {de ? 'Tauchplätze' : 'dive sites'}
+        </div>
 
-      {/* Vorgeschriebene sichtbare Kartenattribution (Quellen 09 & 10) */}
-      <div className="absolute bottom-0 left-0 right-0 z-10 bg-surface/92 px-2.5 py-1.5 text-[10px] leading-snug text-muted backdrop-blur">
-        {satelliteOn ? (
-          <div>
-            <span>
-              <strong className="text-ink">{de ? 'Mosaik' : 'Mosaic'} 2024</strong> EOxCloudless{' '}
-              <a href="https://cloudless.eox.at" target="_blank" rel="noreferrer" className="underline">
-                https://cloudless.eox.at
+        {/* Vorgeschriebene sichtbare Kartenattribution (Quellen 09 & 10) */}
+        <div className="mv-overview-map-attribution relative z-10 shrink-0 bg-surface/92 px-2 py-1 text-[9px] leading-[1.2] text-muted">
+          {satelliteOn ? (
+            <div>
+              <span>
+                <strong className="text-ink">{de ? 'Mosaik' : 'Mosaic'} 2024</strong>{' '}
+                <a href="https://cloudless.eox.at" target="_blank" rel="noreferrer" className="underline">
+                  EOxCloudless
+                </a>{' '}
+                by{' '}
+                <a href="https://eox.at" target="_blank" rel="noreferrer" className="underline">
+                  EOX IT Services GmbH
+                </a>{' '}
+                (Contains modified Copernicus Sentinel data 2024 ·{' '}
+                <a
+                  href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  CC&nbsp;BY-NC-SA&nbsp;4.0
+                </a>
+                ).{' '}
+                {de
+                  ? 'Keine Aussage über heutige Sichtweite, Wassertiefe oder Befahrbarkeit.'
+                  : 'No indication of current visibility, depth or navigability.'}
+              </span>
+            </div>
+          ) : (
+            <div>
+              <a href="https://openfreemap.org/" target="_blank" rel="noreferrer" className="underline">
+                OpenFreeMap
               </a>{' '}
-              by{' '}
-              <a href="https://eox.at" target="_blank" rel="noreferrer" className="underline">
-                EOX IT Services GmbH
+              ·{' '}
+              <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer" className="underline">
+                © OpenMapTiles
               </a>{' '}
-              (Contains modified Copernicus Sentinel data 2024 ·{' '}
-              <a
-                href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                CC BY-NC-SA 4.0
+              ·{' '}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">
+                © OpenStreetMap contributors
               </a>
-              ).{' '}
-              {de
-                ? 'Keine Aussage über heutige Sichtweite, Wassertiefe oder Befahrbarkeit.'
-                : 'No indication of current visibility, depth or navigability.'}
-            </span>
-          </div>
-        ) : (
-          <div>
-            <a href="https://openfreemap.org/" target="_blank" rel="noreferrer" className="underline">
-              OpenFreeMap
-            </a>{' '}
-            ·{' '}
-            <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer" className="underline">
-              © OpenMapTiles
-            </a>{' '}
-            ·{' '}
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">
-              © OpenStreetMap contributors
-            </a>
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
