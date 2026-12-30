@@ -117,7 +117,7 @@ body,
   font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
-  touch-action: manipulation;
+  touch-action: pan-y;
   max-width: 100%;
   overflow-x: hidden;
   overflow-x: clip;
@@ -780,4 +780,12 @@ div.mv-pilot {
   .mv-dive-header {
     min-height: 96px;
   }
+}
+
+/* v58 · Karten behalten ihre eigenen Gesten, die Seite selbst soll nicht pinch-zoomen. */
+.maplibregl-map,
+.maplibregl-canvas-container,
+.maplibregl-canvas,
+.mv-overview-map {
+  touch-action: none;
 }

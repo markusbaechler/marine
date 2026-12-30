@@ -243,7 +243,11 @@ export function registerEsriClearProtocol(): void {
         const ay = Math.floor(coord.y / scale)
         const aUrl = url.replace(/\/tile\/\d+\/\d+\/\d+/, '/tile/' + targetZ + '/' + ay + '/' + ax)
         const anc = await loadBitmap(aUrl)
-        const ap = anc ? ancestorPixels(anc, coord, targetZ, w, h) : null
+        const aq = anc ? windowQuality(anc, coord, targetZ) : null
+        const ancestorOk = !!aq && aq.grey + aq.cloud + aq.blue <= 0.14 && aq.placeholder <= 0.02
+        // v58: nur eine brauchbare Vorfahrenstufe fuer die ganze Kachel verwenden.
+        // Ist Stufe 11 selbst grau, wolkig oder ein Platzhalter, bleibt die bisherige Pixelkorrektur.
+        const ap = anc && ancestorOk ? ancestorPixels(anc, coord, targetZ, w, h) : null
         if (ap) {
           ctx.putImageData(ap, 0, 0)
           bitmap.close()
