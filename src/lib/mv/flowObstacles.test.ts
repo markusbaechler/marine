@@ -89,76 +89,94 @@ describe('flowObstacles Dekodierung', () => {
   })
 })
 
-describe('flowObstacles Umlenkung', () => {
-  const set: ObstacleSet = obstaclesFromFile(
-    { v: 1, sites: { t: { r: [[circle(0, 0, 300)]] } } },
-    't'
-  )!
-  // Anströmung nach Norden
-  const f = computeDeflectedField(set, 0, 1, { halfM: 1800, cell: 30, iterations: 400 })
+describe('flowObstacles v50c Land hart, Riff weich', () => {
+  const opts = { halfM: 1800, cell: 30, iterations: 400 }
+  const speed = (f: ReturnType<typeof computeDeflectedField>, x: number, y: number) => {
+    const g = sampleField(f, x, y)
+    return Math.hypot(g.u, g.v)
+  }
 
-  it('lässt Partikel nie im Hindernis enden (Simulation vieler Schritte)', () => {
+  it('lässt Partikel nie auf Land enden', () => {
+    const set = obstaclesFromFile({ v: 1, sites: { t: { l: [[circle(0, 0, 300)]], r: [[circle(700, 500, 150)]] } } }, 't')!
+    const f = computeDeflectedField(set, 0, 1, opts)
     let seed = 7
     const rnd = () => {
       seed = (seed * 16807) % 2147483647
       return seed / 2147483647
     }
+    const onLand = (x: number, y: number) => obstacleAt(set, x, y) === 'land' || maskAt(f, x, y) === 1
     let inside = 0
     let moved = 0
     for (let n = 0; n < 120; n++) {
       let x = (rnd() - 0.5) * 3000
       let y = -1500 + rnd() * 600
+      if (onLand(x, y)) continue
       for (let k = 0; k < 400; k++) {
         const g = sampleField(f, x, y)
         const sp = Math.hypot(g.u, g.v)
         if (sp < 1e-6) break
-        const nx = x + (g.u / sp) * 8
-        const ny = y + (g.v / sp) * 8
-        if (obstacleAt(set, nx, ny) || maskAt(f, nx, ny)) {
-          // wie im Overlay: abgleiten oder neu starten
-          if (!obstacleAt(set, nx, y) && !maskAt(f, nx, y)) y = y
-          else if (!obstacleAt(set, x, ny) && !maskAt(f, x, ny)) x = x
+        let nx = x + (g.u / sp) * 8
+        let ny = y + (g.v / sp) * 8
+        if (onLand(nx, ny)) {
+          if (!onLand(nx, y)) ny = y
+          else if (!onLand(x, ny)) nx = x
           else break
-          if (!obstacleAt(set, nx, y) && !maskAt(f, nx, y)) x = nx
-          else if (!obstacleAt(set, x, ny) && !maskAt(f, x, ny)) y = ny
-          continue
         }
         x = nx
         y = ny
         moved++
-        if (set.polys.some((p) => pointInPoly(x, y, p))) inside++
+        if (onLand(x, y)) inside++
       }
     }
     expect(moved).toBeGreaterThan(1000)
     expect(inside).toBe(0)
-  })
-
-  it('teilt die Strömung vor dem Riff auf beide Seiten', () => {
-    // kurz vor dem Riff (südlich), links und rechts der Mitte
-    const left = sampleField(f, -120, -330)
-    const right = sampleField(f, 120, -330)
-    expect(left.u).toBeLessThan(-0.05)
-    expect(right.u).toBeGreaterThan(0.05)
-    // seitlich neben dem Riff fliesst es weiter
-    expect(sampleField(f, -420, 0).v).toBeGreaterThan(0.3)
-    expect(sampleField(f, 420, 0).v).toBeGreaterThan(0.3)
-  })
-
-  it('beschleunigt seitlich am Riff gegenüber dem Nachlauf', () => {
-    const side = Math.hypot(sampleField(f, -380, 0).u, sampleField(f, -380, 0).v)
-    const lee = Math.hypot(sampleField(f, 0, 380).u, sampleField(f, 0, 380).v)
-    expect(side).toBeGreaterThan(1)
-    expect(lee).toBeLessThan(0.6)
-  })
-
-  it('hat im Nachlauf hinter dem Riff eine reduzierte Geschwindigkeit', () => {
-    const lee = Math.hypot(sampleField(f, 0, 420).u, sampleField(f, 0, 420).v)
-    const far = Math.hypot(sampleField(f, 0, 1500).u, sampleField(f, 0, 1500).v)
-    expect(lee).toBeLessThan(far * 0.7)
-  })
-
-  it('setzt die Geschwindigkeit im Hindernis auf null', () => {
-    expect(maskAt(f, 0, 0)).toBe(2)
     expect(sampleField(f, 0, 0)).toEqual({ u: 0, v: 0 })
+  })
+
+  it('bremst die Strömung im weichen Riff, lässt sie aber durch', () => {
+    // Riff weit weg vom Platz (Mitte bei 900 m), damit es nicht als nah gilt
+    const set = obstaclesFromFile({ v: 1, sites: { t: { r: [[circle(900, 0, 250)]] } } }, 't')!
+    expect(set.polys[0].role).toBe('soft')
+    const f = computeDeflectedField(set, 0, 1, opts)
+    expect(maskAt(f, 900, 0)).toBe(2)
+    const inside = speed(f, 900, 0)
+    expect(inside).toBeGreaterThan(0.15)
+    expect(inside).toBeLessThan(0.75)
+  })
+
+  it('teilt die Strömung vor einem weichen Riff und beschleunigt an den Seiten', () => {
+    const set = obstaclesFromFile({ v: 1, sites: { t: { r: [[circle(900, 0, 250)]] } } }, 't')!
+    const f = computeDeflectedField(set, 0, 1, opts)
+    const left = sampleField(f, 780, -280)
+    const right = sampleField(f, 1020, -280)
+    expect(left.u).toBeLessThan(right.u)
+    expect(speed(f, 600, 0)).toBeGreaterThan(speed(f, 900, 0))
+  })
+
+  it('behandelt ein Riff, das den Platz enthält, wie Wasser', () => {
+    const set = obstaclesFromFile({ v: 1, sites: { t: { r: [[circle(0, 0, 400)]] } } }, 't')!
+    expect(set.polys[0].role).toBe('ignored')
+    const f = computeDeflectedField(set, 0, 1, opts)
+    expect(maskAt(f, 0, 0)).toBe(0)
+    const g = sampleField(f, 0, 0)
+    expect(g.u).toBeCloseTo(0)
+    expect(g.v).toBeCloseTo(1)
+    expect(speed(f, 200, 100)).toBeCloseTo(1)
+  })
+
+  it('bremst ein Riff bis 150 m vom Platz nicht', () => {
+    const set = obstaclesFromFile({ v: 1, sites: { t: { r: [[circle(0, 400, 280)]] } } }, 't')!
+    expect(set.polys[0].role).toBe('near')
+    const f = computeDeflectedField(set, 1, 0, opts)
+    expect(maskAt(f, 0, 400)).toBe(3)
+    expect(speed(f, 0, 400)).toBeGreaterThan(0.75)
+  })
+
+  it('sperrt Land auch innerhalb eines ignorierten Riffs', () => {
+    const set = obstaclesFromFile({ v: 1, sites: { t: { r: [[circle(0, 0, 600)]], l: [[circle(200, 200, 80)]] } } }, 't')!
+    const f = computeDeflectedField(set, 0, 1, opts)
+    expect(maskAt(f, 200, 200)).toBe(1)
+    expect(sampleField(f, 200, 200)).toEqual({ u: 0, v: 0 })
+    expect(speed(f, 0, 0)).toBeGreaterThan(0.5)
   })
 })

@@ -291,13 +291,12 @@ export function MvSiteSatellite({
               <span className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] leading-snug text-white/90">
                 {obstacles && obstacles.polys.length
                   ? de
-                    ? `Simuliert: Modellströmung um kartierte ${obstacles.hasReef ? 'Riffe/Inseln' : 'Inseln'} umgelenkt (OSM) – keine Messung, echte Kanal- und Split-Strömungen können stärker sein`
-                    : `Simulated: model current deflected around mapped ${obstacles.hasReef ? 'reefs/islands' : 'islands'} (OSM) – not a measurement, real channel and split currents can be stronger`
+                    ? 'Simuliert: Modellströmung an kartierten Inseln und Riffen (OSM) – keine Messung'
+                    : 'Simulated: model current at mapped islands and reefs (OSM) – not a measurement'
                   : de
                     ? 'Modellströmung (~8 km Raster), keine lokalen Riff-/Kanalwirbel'
                     : 'Model current (~8 km grid), no local reef/channel eddies'}
                 {obstaclesLoaded && (!obstacles || !obstacles.hasReef) ? (de ? ' · Riffform nicht kartiert' : ' · reef shape not mapped') : ''}
-                {obstacles?.siteInReef ? (de ? ' · Platz liegt in kartierter Rifffläche' : ' · site lies within a mapped reef area') : ''}
                 {reducedMotion ? (de ? ' · Pfeile (reduzierte Bewegung)' : ' · arrows (reduced motion)') : ''}
               </span>
             )}

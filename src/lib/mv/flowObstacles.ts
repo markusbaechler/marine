@@ -10,6 +10,12 @@ export interface ObstaclePoly {
   /** Ringe in Metern [ost, nord] relativ zum Platz; erster Ring aussen, weitere Löcher */
   rings: [number, number][][]
   kind: 'land' | 'reef'
+  /**
+   * v50c, nur Riffe: 'soft' = weiches Hindernis (gebremst, teilweise umgelenkt),
+   * 'near' = bis 150 m vom Platz, keine Bremsung, Kante lenkt weiter um,
+   * 'ignored' = enthält den Platz, wirkt wie Wasser.
+   */
+  role?: 'soft' | 'near' | 'ignored'
 }
 
 export interface ObstacleSet {
@@ -55,6 +61,61 @@ export function pointInPoly(x: number, y: number, poly: ObstaclePoly): boolean {
   return true
 }
 
+export const SITE_REEF_NEAR_M = 150
+export const REEF_DAMPING = 0.5
+
+function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax
+  const dy = by - ay
+  const l2 = dx * dx + dy * dy
+  let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0
+  t = Math.max(0, Math.min(1, t))
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+}
+
+/** Abstand eines Punktes zum Polygonrand (0 auf dem Rand). */
+export function distanceToBoundary(x: number, y: number, poly: ObstaclePoly): number {
+  let best = Infinity
+  for (const ring of poly.rings) {
+    for (let i = 0, k = ring.length - 1; i < ring.length; k = i++) {
+      const d = distToSegment(x, y, ring[k][0], ring[k][1], ring[i][0], ring[i][1])
+      if (d < best) best = d
+    }
+  }
+  return best
+}
+
+/**
+ * Nächster Randpunkt samt Kantentangente (Einheitsvektor) unter den Riffpolygonen mit Wirkung.
+ */
+function nearestReefEdge(reefs: ObstaclePoly[], x: number, y: number): { dist: number; tx: number; ty: number } | null {
+  let best: { dist: number; tx: number; ty: number } | null = null
+  for (const poly of reefs) {
+    for (const ring of poly.rings) {
+      for (let i = 0, k = ring.length - 1; i < ring.length; k = i++) {
+        const [ax, ay] = ring[k]
+        const [bx, by] = ring[i]
+        const d = distToSegment(x, y, ax, ay, bx, by)
+        if (!best || d < best.dist) {
+          const len = Math.hypot(bx - ax, by - ay) || 1
+          best = { dist: d, tx: (bx - ax) / len, ty: (by - ay) / len }
+        }
+      }
+    }
+  }
+  return best
+}
+
+/** Legt für jedes Riff fest, ob es bremst, nur umlenkt oder wie Wasser wirkt (bezogen auf den Platz bei 0/0). */
+export function assignReefRoles(set: ObstacleSet): void {
+  for (const p of set.polys) {
+    if (p.kind !== 'reef') continue
+    if (pointInPoly(0, 0, p)) p.role = 'ignored'
+    else if (distanceToBoundary(0, 0, p) <= SITE_REEF_NEAR_M) p.role = 'near'
+    else p.role = 'soft'
+  }
+}
+
 export function obstacleAt(set: ObstacleSet | null, x: number, y: number): 'land' | 'reef' | null {
   if (!set) return null
   let hit: 'land' | 'reef' | null = null
@@ -89,6 +150,7 @@ export function obstaclesFromFile(raw: unknown, siteId: string): ObstacleSet | n
     siteInReef: false,
     siteOnLand: false,
   }
+  assignReefRoles(set)
   const at = obstacleAt(set, 0, 0)
   set.siteInReef = at === 'reef'
   set.siteOnLand = at === 'land'
@@ -137,6 +199,9 @@ function rasterize(set: ObstacleSet | null, nx: number, ny: number, cell: number
   const mask = new Uint8Array(nx * ny)
   if (!set) return mask
   for (const p of set.polys) {
+    // v50c: Riffe, die den Platz enthalten, wirken wie Wasser. Riffe bis 150 m vom Platz bremsen nicht (Wert 3).
+    if (p.kind === 'reef' && p.role === 'ignored') continue
+    const reefMark = p.kind === 'reef' && p.role === 'near' ? 3 : 2
     let minY = Infinity
     let maxY = -Infinity
     for (const r of p.rings) for (const [, y] of r) {
@@ -162,7 +227,7 @@ function rasterize(set: ObstacleSet | null, nx: number, ny: number, cell: number
         for (let i = i0; i <= i1; i++) {
           const idx = j * nx + i
           if (p.kind === 'land') mask[idx] = 1
-          else if (mask[idx] === 0) mask[idx] = 2
+          else if (mask[idx] === 0) mask[idx] = reefMark
         }
       }
     }
@@ -184,7 +249,7 @@ function rasterize(set: ObstacleSet | null, nx: number, ny: number, cell: number
           // Nur markieren, wenn die Zellmitte nah an der Kante liegt und das Polygon die Zelle wirklich belegt.
           if (Math.hypot(x0 + i2 * cell - x, y0 + j2 * cell - y) <= cell * 0.5 && pointInPoly(x0 + i2 * cell, y0 + j2 * cell, p)) {
             if (p.kind === 'land') mask[idx] = 1
-            else if (mask[idx] === 0) mask[idx] = 2
+            else if (mask[idx] === 0) mask[idx] = reefMark
           }
         }
       }
@@ -227,12 +292,12 @@ export function computeDeflectedField(set: ObstacleSet | null, ux: number, uy: n
   let next: Float64Array = new Float64Array(N)
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) phi[j * nx + i] = dirX * (x0 + i * cell) + dirY * (y0 + j * cell)
   next.set(phi)
-  const solid = (i: number, j: number) => i < 0 || j < 0 || i >= nx || j >= ny ? false : mask[j * nx + i] !== 0
+  const solid = (i: number, j: number) => i < 0 || j < 0 || i >= nx || j >= ny ? false : mask[j * nx + i] === 1
   for (let it = 0; it < iterations; it++) {
     for (let j = 1; j < ny - 1; j++) {
       for (let i = 1; i < nx - 1; i++) {
         const k = j * nx + i
-        if (mask[k]) continue
+        if (mask[k] === 1) continue
         let sum = 0
         // undurchlässiger Rand: Nachbar im Hindernis wird durch den eigenen Wert ersetzt (Nullgradient)
         sum += solid(i - 1, j) ? phi[k] : phi[k - 1]
@@ -247,11 +312,11 @@ export function computeDeflectedField(set: ObstacleSet | null, ux: number, uy: n
     next = t
   }
 
-  const val = (i: number, j: number, k: number) => (mask[j * nx + i] ? phi[k] : phi[j * nx + i])
+  const val = (i: number, j: number, k: number) => (mask[j * nx + i] === 1 ? phi[k] : phi[j * nx + i])
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i
-      if (mask[k]) continue
+      if (mask[k] === 1) continue
       if (i === 0 || j === 0 || i === nx - 1 || j === ny - 1) {
         u[k] = dirX
         v[k] = dirY
@@ -282,7 +347,7 @@ export function computeDeflectedField(set: ObstacleSet | null, ux: number, uy: n
   for (let j = 1; j < ny - 1; j++) {
     for (let i = 1; i < nx - 1; i++) {
       const k = j * nx + i
-      if (mask[k]) continue
+      if (mask[k] === 1) continue
       const sp = Math.hypot(u[k], v[k])
       if (sp < 1e-6) continue
       let hitDist = -1
@@ -292,7 +357,7 @@ export function computeDeflectedField(set: ObstacleSet | null, ux: number, uy: n
         const ii = Math.round((x - x0) / cell)
         const jj = Math.round((y - y0) / cell)
         if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) break
-        if (mask[jj * nx + ii]) {
+        if (mask[jj * nx + ii] === 1) {
           hitDist = d
           break
         }
@@ -303,6 +368,37 @@ export function computeDeflectedField(set: ObstacleSet | null, ux: number, uy: n
       const factor = 0.3 + 0.7 * t * t
       u[k] *= factor
       v[k] *= factor
+    }
+  }
+
+  // v50c: Riffe sind weiche Hindernisse. Entlang der Riffkanten wird die Strömung teilweise tangential
+  // ausgerichtet (Aufteilung, Beschleunigung an den Kanten), im Riff selbst gebremst, aber nie gesperrt.
+  const reefs = (set?.polys ?? []).filter((p) => p.kind === 'reef' && p.role !== 'ignored')
+  if (reefs.length) {
+    const EDGE_RANGE = 120
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i
+        if (mask[k] === 1) continue
+        const x = x0 + i * cell
+        const y = y0 + j * cell
+        const e = nearestReefEdge(reefs, x, y)
+        if (!e) continue
+        const inside = mask[k] === 2 || mask[k] === 3
+        if (!inside && e.dist > EDGE_RANGE) continue
+        let uu = u[k]
+        let vv = v[k]
+        const w = inside ? 0.45 : 0.4 * (1 - e.dist / EDGE_RANGE)
+        const dot = uu * e.tx + vv * e.ty
+        uu = (1 - w) * uu + w * dot * e.tx
+        vv = (1 - w) * vv + w * dot * e.ty
+        if (mask[k] === 2) {
+          uu *= REEF_DAMPING
+          vv *= REEF_DAMPING
+        }
+        u[k] = uu
+        v[k] = vv
+      }
     }
   }
 
@@ -329,7 +425,7 @@ export function maskAt(f: FlowGridField, x: number, y: number): number {
   return k < 0 ? 0 : f.mask[k]
 }
 
-/** Bilinear interpolierte, normierte Geschwindigkeit; im Hindernis null. */
+/** Bilinear interpolierte, normierte Geschwindigkeit; auf Land null. Riffe sind durchströmbar. */
 export function sampleField(f: FlowGridField, x: number, y: number): { u: number; v: number } {
   const fx = (x - f.x0) / f.cell
   const fy = (y - f.y0) / f.cell
@@ -348,7 +444,7 @@ export function sampleField(f: FlowGridField, x: number, y: number): { u: number
     [1, 1, tx * ty],
   ]) {
     const k = (j + dj) * f.nx + (i + di)
-    if (f.mask[k]) continue
+    if (f.mask[k] === 1) continue
     su += f.u[k] * ww
     sv += f.v[k] * ww
     w += ww

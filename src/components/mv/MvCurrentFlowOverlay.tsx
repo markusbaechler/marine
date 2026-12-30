@@ -88,14 +88,14 @@ export function MvCurrentFlowOverlay({
       const s0 = siteRef.current
       return { x: (lng - s0.lon) * 111320 * Math.cos((s0.lat * Math.PI) / 180), y: (lat - s0.lat) * 110540 }
     }
-    /** Hindernis an einer Position: exakte Polygone, sonst Rastermaske. */
+    /** v50c: nur Land sperrt Partikel. Riffe sind weich und werden überströmt. */
     const blocked = (lat: number, lng: number) => {
       const o = obstRef.current
       if (!o || !o.polys.length) return false
       const m = toM(lat, lng)
-      if (obstacleAt(o, m.x, m.y)) return true
+      if (obstacleAt(o, m.x, m.y) === 'land') return true
       const d = deflRef.current
-      return d ? maskAt(d, m.x, m.y) !== 0 : false
+      return d ? maskAt(d, m.x, m.y) === 1 : false
     }
     /** Modellvektor, um Hindernisse umgelenkt. */
     const localVec = (lat: number, lng: number) => {
