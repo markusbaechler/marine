@@ -118,6 +118,8 @@ body,
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
   touch-action: manipulation;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 .font-display {
@@ -656,3 +658,29 @@ body,
   --warn-line:#bc4039;
 }
 [data-mode="night"] .mv-pilot .maplibregl-marker { background:#160000; color:#ff6862; border-color:#e64943; }
+
+/* v55 · Detailansicht: Karte und Canvas bleiben innerhalb des Containers. */
+[data-testid="mv-detail-root"] {
+  max-width: min(100%, 36rem);
+  overflow-x: hidden;
+}
+[data-testid="mv-site-closeup"] .maplibregl-map,
+[data-testid="mv-site-closeup"] .maplibregl-canvas-container {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+}
+[data-testid="mv-site-closeup"] canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.mv-dive-header {
+  isolation: isolate;
+  color: #f0f9ff;
+  background: #022c3a;
+}
+.mv-dive-header-scrim {
+  z-index: -1;
+  background: linear-gradient(90deg, #022c3a 0%, #022c3a 35%, rgba(2, 44, 58, 0.72) 48%, rgba(3, 12, 26, 0.08) 72%, rgba(3, 12, 26, 0) 100%);
+}

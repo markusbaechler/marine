@@ -313,7 +313,7 @@ export function MvSiteDetail({
   ]
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col gap-1.5 px-3 pb-1.5 pt-1.5" data-testid="mv-detail-root">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col gap-1.5 overflow-x-hidden px-3 pb-1.5 pt-1.5" data-testid="mv-detail-root">
       {/* Kopfzeile mit Zurück & Favorit */}
       <div className="flex items-start justify-between gap-2">
         <button

@@ -136,7 +136,7 @@ export function MvSiteSatellite({
           },
           layers: [
             { id: 'bg', type: 'background', paint: { 'background-color': '#0b3a4a' } },
-            { id: 'eox', type: 'raster', source: 'eox' },
+            { id: 'eox', type: 'raster', source: 'eox', paint: { 'raster-brightness-max': 0.55, 'raster-saturation': -0.35 } },
             { id: 'esri', type: 'raster', source: 'esri' },
           ],
         },
@@ -397,8 +397,8 @@ export function MvSiteSatellite({
     noDataReason = de ? 'Keine Strömungsanimation: keine Strömungsdaten für diese Stunde.' : 'No current animation: no current data for this hour.'
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface" data-testid="mv-site-satellite">
-      <div className="relative min-h-[320px] w-full flex-1 bg-[#0b3a4a]" data-testid="mv-site-closeup">
+    <section className="flex w-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface" data-testid="mv-site-satellite">
+      <div className="relative min-h-[320px] w-full flex-1 overflow-hidden bg-[#0b3a4a]" data-testid="mv-site-closeup">
         {failed ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-white/90">
             <span>{de ? 'Satellitenbild nicht verfügbar (WebGL fehlt oder unterbrochen).' : 'Satellite image unavailable (WebGL missing or interrupted).'}</span>

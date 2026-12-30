@@ -88,7 +88,7 @@ export function MvReefFlowOverlay({ map, field, lines, siteKn, active, reducedMo
       ctx.lineJoin = 'round'
       ctx.lineWidth = 1.4
       for (const line of st.lines) {
-        ctx.strokeStyle = line.meanSpeed < 0.55 ? 'rgba(150, 230, 240, 0.16)' : 'rgba(170, 240, 250, 0.30)'
+        ctx.strokeStyle = line.meanSpeed < 0.55 ? 'rgba(165, 235, 245, 0.22)' : 'rgba(185, 243, 252, 0.36)'
         ctx.beginPath()
         line.pts.forEach((p, k) => {
           const q = proj(p.x, p.y)
@@ -125,7 +125,7 @@ export function MvReefFlowOverlay({ map, field, lines, siteKn, active, reducedMo
             const width = (lee ? 3.0 : 4.2) + rel * 3.2 * fade
             // dunkler Saum für Lesbarkeit auf hellem Riff
             ctx.strokeStyle = 'rgba(0, 25, 40,' + (0.35 * fade * base).toFixed(3) + ')'
-            ctx.lineWidth = width + 2.4
+            ctx.lineWidth = width + 1.4
             ctx.beginPath()
             ctx.moveTo(pa.x, pa.y)
             ctx.lineTo(pb.x, pb.y)

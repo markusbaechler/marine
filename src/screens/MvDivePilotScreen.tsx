@@ -167,7 +167,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
   // EBENE 2: Detailansicht
   if (selectedSite) {
     return (
-      <div className="h-full overflow-y-auto bg-page" data-detail-scroll>
+      <div className="h-full w-full overflow-x-hidden overflow-y-auto bg-page" data-detail-scroll>
         <AppErrorBoundary scope="screen" lang={lang} onGoHome={onGoHome} onFallbackToList={() => setSelectedSite(null)} resetKey={selectedSite.siteId}>
           <MvSiteDetail
           site={selectedSite}
@@ -193,8 +193,16 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
     <div className="flex h-full flex-col overflow-y-auto bg-page">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-3 px-3 pb-6 pt-3">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="mv-dive-header relative flex min-h-[120px] items-end justify-between gap-2 overflow-hidden rounded-2xl p-3" data-testid="mv-dive-header">
+          <img
+            src={import.meta.env.BASE_URL + 'images/card-tauchen.webp'}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            className="home-photo pointer-events-none absolute right-0 top-0 h-full w-[65%] object-cover object-[60%_27%]"
+          />
+          <span className="mv-dive-header-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="relative flex items-center gap-2">
             <button
               type="button"
               onClick={onGoHome}
@@ -204,10 +212,10 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
               <Home className="size-4" />
             </button>
             <div>
-              <h1 className="text-base font-bold leading-tight text-ink">
+              <h1 className="text-base font-bold leading-tight">
                 {de ? 'Malediven · Pilot' : 'Maldives · Pilot'}
               </h1>
-              <p className="text-[11px] text-muted">
+              <p className="text-[11px] opacity-90">
                 {loading
                   ? de
                     ? 'Lade Katalog…'
@@ -222,7 +230,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
           <button
             type="button"
             onClick={() => setView(view === 'sources' ? 'map' : 'sources')}
-            className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink"
+            className="relative inline-flex shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink"
           >
             <Info className="size-3.5" />
             {de ? 'Quellen & Stand' : 'Sources'}
