@@ -36,7 +36,8 @@ import {
 import { BottomSheet } from '../components/BottomSheet'
 import { OfflinePackCard } from '../components/OfflinePackCard'
 import { DiveConditionsSheet } from '../components/DiveConditionsSheet'
-import { WORLD_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, filterDiveSites, loadGlobalDiveSites, searchDiveSites, type DiveDifficulty, type DiveSite, type DiveSiteType } from '../lib/diveSites'
+import { WORLD_DIVE_SITES, dedupeDiveSites, fetchOverpassDiveSites, filterDiveSites, getCachedGlobalDiveSites, loadCombinedDiveSites, searchDiveSites, type DiveDifficulty, type DiveSite, type DiveSiteType } from '../lib/diveSites'
+import { loadAllWorldDives, loadWorldView, restoreCachedWorldDives, subscribeWorldDives } from '../lib/worldDives'
 import { extractLandRingsFromFeatures, getVisibleWorldLandRings, getWorldLandRings, isPointOnLand, loadWorldLandRings, type WorldLandRing } from '../lib/worldLand'
 import {
   cardinalDirection,
@@ -616,21 +617,30 @@ export function ChartScreen({
   const [currentPlaying, setCurrentPlaying] = useState(false)
   const [scrubberExpanded, setScrubberExpanded] = useState(false)
   const [selectedDiveSite, setSelectedDiveSite] = useState<DiveSite | null>(null)
-  const [globalDiveSites, setGlobalDiveSites] = useState<DiveSite[]>(WORLD_DIVE_SITES)
+  const [globalDiveSites, setGlobalDiveSites] = useState<DiveSite[]>(() => getCachedGlobalDiveSites())
   const globalDiveSitesRef = useRef<DiveSite[]>(WORLD_DIVE_SITES)
   globalDiveSitesRef.current = globalDiveSites
   const [diveTypeFilter, setDiveTypeFilter] = useState<DiveSiteType | 'all'>('all')
   const [diveDiffFilter, setDiveDiffFilter] = useState<DiveDifficulty | 'all'>('all')
   const [overpassDiveSites, setOverpassDiveSites] = useState<DiveSite[]>([])
+  const worldDedupeCache = useRef<{ global: DiveSite[]; osm: DiveSite[]; result: DiveSite[] } | null>(null)
   const overpassDiveSitesRef = useRef<DiveSite[]>([])
   overpassDiveSitesRef.current = overpassDiveSites
   useEffect(() => {
     if (!isMarine || !layers.diveSites) return
     let active = true
-    loadGlobalDiveSites().then((all) => {
-      if (active && all.length > WORLD_DIVE_SITES.length) setGlobalDiveSites(all)
-    })
-    return () => { active = false }
+    const sync = () => {
+      if (!active) return
+      const all = getCachedGlobalDiveSites()
+      if (all.length >= WORLD_DIVE_SITES.length) setGlobalDiveSites(all)
+    }
+    loadCombinedDiveSites().then(() => {
+      if (!active) return
+      sync()
+      void restoreCachedWorldDives()
+    }).catch(() => undefined)
+    const unsubscribe = subscribeWorldDives(sync)
+    return () => { active = false; unsubscribe() }
   }, [isMarine, layers.diveSites])
   const [coastData, setCoastData] = useState<CoastAndReefData>({ landPolygons: FALLBACK_LAND_POLYGONS, reefOutlines: [], fetchedAt: 0 })
   const coastDataRef = useRef<CoastAndReefData>(coastData)
@@ -1593,6 +1603,33 @@ export function ChartScreen({
     }
   }, [mapReady, visible, revier, layers.currents, layers.diveSites])
 
+  // InDive-Weltatlas: nur Regionen im sichtbaren Kartenausschnitt nachladen.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !visible || !isMarine || !layers.diveSites) return
+    let timer: number | undefined
+    const load = () => {
+      try {
+        const minZoom = revierRef.current === 'dive' ? 5.5 : 7.5
+        if (map.getZoom() < minZoom) return
+        const b = map.getBounds()
+        void loadCombinedDiveSites().then(() => loadWorldView({
+          south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast(),
+        })).catch(() => undefined)
+      } catch { /* Karte wurde zwischenzeitlich entfernt */ }
+    }
+    const schedule = () => {
+      if (timer) window.clearTimeout(timer)
+      timer = window.setTimeout(load, 300)
+    }
+    schedule()
+    map.on('moveend', schedule)
+    return () => {
+      if (timer) window.clearTimeout(timer)
+      map.off('moveend', schedule)
+    }
+  }, [mapReady, visible, revier, isMarine, layers.diveSites])
+
   // Optionaler OSM-Overpass-Abruf fuer weitere Tauchplaetze weltweit (gecacht)
   useEffect(() => {
     const map = mapRef.current
@@ -1631,7 +1668,11 @@ export function ChartScreen({
       src.setData({ type: 'FeatureCollection', features: [] })
       return
     }
-    const mergedSites = dedupeDiveSites(globalDiveSites, overpassDiveSites)
+    const dedupe = worldDedupeCache.current
+    const mergedSites = dedupe && dedupe.global === globalDiveSites && dedupe.osm === overpassDiveSites
+      ? dedupe.result
+      : dedupeDiveSites(globalDiveSites, overpassDiveSites)
+    worldDedupeCache.current = { global: globalDiveSites, osm: overpassDiveSites, result: mergedSites }
     const activeSites = revier === 'dive' ? filterDiveSites(mergedSites, { type: diveTypeFilter, difficulty: diveDiffFilter }) : mergedSites
     const features: GeoJSON.Feature[] = []
     for (const site of activeSites) {
@@ -3452,8 +3493,16 @@ export function ChartScreen({
       return
     }
     const diveMatches: GeocodeResult[] =
-      revierRef.current === 'sea'
-        ? searchDiveSites(q, 5).map((s) => ({
+      revierRef.current === 'sea' || revierRef.current === 'dive'
+        ? (await (async () => {
+            await loadCombinedDiveSites().catch(() => undefined)
+            if (revierRef.current === 'dive') {
+              // Weltweite Suche: kurz warten, restliche Regionen erscheinen anschliessend auf der Karte.
+              const all = loadAllWorldDives()
+              await Promise.race([all, new Promise((r) => window.setTimeout(r, 4000))])
+            }
+            return searchDiveSites(q, 5, getCachedGlobalDiveSites())
+          })()).map((s) => ({
             name: s.name + ' · ' + s.region,
             lat: s.lat,
             lon: s.lon,
@@ -4745,6 +4794,17 @@ export function ChartScreen({
           >
             <SlidersHorizontal className="size-4" />
           </button>
+          {isMarine && layers.diveSites && (
+            <a
+              href="https://indive.io"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="world-indive-map-attribution"
+              className="pointer-events-auto inline-block max-w-[15rem] rounded-xl bg-surface/88 px-2 py-1 text-[10px] leading-tight font-semibold text-muted backdrop-blur-md"
+            >
+              Daten: InDive, CC BY-NC-SA
+            </a>
+          )}
         </div>
       )}
 

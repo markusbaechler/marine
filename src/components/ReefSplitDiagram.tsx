@@ -189,7 +189,7 @@ export function ReefSplitDiagram({
 
           {/* Aufrechte Riffdach-Beschriftung in der Mitte */}
           <text x={cx} y={cy + 3} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#fef08a" stroke="#051724" strokeWidth="2.5" paintOrder="stroke">
-            {site.topDepthM + ' m'}
+            {site.depthKnown === false ? '–' : site.topDepthM + ' m'}
           </text>
 
           {/* Aufrechte Callout-Labels fuer Split-Punkt, beide Splits & Lee */}

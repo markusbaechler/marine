@@ -1,20 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Compass, Gauge, MapPin, Search, Waves, X } from 'lucide-react'
 import {
   bestMonthsForSite,
   WORLD_DIVE_SITES,
-  difficultyLabel,
   distanceMeters,
-  diveSiteTypeLabel,
   filterDiveSites,
   getCachedGlobalDiveSites,
-  loadGlobalDiveSites,
+  loadCombinedDiveSites,
   sourceLabel,
   type DiveDifficulty,
   type DiveSite,
   type DiveSiteType,
 } from '../lib/diveSites'
 import type { LatLon } from '../lib/geo'
+import { getWorldDivesStatus, loadAllWorldDives, retryFailedWorldDives, subscribeWorldDives, type WorldDivesStatus } from '../lib/worldDives'
+import { siteDepthText, siteDifficultyText, siteTypeText } from '../lib/diveLabels'
 import type { Lang } from '../lib/i18n'
 
 interface Props {
@@ -63,20 +63,32 @@ export function DiveSpotsScreen({ lang, referencePos, onSelectSite, onJumpToSite
   const [diffFilter, setDiffFilter] = useState<DiveDifficulty | 'all'>('all')
   const [limit, setLimit] = useState(50)
 
+  const [status, setStatus] = useState<WorldDivesStatus>(() => getWorldDivesStatus())
+  const startPos = useRef(referencePos)
+
   useEffect(() => {
     let active = true
-    loadGlobalDiveSites()
+    const sync = () => {
+      if (!active) return
+      const all = getCachedGlobalDiveSites()
+      setSites((prev) => (all.length >= prev.length ? all : prev))
+      setStatus(getWorldDivesStatus())
+    }
+    const unsubscribe = subscribeWorldDives(sync)
+    loadCombinedDiveSites()
       .then((all) => {
-        if (active) {
-          setSites(all)
-          setLoading(false)
-        }
+        if (!active) return
+        setSites(all)
+        setLoading(false)
+        void loadAllWorldDives(startPos.current)
+        sync()
       })
       .catch(() => {
         if (active) setLoading(false)
       })
     return () => {
       active = false
+      unsubscribe()
     }
   }, [])
 
@@ -205,8 +217,26 @@ export function DiveSpotsScreen({ lang, referencePos, onSelectSite, onJumpToSite
           </strong>{' '}
           {de ? 'Tauchplätze nach Distanz sortiert' : 'dive sites sorted by distance'}
         </span>
-        {loading && <span className="text-[11px] text-teal">{de ? 'Lade Welt-DB…' : 'Loading global DB…'}</span>}
+        {(loading || status.pendingRegions > 0) && (
+          <span className="text-[11px] text-teal" data-testid="world-dives-loading">
+            {loading
+              ? (de ? 'Lade Welt-DB…' : 'Loading global DB…')
+              : (de ? 'Lade Regionen ' : 'Loading regions ') + status.loadedRegions + '/' + status.totalRegions}
+          </span>
+        )}
       </div>
+      {!loading && status.failedRegions > 0 && status.pendingRegions === 0 && (
+        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-3 py-2 text-xs text-muted" data-testid="world-dives-incomplete">
+          <span>
+            {typeof navigator !== 'undefined' && !navigator.onLine
+              ? (de ? 'Offline: Einige Regionen wurden noch nicht gespeichert.' : 'Offline: Some regions have not been saved yet.')
+              : (de ? 'Einige Regionen konnten nicht geladen werden.' : 'Some regions could not be loaded.')}
+          </span>
+          <button type="button" onClick={() => { void retryFailedWorldDives(); setStatus(getWorldDivesStatus()) }} className="ml-2 shrink-0 font-bold text-teal">
+            {de ? 'Erneut laden' : 'Retry'}
+          </button>
+        </div>
+      )}
 
       {/* Karten-Liste im InDive-Stil */}
       <div className="space-y-2.5">
@@ -264,24 +294,24 @@ export function DiveSpotsScreen({ lang, referencePos, onSelectSite, onJumpToSite
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-0.5 font-mono-num text-[11px] font-bold text-ink">
                   <Gauge className="size-3 text-teal" />
-                  {site.depthRange}
+                  {siteDepthText(site, lang)}
                 </span>
                 <span className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-ink">
-                  {diveSiteTypeLabel(site.siteType, lang)}
+                  {siteTypeText(site, lang)}
                 </span>
                 <span className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
-                  {difficultyLabel(site.difficulty, lang)}
+                  {siteDifficultyText(site, lang)}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
                   <Waves className="size-3 text-teal" />
-                  {site.currentExposure === 'high' ? (de ? 'Stark' : 'Strong') : site.currentExposure === 'low' ? (de ? 'Schwach' : 'Mild') : de ? 'Mittel' : 'Moderate'}
+                  {site.currentKnown === false ? (de ? 'Strömung unbekannt' : 'Current unknown') : site.currentExposure === 'high' ? (de ? 'Stark' : 'Strong') : site.currentExposure === 'low' ? (de ? 'Schwach' : 'Mild') : de ? 'Mittel' : 'Moderate'}
                 </span>
               </div>
 
               {/* Highlights + kompakte Saison-Leiste */}
               <div className="mt-2.5 flex items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1">
-                  {hl.map((chip) => (
+                  {Array.from(new Set(hl)).map((chip) => (
                     <span key={chip} className="rounded-lg bg-teal/10 px-2 py-0.5 text-[10.5px] font-medium text-teal">
                       {chip}
                     </span>
@@ -331,6 +361,12 @@ export function DiveSpotsScreen({ lang, referencePos, onSelectSite, onJumpToSite
           </button>
         )}
       </div>
+      <p className="mt-4 text-center text-[11px] text-muted" data-testid="world-indive-attribution">
+        <a href="https://indive.io" target="_blank" rel="noopener noreferrer" className="font-semibold text-teal hover:underline">Daten: InDive</a>
+        {', '}
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY-NC-SA</a>
+        {' · © OpenStreetMap (ODbL) · Wikidata (CC0)'}
+      </p>
     </div>
   )
 }

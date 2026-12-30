@@ -1,12 +1,14 @@
 // Kuratierte bekannte Tauchplätze mit Taucher-Briefing, Tiefenprofil & Highlights + globale Open-Data-Datenbank (OSM + Wikidata)
 import type { Lang } from './i18n'
+import { withLoadedWorldDives } from './worldDives'
 
 export type DiveSiteType = 'thila' | 'reef' | 'wreck' | 'wall' | 'channel' | 'cave' | 'manta' | 'muck'
 export type DiveDifficulty = 'beginner' | 'intermediate' | 'advanced'
 export type CurrentExposure = 'low' | 'medium' | 'high'
 export type AtollSide = 'east' | 'west' | 'channel' | 'open'
 export type ReefShape = 'thila' | 'wall' | 'channel' | 'canyon' | 'corner' | 'wreck'
-export type DiveSiteSource = 'curated' | 'osm' | 'wikidata'
+export type DiveSiteSource = 'curated' | 'osm' | 'wikidata' | 'indive'
+export type DiveEntry = 'boat' | 'shore' | 'boat+shore'
 
 export interface DiveSite {
   id: string
@@ -30,6 +32,15 @@ export interface DiveSite {
   noteDe: string
   noteEn: string
   source?: DiveSiteSource
+  aliases?: string[]
+  entry?: DiveEntry
+  diveTypes?: string[]
+  indiveUrl?: string
+  indiveData?: boolean
+  depthKnown?: boolean
+  difficultyKnown?: boolean
+  currentKnown?: boolean
+  siteTypeKnown?: boolean
 }
 
 export function diveSiteTypeLabel(type: DiveSiteType, lang: Lang = 'de'): string {
@@ -67,10 +78,12 @@ export function currentExposureLabel(exp: CurrentExposure, lang: Lang = 'de'): s
 export function sourceLabel(src: DiveSiteSource | undefined, lang: Lang = 'de'): string {
   if (src === 'wikidata') return 'Wikidata (CC0)'
   if (src === 'osm') return 'OpenStreetMap'
+  if (src === 'indive') return 'InDive, CC BY-NC-SA'
   return lang === 'de' ? 'Kuratiert' : 'Curated'
 }
 
 export function bestMonthsForSite(site: DiveSite): number[] {
+  if (site.source === 'indive') return site.bestMonths ?? []
   if (site.bestMonths && site.bestMonths.length > 0) return site.bestMonths
   const reg = (site.region + ' ' + (site.country ?? '')).toLowerCase()
   if (/baa/.test(reg)) return [5, 6, 7, 8, 9, 10, 11]
@@ -257,17 +270,22 @@ export const CURATED_DIVE_SITES: DiveSite[] = [
 ]
 
 // v1 has no verified Maldives access information. Use it only as an audit source.
+export function isWorldwideDiveSite(s:DiveSite) {
+  return outsidePilot(s)
+}
 function outsidePilot(s:DiveSite) {
   return !s.id.startsWith('mv-') && !/^(Malediven|Maldives|MV)$/i.test(s.country??'') &&
     !(s.lat>=-0.95 && s.lat<=7.3 && s.lon>=72.3 && s.lon<=74)
 }
 export const WORLD_DIVE_SITES=CURATED_DIVE_SITES.filter(outsidePilot)
 
-export function searchDiveSites(query: string, limit = 6): DiveSite[] {
+export function searchDiveSites(query: string, limit = 6, pool: DiveSite[] = WORLD_DIVE_SITES): DiveSite[] {
   const q = query.trim().toLowerCase()
   if (q.length < 2) return []
-  const matches = WORLD_DIVE_SITES.filter(
-    (s) => s.name.toLowerCase().includes(q) || s.region.toLowerCase().includes(q)
+  const matches = pool.filter(
+    (s) => s.name.toLowerCase().includes(q) || s.region.toLowerCase().includes(q) ||
+      (s.aliases ?? []).some((a) => a.toLowerCase().includes(q)) ||
+      (pool !== WORLD_DIVE_SITES && (s.country ?? '').toLowerCase().includes(q))
   )
   matches.sort((a, b) => {
     const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1
@@ -406,18 +424,23 @@ export function dedupeDiveSites(
 ): DiveSite[] {
   const kept: DiveSite[] = []
   const seenNames = new Set<string>()
+  const existingNames = new Set<string>()
   for (const s of curated) {
     const key = s.name.trim().toLowerCase()
-    if (seenNames.has(key)) continue
+    // Gleichnamige, aber räumlich getrennte InDive-Plätze bleiben auf der Karte.
+    if (existingNames.has(key) && s.source !== 'indive') continue
+    if (s.source !== 'indive') existingNames.add(key)
     seenNames.add(key)
     kept.push(s)
   }
   for (const o of osm) {
     const key = o.name.trim().toLowerCase()
     if (seenNames.has(key)) continue
-    const nearCurated = curated.some((c) => approxDistMeters(c.lat, c.lon, o.lat, o.lon) < curatedRadiusM)
+    const nearCurated = curated.some((c) => Math.abs(c.lat - o.lat) < 0.01 + curatedRadiusM / 100000 &&
+      approxDistMeters(c.lat, c.lon, o.lat, o.lon) < curatedRadiusM)
     if (nearCurated) continue
-    const nearKeptOsm = kept.some((k) => k.source === 'osm' && approxDistMeters(k.lat, k.lon, o.lat, o.lon) < osmRadiusM)
+    const nearKeptOsm = kept.some((k) => k.source === 'osm' && Math.abs(k.lat - o.lat) < 0.01 + osmRadiusM / 100000 &&
+      approxDistMeters(k.lat, k.lon, o.lat, o.lon) < osmRadiusM)
     if (nearKeptOsm) continue
     seenNames.add(key)
     kept.push(o)
@@ -461,7 +484,7 @@ const DIFF_DECODE: DiveDifficulty[] = ['beginner', 'intermediate', 'advanced']
 const CUR_DECODE: CurrentExposure[] = ['low', 'medium', 'high']
 const SRC_DECODE: DiveSiteSource[] = ['curated', 'wikidata', 'osm']
 
-function decodeMonthsMask(mask: number): number[] {
+export function decodeMonthsMask(mask: number): number[] {
   if (!mask) return []
   const months: number[] = []
   for (let m = 1; m <= 12; m++) {
@@ -516,8 +539,17 @@ export function parseGlobalDiveDb(payload: GlobalDiveDbPayload): DiveSite[] {
 let globalSitesPromise: Promise<DiveSite[]> | null = null
 let globalSitesCache: DiveSite[] | null = null
 
+export function getCombinedDiveSites(): DiveSite[] {
+  return withLoadedWorldDives(globalSitesCache ?? WORLD_DIVE_SITES)
+}
+
 export function getCachedGlobalDiveSites(): DiveSite[] {
-  return globalSitesCache ?? WORLD_DIVE_SITES
+  return getCombinedDiveSites()
+}
+
+export async function loadCombinedDiveSites(): Promise<DiveSite[]> {
+  const base = await loadGlobalDiveSites()
+  return withLoadedWorldDives(base)
 }
 
 export async function loadGlobalDiveSites(): Promise<DiveSite[]> {
@@ -527,12 +559,16 @@ export async function loadGlobalDiveSites(): Promise<DiveSite[]> {
       try {
         const base = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL : '/'
         const res = await fetch(`${base}data/dive-sites-global.json`)
-        if (!res.ok) return WORLD_DIVE_SITES
+        if (!res.ok) {
+          globalSitesPromise = null
+          return WORLD_DIVE_SITES
+        }
         const payload = (await res.json()) as GlobalDiveDbPayload
         const parsed = parseGlobalDiveDb(payload).filter(outsidePilot)
         globalSitesCache = parsed
         return parsed
       } catch {
+        globalSitesPromise = null
         return WORLD_DIVE_SITES
       }
     })()
@@ -546,15 +582,23 @@ export interface DiveSiteFilter {
   query?: string
 }
 
+const searchIndex = new WeakMap<DiveSite, string>()
+function searchText(s: DiveSite): string {
+  let text = searchIndex.get(s)
+  if (text === undefined) {
+    text = (s.name + ' ' + s.region + ' ' + (s.country ?? '') + ' ' + s.highlightsDe.join(' ') + ' ' +
+      s.highlightsEn.join(' ') + ' ' + (s.aliases ?? []).join(' ') + ' ' + (s.diveTypes ?? []).join(' ')).toLowerCase()
+    searchIndex.set(s, text)
+  }
+  return text
+}
+
 export function filterDiveSites(sites: DiveSite[], filter: DiveSiteFilter): DiveSite[] {
   const q = filter.query?.trim().toLowerCase() ?? ''
   return sites.filter((s) => {
-    if (filter.type && filter.type !== 'all' && s.siteType !== filter.type) return false
-    if (filter.difficulty && filter.difficulty !== 'all' && s.difficulty !== filter.difficulty) return false
-    if (q) {
-      const hay = `${s.name} ${s.region} ${s.country ?? ''} ${s.highlightsDe.join(' ')} ${s.highlightsEn.join(' ')}`.toLowerCase()
-      if (!hay.includes(q)) return false
-    }
+    if (filter.type && filter.type !== 'all' && (s.siteType !== filter.type || s.siteTypeKnown === false)) return false
+    if (filter.difficulty && filter.difficulty !== 'all' && (s.difficulty !== filter.difficulty || s.difficultyKnown === false)) return false
+    if (q && !searchText(s).includes(q)) return false
     return true
   })
 }

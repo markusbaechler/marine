@@ -243,6 +243,7 @@ export function SettingsScreen({
         <p>Seekarte: Open Waters Seamap &amp; Seascape (CC BY 4.0), © OpenStreetMap-Mitwirkende.</p>
         <p>Live-AIS: Open Waters AIS (aiscast). Gezeiten: Open Waters Tides / Neaps &amp; Open-Meteo Marine.</p>
         <p>Wetter: Open-Meteo (MeteoSwiss ICON-CH2, DWD ICON, ECMWF, GFS, Météo-France, UKMO). Regenradar: RainViewer.</p>
+        <p>Tauchplätze: OpenStreetMap (ODbL), Wikidata (CC0); <a href="https://indive.io" target="_blank" rel="noopener noreferrer" className="font-semibold text-teal hover:underline">Daten: InDive</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY-NC-SA</a>.</p>
         <p>Lago Maggiore Pegel: BAFU via existenz.ch (Station 2022). Wassertemperatur: Alplakes / Eawag.</p>
         <p className="pt-1 font-medium text-ink">
           Nicht zur amtlichen Navigation. Für die Fahrt gelten amtliche Seekarten und lokale Vorschriften.

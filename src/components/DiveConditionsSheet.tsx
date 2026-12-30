@@ -2,9 +2,10 @@ import { Component, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { ArrowDownRight, ArrowUpRight, Calendar, Check, CheckCircle2, Compass, Copy, MapPin, Navigation, Pencil, RefreshCw, ShieldAlert, Sparkles, Thermometer, Waves } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
 import { ReefSplitDiagram } from './ReefSplitDiagram'
+import { entryText, siteCurrentText, siteDepthText, siteDifficultyText, siteTypeText } from '../lib/diveLabels'
 import { distNm, formatDistance, type LatLon } from '../lib/geo'
 import type { Lang } from '../lib/i18n'
-import { bestMonthsForSite, currentExposureLabel, difficultyLabel, diveSiteTypeLabel, findNearbyDiveSites, getCachedGlobalDiveSites, sourceLabel, type DiveSite } from '../lib/diveSites'
+import { bestMonthsForSite, findNearbyDiveSites, getCachedGlobalDiveSites, sourceLabel, type DiveSite } from '../lib/diveSites'
 import {
   buildDivePlan,
   cardinalDirection,
@@ -332,18 +333,34 @@ function DiveConditionsSheetInner({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-full border border-teal/30 bg-teal/10 px-2.5 py-1 text-[11px] font-bold text-teal">
-              {diveSiteTypeLabel(site.siteType, lang)}
+              {siteTypeText(site, lang)}
             </span>
             <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 font-mono-num text-[11px] font-bold text-ink">
-              {site.depthRange}
+              {siteDepthText(site, lang)}
             </span>
             <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-ink">
-              {difficultyLabel(site.difficulty, lang)}
+              {siteDifficultyText(site, lang)}
             </span>
             <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted">
-              {currentExposureLabel(site.currentExposure, lang)}
+              {siteCurrentText(site, lang)}
             </span>
+            {site.entry && (
+              <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted">
+                {entryText(site.entry, lang)}
+              </span>
+            )}
           </div>
+          {site.indiveData && (
+            <p className="text-[11px] text-muted" data-testid="indive-attribution">
+              <a href={site.indiveUrl ?? 'https://indive.io'} target="_blank" rel="noopener noreferrer" className="font-semibold text-teal hover:underline">
+                Daten: InDive
+              </a>
+              {', '}
+              <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline">
+                CC BY-NC-SA
+              </a>
+            </p>
+          )}
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2 px-3 py-1.5">
             <span className="inline-flex items-center gap-1.5 font-mono-num text-[11.5px] font-semibold text-ink">
               <MapPin className="size-3.5 text-teal" />
@@ -796,7 +813,8 @@ function DiveConditionsSheetInner({
 
         {/* Tauchplätze in der Nähe */}
         {(() => {
-          const pool = allSites && allSites.length > 0 ? allSites : getCachedGlobalDiveSites()
+          const cachedPool = getCachedGlobalDiveSites()
+          const pool = allSites && allSites.length >= cachedPool.length && allSites.length > 0 ? allSites : cachedPool
           const nearby = findNearbyDiveSites(site, pool, 4)
           if (!nearby.length) return null
           return (
@@ -814,7 +832,7 @@ function DiveConditionsSheetInner({
                   >
                     <span className="line-clamp-1 text-xs font-bold text-ink">{nb.name}</span>
                     <span className="mt-0.5 font-mono-num text-[10.5px] text-muted">
-                      {dNm < 10 ? dNm.toFixed(1) : Math.round(dNm)} nm · {nb.depthRange}
+                      {dNm < 10 ? dNm.toFixed(1) : Math.round(dNm)} nm · {siteDepthText(nb, lang)}
                     </span>
                   </button>
                 ))}
