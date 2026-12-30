@@ -81,3 +81,13 @@ Alle bekannten Tauchplätze aus Marine v1 und dem OSM-Abgleich sind jetzt sichtb
 | `src/lib/mv/visibleSites.test.ts` · neu | — | 283 sichtbare Karten; alle 246 Alt-IDs ausser den 6 Ein-/Ausstiegspunkten sichtbar; jede Karte mit Position; Qualitätslabel; 8 Fehlverknüpfungen und 6 zurückgestellte Zusammenführungen getrennt; Dubletten behalten beide IDs; keine OSM-Standardtiefen | Neue Prüfung des sichtbaren Bestands. | `public/data/mv/sites.v2.json` |
 
 Unverändert erhalten: die 8 Fehlverknüpfungen, die Historie der 197 Alt-IDs, der Kalendertag-Test und die Erhaltung von Favoriten und Logbuch.
+
+## E · Änderungen in v49 (30.12.2026)
+
+| Test / Datei | Bisherige Erwartung | Neue Erwartung | Begründung | Quelle |
+|---|---|---|---|---|
+| `scripts/qa/mobile.py` · Fish Head, DE 360 | Öffnet den Tab «Tierwelt» und prüft «Vergleich Malediven» | Prüft, dass «Tierwelt» nicht mehr vorkommt und im Tab «Tauchplatz» die Satelliten-Nahaufnahme (`mv-site-satellite`) und die Strömungsbox (`mv-site-current`) sichtbar sind | Tab «Tierwelt» auf Wunsch von Markus aus der Oberfläche entfernt. Daten (`species-summary.json`) und Modul `species.ts` bleiben im Repo. | Nutzerwunsch 30.12.2026, 09:45 |
+| `scripts/qa/mobile.py` · Fish Head, EN | Öffnet «Wildlife» und prüft «Maldives comparison» | Prüft, dass «Wildlife» fehlt und Nahaufnahme und Strömungsbox vorhanden sind; «Maldives comparison» und «Observation days» dürfen nicht erscheinen | Wie oben. | Wie oben |
+| `src/lib/mv/siteCurrent.test.ts` · neu (7 Tests) | — | Aktuelle Stunde statt Serienbeginn, 24-h-Fenster, Hoch-/Niedrigwasser aus dem Modell-Meeresspiegel, fehlende Werte bleiben fehlend, Gezeitenphase, Richtungstext «setzt nach …», Faustregel gekennzeichnet | Neue Prüfung der Strömungsbox. | — |
+
+Unverändert: alle Vitest-Prüfungen der Tierwelt-Daten (`regression.test.ts`, `mvPilot.test.ts` Kriterium 6) laufen weiter, da die Daten und Module erhalten bleiben. Sicherheitsprüfungen (Hanifaru Bay, Kudarah, 197 Alt-IDs) unverändert.

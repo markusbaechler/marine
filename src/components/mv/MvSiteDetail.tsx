@@ -6,7 +6,6 @@ import {
   Star,
   Compass,
   Waves,
-  Fish,
   BookOpen,
   Upload,
   Download,
@@ -30,7 +29,8 @@ import {
   formatWindDescription,
   type MvConditionsBundle,
 } from '../../lib/mv/conditions'
-import { evaluateSpeciesForSite, type MvSpeciesRadiusKm } from '../../lib/mv/species'
+import { MvSiteSatellite } from './MvSiteSatellite'
+import { MvSiteCurrentBox } from './MvSiteCurrentBox'
 import { parseGarminFitFile, type ParsedFitDive } from '../../lib/mv/fitParser'
 import {
   deleteLocalDive,
@@ -41,46 +41,46 @@ import {
   saveLocalDive,
   saveLocalObservation,
 } from '../../lib/mv/diveLogDb'
-import type { MvLocalDive, MvLocalObservation, MvSite, MvSpeciesPayload } from '../../lib/mv/types'
+import type { MvLocalDive, MvLocalObservation, MvSite } from '../../lib/mv/types'
 import type { Lang } from '../../lib/i18n'
 
-type DetailTab = 'site' | 'conditions' | 'wildlife' | 'briefing' | 'logbook'
+type DetailTab = 'site' | 'conditions' | 'briefing' | 'logbook'
 
 interface MvSiteDetailProps {
   site: MvSite
   allSites: MvSite[]
-  speciesPayload: MvSpeciesPayload | null
   isFavorite: boolean
   onToggleFavorite: (siteId: string) => void
   onBack: () => void
+  /** v49: Tippen auf die Satelliten-Nahaufnahme öffnet die grosse Karte am Platz. */
+  onOpenMap?: (site: MvSite) => void
   lang: Lang
 }
-
-const MONTHS_DE = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
-const MONTHS_EN = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 
 export function MvSiteDetail({
   site,
   allSites,
-  speciesPayload,
   isFavorite,
   onToggleFavorite,
   onBack,
+  onOpenMap,
   lang,
 }: MvSiteDetailProps) {
   const de = lang === 'de'
   const [tab, setTab] = useState<DetailTab>('site')
   const pos = primaryPosition(site)
+  // v49: Tier-Highlights (z. B. «Graue Riffhaie») im Detail nicht mehr anzeigen; die Daten bleiben im Katalog, die Liste unverändert.
+  const wildlifeChips = new Set(
+    [site.profile?.highlightsDe, site.profile?.highlightsEn]
+      .filter((h): h is string[] => Array.isArray(h) && h.length > 0)
+      .map((h) => h.slice(0, 3).join(", "))
+  )
+  const detailChips = profileChips(site, lang).filter((c) => !wildlifeChips.has(c))
   // Bedingungen (Arbeitspaket C)
   const [cond, setCond] = useState<MvConditionsBundle | null>(null)
   const [condLoading, setCondLoading] = useState(false)
   const [hourIdx, setHourIdx] = useState(0)
   const [weatherModel, setWeatherModel] = useState<'compare' | 'gfs' | 'ecmwf'>('compare')
-
-  // Tierwelt (Arbeitspaket D)
-  const [radiusKm, setRadiusKm] = useState<MvSpeciesRadiusKm>(5)
-  const [speciesGroup, setSpeciesGroup] = useState<string>('all')
-  const [speciesMonth, setSpeciesMonth] = useState<number | null>(null)
 
   // Lokale Beobachtungen & Private Tauchgänge (Arbeitspaket E + Quelle 12)
   const [observations, setObservations] = useState<MvLocalObservation[]>([])
@@ -109,7 +109,7 @@ export function MvSiteDetail({
 
   // Bedingungen laden mit AbortController bei Platzwechsel
   useEffect(() => {
-    if (tab !== 'conditions' && tab !== 'briefing') return
+    if (tab !== 'site' && tab !== 'conditions' && tab !== 'briefing') return
     const controller = new AbortController()
     setCondLoading(true)
     setCond(null)
@@ -143,10 +143,6 @@ export function MvSiteDetail({
   const siteDives = useMemo(
     () => dives.filter((d) => d.siteId === site.siteId || siteKnownIds(site).includes(d.siteId ?? '')),
     [dives, site]
-  )
-  const evaluatedSpecies = useMemo(
-    () => evaluateSpeciesForSite(site, speciesPayload, radiusKm, { month: speciesMonth, group: speciesGroup }),
-    [site, speciesPayload, radiusKm, speciesMonth, speciesGroup]
   )
 
   const currentPoint = cond && cond.points.length > 0 ? cond.points[Math.min(hourIdx, cond.points.length - 1)] : null
@@ -303,7 +299,6 @@ export function MvSiteDetail({
   const tabs: { id: DetailTab; label: string; icon: typeof Compass }[] = [
     { id: 'site', label: de ? 'Tauchplatz' : 'Site', icon: Compass },
     { id: 'conditions', label: de ? 'Bedingungen' : 'Conditions', icon: Waves },
-    { id: 'wildlife', label: de ? 'Tierwelt' : 'Wildlife', icon: Fish },
     { id: 'briefing', label: 'Briefing', icon: BookOpen },
     { id: 'logbook', label: de ? 'Meine Tauchgänge' : 'My Dives', icon: Upload },
   ]
@@ -352,9 +347,9 @@ export function MvSiteDetail({
             {de ? 'Auch bekannt als:' : 'Also known as:'} {site.aliases.join(' · ')}
           </p>
         )}
-        {profileChips(site, lang).length > 0 && (
+        {detailChips.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1" data-testid="mv-profile-chips">
-            {profileChips(site, lang).map((c) => (
+            {detailChips.map((c) => (
               <span key={c} className="rounded-md border border-line bg-page px-1.5 py-0.5 text-[11px] text-muted">
                 {c}
               </span>
@@ -403,9 +398,28 @@ export function MvSiteDetail({
         })}
       </div>
 
-      {/* TAB 1: TAUCHPLATZ */}
+      {/* TAB 1: TAUCHPLATZ – v49: Satelliten-Nahaufnahme und Strömung zuoberst */}
       {tab === 'site' && (
         <div className="flex flex-col gap-3">
+          {pos && (
+            <MvSiteSatellite
+              lat={pos.lat}
+              lon={pos.lon}
+              name={site.name}
+              positionText={formatPosition(pos.lat, pos.lon)}
+              precisionNote={
+                qualityLabel(site, lang) ??
+                (pos.type === 'approximate' || pos.type === 'mpa_reference'
+                  ? de
+                    ? 'Lage ungefähr'
+                    : 'Approximate location'
+                  : null)
+              }
+              onOpenMap={onOpenMap ? () => onOpenMap(site) : undefined}
+              lang={lang}
+            />
+          )}
+          <MvSiteCurrentBox cond={cond} loading={condLoading} hasPosition={Boolean(pos)} lang={lang} />
           <section className="rounded-2xl border border-line bg-surface p-3.5 text-xs">
             <h2 className="text-sm font-bold text-ink">{de ? 'Tiefe' : 'Depth'}</h2>
             <ul className="mt-2 space-y-1.5">
@@ -710,120 +724,6 @@ export function MvSiteDetail({
                 ))}
               </ul>
             )}
-          </section>
-        </div>
-      )}
-
-      {/* TAB 3: TIERWELT (Arbeitspaket D) */}
-      {tab === 'wildlife' && (
-        <div className="flex flex-col gap-3 text-xs">
-          <section className="rounded-2xl border border-line bg-surface p-3.5">
-            <h2 className="text-sm font-bold text-ink">
-              {de ? 'Dokumentierte Tierwelt (GBIF & WoRMS)' : 'Documented wildlife (GBIF & WoRMS)'}
-            </h2>
-            <p className="mt-1 text-[11px] text-muted">
-              {de
-                ? 'Nur CC0 / CC BY Research-grade Beobachtungen. Sensible Arten werden nur regional auf Atoll-Ebene ausgewiesen. Keine Sichtungsgarantie.'
-                : 'CC0 / CC BY research-grade records only. Sensitive species shown as regional atoll aggregates only. No sighting guarantee.'}
-            </p>
-
-            {/* Radius-Filter 1 / 5 / 20 km */}
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span className="font-semibold text-ink">{de ? 'Radius:' : 'Radius:'}</span>
-              {([1, 5, 20] as MvSpeciesRadiusKm[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRadiusKm(r)}
-                  className={[
-                    'rounded-lg border px-2.5 py-1 text-[11px] font-semibold',
-                    radiusKm === r ? 'border-accent bg-accent text-white' : 'border-line bg-page text-ink',
-                  ].join(' ')}
-                >
-                  {r} km
-                </button>
-              ))}
-              <select
-                aria-label={de ? 'Tiergruppe filtern' : 'Filter species group'}
-                value={speciesGroup}
-                onChange={(e) => setSpeciesGroup(e.target.value)}
-                className="rounded-lg border border-line bg-page px-2 py-1 text-[11px] text-ink"
-              >
-                <option value="all">{de ? 'Alle Gruppen' : 'All groups'}</option>
-                <option value="manta">Manta</option>
-                <option value="shark">{de ? 'Haie' : 'Sharks'}</option>
-                <option value="turtle">{de ? 'Schildkröten' : 'Turtles'}</option>
-                <option value="ray">{de ? 'Rochen' : 'Rays'}</option>
-                <option value="reef_fish">{de ? 'Rifffische' : 'Reef fish'}</option>
-              </select>
-              <select
-                aria-label={de ? 'Monat filtern' : 'Filter month'}
-                value={speciesMonth ?? ''}
-                onChange={(e) => setSpeciesMonth(e.target.value ? Number(e.target.value) : null)}
-                className="rounded-lg border border-line bg-page px-2 py-1 text-[11px] text-ink"
-              >
-                <option value="">{de ? 'Alle Monate' : 'All months'}</option>
-                {(de ? MONTHS_DE : MONTHS_EN).map((m, idx) => (
-                  <option key={idx} value={idx + 1}>
-                    {idx + 1} ({m})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {evaluatedSpecies.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-line bg-page p-2.5 text-muted">
-                {de
-                  ? 'Keine belegten CC0/CC-BY-Beobachtungen für diesen Filter. Das bedeutet nicht, dass eine Art hier fehlt.'
-                  : 'No CC0/CC-BY observations match this filter. This does not imply absence.'}
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-2.5">
-                {evaluatedSpecies.map((item) => (
-                  <li key={item.entry.scientificName} className="rounded-xl border border-line bg-page p-2.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-1">
-                      <div>
-                        <span className="font-bold text-ink">{de ? item.entry.commonDe : item.entry.commonEn}</span>{' '}
-                        <em className="text-[11px] text-muted">{item.entry.scientificName}</em>
-                      </div>
-                      <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-semibold">
-                        {de ? item.scopeLabelDe : item.scopeLabelEn}
-                      </span>
-                    </div>
-                    <div className="mt-1 text-[11px] text-muted">
-                      {de ? 'Meldungen:' : 'Records:'} <strong>{item.matchedCount}</strong> ·{' '}
-                      {de ? 'Beobachtungstage:' : 'Obs. days:'} <strong>{item.matchedDays}</strong>
-                      {item.lastMonth ? ` · ${de ? 'Letzter Monat:' : 'Last month:'} ${item.lastMonth}` : ''}
-                    </div>
-                    {item.seasonAllowed && item.monthlyObservationDays ? (
-                      <div className="mt-2">
-                        <div className="grid grid-cols-12 gap-1 text-center text-[9px]">
-                          {item.monthlyObservationDays.map((cnt, idx) => (
-                            <div key={idx} className="rounded border border-line bg-surface py-0.5">
-                              <div className="text-muted">{(de ? MONTHS_DE : MONTHS_EN)[idx]}</div>
-                              <div className="font-bold text-ink">{cnt}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="mt-1.5 text-[10px] text-muted">{de ? item.seasonNoteDe : item.seasonNoteEn}</p>
-                    )}
-                    <div className="mt-2 border-t border-line pt-1 text-[11px] text-muted">
-                      {de ? 'Vergleich Malediven' : 'Maldives comparison'} · {item.entry.observationDays}{' '}
-                      {de ? 'Tage' : 'days'} / {item.entry.yearsObserved} {de ? 'Jahre' : 'years'}
-                    </div>
-                    {item.entry.worms && (
-                      <div className="mt-1 text-[10px] text-muted">
-                        WoRMS AphiaID {item.entry.worms.aphiaId} ({item.entry.worms.checkedAt})
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {speciesPayload && <p className="mt-3 text-[10px] text-muted">{speciesPayload.source.attribution}</p>}
           </section>
         </div>
       )}

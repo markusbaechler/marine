@@ -16,6 +16,8 @@ interface MvMapProps {
   onFallbackToList: () => void
   /** Aktuelle GPS-Position; null, wenn kein Fix oder keine Freigabe vorliegt. */
   userPos?: { lat: number; lon: number } | null
+  /** v49: Karte auf diesen Platz zentrieren (aus der Nahaufnahme im Detail). Hat Vorrang vor der GPS-Zentrierung. */
+  focusSiteId?: string | null
   lang: Lang
 }
 
@@ -32,7 +34,7 @@ function isWebGlSupported(): boolean {
   }
 }
 
-export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, userPos = null, lang }: MvMapProps) {
+export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, userPos = null, focusSiteId = null, lang }: MvMapProps) {
   const de = lang === 'de'
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -251,7 +253,13 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
     }
     src.setData({ type: 'FeatureCollection', features })
     const gps = userPosRef.current
-    if (gps && !gpsCenteredRef.current) {
+    const focusSite = focusSiteId ? sites.find((x) => x.siteId === focusSiteId) : undefined
+    const focusPos = focusSite ? primaryPosition(focusSite) : null
+    if (focusPos) {
+      gpsCenteredRef.current = true
+      previousBounds.current = bounds.toString()
+      map.jumpTo({ center: [focusPos.lon, focusPos.lat], zoom: 13 })
+    } else if (gps && !gpsCenteredRef.current) {
       // Auf die GPS-Position ausgerichtet; der bisherige Gesamtausschnitt entfällt dann.
       gpsCenteredRef.current = true
       previousBounds.current = bounds.toString()
@@ -260,7 +268,7 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
       previousBounds.current = bounds.toString()
       map.fitBounds(bounds, { duration: 0, maxZoom: 10, padding: { left: 40, right: 40, top: 70, bottom: 50 } })
     }
-  }, [sites, styleReady])
+  }, [sites, styleReady, focusSiteId])
 
   // GPS-Fix trifft erst nach dem Laden ein: dann einmalig auf die Position zentrieren,
   // ausser der Nutzer hat die Karte bereits selbst verschoben. Ohne Fix bleibt der bisherige Ausschnitt, ohne Fehlermeldung.
@@ -268,11 +276,11 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
   const gpsLon = userPos?.lon ?? null
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !styleReady || gpsLat === null || gpsLon === null || gpsCenteredRef.current) return
+    if (!map || !styleReady || gpsLat === null || gpsLon === null || gpsCenteredRef.current || focusSiteId) return
     gpsCenteredRef.current = true
     if (userMovedRef.current) return
     map.jumpTo({ center: [gpsLon, gpsLat], zoom: Math.max(map.getZoom(), 10.5) })
-  }, [gpsLat, gpsLon, styleReady])
+  }, [gpsLat, gpsLon, styleReady, focusSiteId])
 
   // Eigene Position als Punkt anzeigen, sobald ein Fix vorliegt.
   const gpsMarkerRef = useRef<maplibregl.Marker | null>(null)
@@ -313,8 +321,8 @@ export function MvMap({ sites, selectedSiteId, onSelectSite, onFallbackToList, u
         <p className="mt-1 text-xs text-muted">{mapError}</p>
         <p className="mt-2 text-xs text-muted">
           {de
-            ? 'Liste, Details, Bedingungen, Tierwelt und Quellen bleiben vollständig nutzbar.'
-            : 'List, details, conditions, wildlife and sources remain fully functional.'}
+            ? 'Liste, Details, Bedingungen und Quellen bleiben vollständig nutzbar.'
+            : 'List, details, conditions and sources remain fully functional.'}
         </p>
         <button
           type="button"

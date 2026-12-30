@@ -112,14 +112,15 @@ def run(browser):
     check('10–15')
     check('10–30')
     assert 'Planung' not in content()
-    view='Tierwelt'
+    # v49: Tab «Tierwelt» auf Wunsch von Markus aus dem Detail entfernt; stattdessen Satelliten-Nahaufnahme und Strömung im Tab «Tauchplatz».
+    view='Tauchplatz v49'
+    assert txt('Tierwelt').count()==0
+    pg.get_by_test_id('mv-site-satellite').wait_for()
+    pg.get_by_test_id('mv-site-current').wait_for()
+    shot('de-360-tauchplatz-v49')
     view='Wetter'
     txt('Bedingungen').click()
     pg.wait_for_timeout(220)
-    view='Tierwelt'
-    txt('Tierwelt').click()
-    check('Vergleich Malediven')
-    shot('de-360-fauna')
     view='Logbuch'
     txt('Meine Tauchgänge').click()
     inp=pg.locator('input[type=file]').first
@@ -167,10 +168,12 @@ def run(browser):
                 shot(f'{lang}-{width}-{mode}-list')
                 if mode=='day' and lang=='en':
                     txt('Fish Head').click()
-                    txt('Wildlife').click()
-                    check('Maldives comparison')
-                    for word in ['Tage /',' Jahre','Beobachtungstage','Meldungen']:assert word not in content(),word
-                    shot(f'{lang}-{width}-fauna')
+                    # v49: kein Tab «Wildlife» mehr; Nahaufnahme und Strömung vorhanden.
+                    assert txt('Wildlife').count()==0
+                    pg.get_by_test_id('mv-site-satellite').wait_for()
+                    pg.get_by_test_id('mv-site-current').wait_for()
+                    for word in ['Maldives comparison','Observation days']:assert word not in content(),word
+                    shot(f'{lang}-{width}-tauchplatz-v49')
                 ctx.close()
                 print('PASS',lang,width,mode)
 def comparisons(browser):

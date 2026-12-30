@@ -53,6 +53,8 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
 
   // Ebene 2: Ausgewählter Platz
   const [selectedSite, setSelectedSite] = useState<MvSite | null>(null)
+  // v49: Aus der Satelliten-Nahaufnahme im Detail auf die grosse Karte, zentriert auf den Platz.
+  const [mapFocusSiteId, setMapFocusSiteId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -168,10 +170,14 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
         <MvSiteDetail
           site={selectedSite}
           allSites={allSites}
-          speciesPayload={bundle?.species ?? null}
           isFavorite={siteKnownIds(selectedSite).some((id) => favorites.has(id))}
           onToggleFavorite={handleToggleFavorite}
           onBack={() => setSelectedSite(null)}
+          onOpenMap={(site) => {
+            setMapFocusSiteId(site.siteId)
+            setView('map')
+            setSelectedSite(null)
+          }}
           lang={lang}
         />
       </div>
@@ -482,7 +488,8 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
         {view === 'map' && (
           <MvMap
             sites={filteredSites}
-            selectedSiteId={null}
+            selectedSiteId={mapFocusSiteId}
+            focusSiteId={mapFocusSiteId}
             onSelectSite={(s) => setSelectedSite(s)}
             onFallbackToList={() => setView('list')}
             userPos={userPos}

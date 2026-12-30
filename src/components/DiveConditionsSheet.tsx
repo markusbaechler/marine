@@ -788,24 +788,7 @@ function DiveConditionsSheetInner({
           )
         })()}
 
-        {/* Tierwelt & Highlights */}
-        {highlights.length > 0 && (
-          <div className="rounded-3xl border border-line bg-surface-2 p-3.5" data-testid="dive-wildlife-chips">
-            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-              {lang === 'de' ? 'Tierwelt & Highlights' : 'Marine Life & Highlights'}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {highlights.map((h) => (
-                <span key={h} className="rounded-full border border-teal/25 bg-teal/10 px-2.5 py-1 text-xs font-semibold text-teal">
-                  {h}
-                </span>
-              ))}
-            </div>
-            {(lang === 'de' ? site.noteDe : site.noteEn) && (
-              <p className="mt-2.5 text-xs leading-relaxed text-muted">{lang === 'de' ? site.noteDe : site.noteEn}</p>
-            )}
-          </div>
-        )}
+        {/* v49: Abschnitt «Tierwelt & Highlights» entfernt (Wunsch Markus); Highlights und Notiz stehen weiter unter «Spot-Briefing & Highlights». */}
 
         {/* Tauchplätze in der Nähe */}
         {(() => {
