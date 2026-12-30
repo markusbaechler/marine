@@ -120,6 +120,7 @@ body,
   touch-action: manipulation;
   max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .font-display {
@@ -663,6 +664,10 @@ body,
 [data-testid="mv-detail-root"] {
   max-width: min(100%, 36rem);
   overflow-x: hidden;
+  overflow-x: clip;
+}
+[data-detail-scroll] {
+  overflow-x: clip;
 }
 [data-testid="mv-site-closeup"] .maplibregl-map,
 [data-testid="mv-site-closeup"] .maplibregl-canvas-container {

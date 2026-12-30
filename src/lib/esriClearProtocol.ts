@@ -233,6 +233,25 @@ export function registerEsriClearProtocol(): void {
         return { data: await blob.arrayBuffer() }
       }
 
+      // v57: mittlere Zoomstufen, Kachel 12 bis 14, nutzen fuer die ganze Kachel
+      // dieselbe tiefere Esri-Stufe. Sonst entstehen dunkle, hochskalierte Quadrate
+      // neben schaerferen Kacheln. Die Nahaufnahme mit Kachel 15 bleibt unveraendert.
+      if (coord.z >= 12 && coord.z <= 14) {
+        const targetZ = 11
+        const scale = 2 ** (coord.z - targetZ)
+        const ax = Math.floor(coord.x / scale)
+        const ay = Math.floor(coord.y / scale)
+        const aUrl = url.replace(/\/tile\/\d+\/\d+\/\d+/, '/tile/' + targetZ + '/' + ay + '/' + ax)
+        const anc = await loadBitmap(aUrl)
+        const ap = anc ? ancestorPixels(anc, coord, targetZ, w, h) : null
+        if (ap) {
+          ctx.putImageData(ap, 0, 0)
+          bitmap.close()
+          const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+          if (png) return { data: await png.arrayBuffer() }
+        }
+      }
+
       type Anc = { az: number; pixels: ImageData; qualityOk: boolean; darkShare: number }
       const ancestors: Anc[] = []
       // Auch hellere, flächige Wasserquellen werden mit den Vorfahrenkacheln verglichen.
