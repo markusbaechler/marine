@@ -1,6 +1,7 @@
 // Kuratierte bekannte Tauchplätze mit Taucher-Briefing, Tiefenprofil & Highlights + globale Open-Data-Datenbank (OSM + Wikidata)
 import type { Lang } from './i18n'
 import { withLoadedWorldDives } from './worldDives'
+import { loadMvPilotDiveSites } from './mv/pilotToWorld'
 
 export type DiveSiteType = 'thila' | 'reef' | 'wreck' | 'wall' | 'channel' | 'cave' | 'manta' | 'muck'
 export type DiveDifficulty = 'beginner' | 'intermediate' | 'advanced'
@@ -12,6 +13,7 @@ export type DiveEntry = 'boat' | 'shore' | 'boat+shore'
 
 export interface DiveSite {
   id: string
+  mvPilotId?: string
   name: string
   region: string
   country?: string
@@ -563,10 +565,14 @@ export async function loadGlobalDiveSites(): Promise<DiveSite[]> {
           globalSitesPromise = null
           return WORLD_DIVE_SITES
         }
-        const payload = (await res.json()) as GlobalDiveDbPayload
+        const [payload, mvPilotSites] = await Promise.all([
+          res.json() as Promise<GlobalDiveDbPayload>,
+          loadMvPilotDiveSites(),
+        ])
         const parsed = parseGlobalDiveDb(payload).filter(outsidePilot)
-        globalSitesCache = parsed
-        return parsed
+        const merged = mvPilotSites.length ? [...mvPilotSites, ...parsed] : parsed
+        globalSitesCache = merged
+        return merged
       } catch {
         globalSitesPromise = null
         return WORLD_DIVE_SITES

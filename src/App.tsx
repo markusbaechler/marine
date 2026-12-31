@@ -79,6 +79,13 @@ export default function App() {
   const [diveTab, setDiveTab] = useState<DiveTab>('karte')
   const [diveSpot, setDiveSpot] = useState<LatLon>({ lat: 3.56, lon: 72.9 })
   const [spotDetailSite, setSpotDetailSite] = useState<DiveSite | null>(null)
+  const [worldOpenedMvSiteId, setWorldOpenedMvSiteId] = useState<string | null>(null)
+  const openMvSiteFromWorld = useCallback((siteId: string) => {
+    setSpotDetailSite(null)
+    setWorldOpenedMvSiteId(siteId)
+    setMvPilotEnabled(true)
+    setMvPilotState(true)
+  }, [])
 
   const [lang, setLang] = useState<Lang>(() => readStr<Lang>('marine:lang', 'de'))
   const [coordFmt, setCoordFmt] = useState<CoordFmt>(() => readStr<CoordFmt>('marine:coordFmt', 'dm'))
@@ -278,10 +285,17 @@ export default function App() {
           lang={lang}
           userPos={fix ? { lat: fix.lat, lon: fix.lon } : null}
           onGoHome={goHome}
+          initialSiteId={worldOpenedMvSiteId}
+          onBackFromInitialSite={worldOpenedMvSiteId ? () => {
+            setWorldOpenedMvSiteId(null)
+            setMvPilotEnabled(false)
+            setMvPilotState(false)
+          } : undefined}
           onDisablePilot={() => {
             const url=new URL(window.location.href)
             url.searchParams.delete('mvSite')
             history.replaceState(null,'',url)
+            setWorldOpenedMvSiteId(null)
             setDiveTab('karte')
             setMvPilotEnabled(false)
             setMvPilotState(false)
@@ -362,6 +376,7 @@ export default function App() {
             openToolRequest={openToolRequest}
             mode={mode}
             onModeChange={setMode}
+            onOpenMvPilotSite={openMvSiteFromWorld}
           />
             </AppErrorBoundary>
           )}
@@ -427,7 +442,10 @@ export default function App() {
           <DiveSpotsScreen
             lang={lang}
             referencePos={fix ? { lat: fix.lat, lon: fix.lon } : diveSpot}
-            onSelectSite={(site) => setSpotDetailSite(site)}
+            onSelectSite={(site) => {
+              if (site.mvPilotId) openMvSiteFromWorld(site.mvPilotId)
+              else setSpotDetailSite(site)
+            }}
             onJumpToSite={handleJumpToDiveSite}
             onGoHome={goHome}
           />

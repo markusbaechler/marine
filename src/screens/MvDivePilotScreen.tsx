@@ -30,11 +30,13 @@ interface MvDivePilotScreenProps {
   userPos: { lat: number; lon: number } | null
   onGoHome: () => void
   onDisablePilot: () => void
+  initialSiteId?: string | null
+  onBackFromInitialSite?: () => void
 }
 
 type PilotView = 'list' | 'map' | 'sources'
 
-export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: MvDivePilotScreenProps) {
+export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot, initialSiteId, onBackFromInitialSite }: MvDivePilotScreenProps) {
   const de = lang === 'de'
   const [bundle, setBundle] = useState<MvBundleResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -67,10 +69,10 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
       }
       setBundle(res)
       setLoading(false)
-      // Direktlink ?mvSite=<siteId> unterstützen (inkl. Hanifaru Bay Zugangssperre)
+      // Direktlink ?mvSite=<siteId> oder Aufruf aus der weltweiten Ansicht unterstützen
       try {
         const params = new URLSearchParams(window.location.search)
-        const directId = params.get('mvSite')
+        const directId = initialSiteId ?? params.get('mvSite')
         if (directId && res.sites) {
           const hit = findMvSiteById(res.sites.sites, directId)
           if (hit) setSelectedSite(hit)
@@ -174,7 +176,13 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
           allSites={allSites}
           isFavorite={siteKnownIds(selectedSite).some((id) => favorites.has(id))}
           onToggleFavorite={handleToggleFavorite}
-          onBack={() => setSelectedSite(null)}
+          onBack={() => {
+            if (onBackFromInitialSite && initialSiteId && selectedSite.siteId === initialSiteId) {
+              onBackFromInitialSite()
+              return
+            }
+            setSelectedSite(null)
+          }}
           onOpenMap={(site) => {
             setMapFocusSiteId(site.siteId)
             setView('map')

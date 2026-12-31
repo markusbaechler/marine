@@ -384,6 +384,7 @@ interface ChartScreenProps {
   editRouteRequest?: number
   layerPresetRequest?: { layer: 'wind' | 'radar'; nonce: number } | null
   openToolRequest?: { panel: 'anchor' | 'nav'; nonce: number } | null
+  onOpenMvPilotSite?: (siteId: string) => void
   // Darstellung (Hell / Daemmerung / Nacht) direkt aus der Karte
   mode?: DisplayMode
   onModeChange?: (m: DisplayMode) => void
@@ -526,7 +527,10 @@ export function ChartScreen({
   openToolRequest,
   mode,
   onModeChange,
+  onOpenMvPilotSite,
 }: ChartScreenProps) {
+  const onOpenMvPilotSiteRef = useRef(onOpenMvPilotSite)
+  onOpenMvPilotSiteRef.current = onOpenMvPilotSite
   const t = I18N[lang]
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const [mapError, setMapError] = useState<string | null>(() => {
@@ -2579,6 +2583,10 @@ export function ChartScreen({
         const ids = diveHit.map((f) => String(f.properties?.id ?? ''))
         const ds = globalDiveSitesRef.current.find((s) => ids.includes(s.id)) ?? overpassDiveSitesRef.current.find((s) => ids.includes(s.id))
         if (ds) {
+          if (ds.mvPilotId && onOpenMvPilotSiteRef.current) {
+            onOpenMvPilotSiteRef.current(ds.mvPilotId)
+            return
+          }
           setSelectedDiveSite(ds)
           setSelectedSkipperPoi(null)
           setSelectedPoi(null)
@@ -5663,6 +5671,11 @@ export function ChartScreen({
           setSelectedDiveSite(null)
         }}
         onSelectSite={(next) => {
+          if (next.mvPilotId && onOpenMvPilotSite) {
+            setSelectedDiveSite(null)
+            onOpenMvPilotSite(next.mvPilotId)
+            return
+          }
           setSelectedDiveSite(next)
           mapRef.current?.flyTo({ center: [next.lon, next.lat], zoom: Math.max(mapRef.current.getZoom(), 12.2), duration: 450 })
         }}
