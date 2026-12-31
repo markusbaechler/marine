@@ -49,7 +49,6 @@ function rasterize(set: ObstacleSet | null, n: number, halfM: number): Uint8Arra
   const order = [...set.polys.filter((p) => p.kind === 'reef'), ...set.polys.filter((p) => p.kind === 'land')]
   for (const p of order) {
     const mark = p.kind === 'land' ? 1 : 2
-    let marked = 0
     let minY = Infinity
     let maxY = -Infinity
     for (const r of p.rings) for (const [, y] of r) {
@@ -72,10 +71,7 @@ function rasterize(set: ObstacleSet | null, n: number, halfM: number): Uint8Arra
       for (let s = 0; s + 1 < xs.length; s += 2) {
         const i0 = Math.max(0, Math.ceil((xs[s] + halfM) / cell - 1e-9))
         const i1 = Math.min(n - 1, Math.floor((xs[s + 1] + halfM) / cell + 1e-9))
-        for (let i = i0; i <= i1; i++) {
-          mask[j * n + i] = mark
-          marked++
-        }
+        for (let i = i0; i <= i1; i++) mask[j * n + i] = mark
       }
     }
     // Schmale Hindernisse: Kantenpunkte, deren Zelle im Polygon liegt.
@@ -91,29 +87,7 @@ function rasterize(set: ObstacleSet | null, n: number, halfM: number): Uint8Arra
           const i2 = Math.round((x + halfM) / cell)
           const j2 = Math.round((y + halfM) / cell)
           if (i2 < 0 || j2 < 0 || i2 >= n || j2 >= n) continue
-          if (pointInPoly(-halfM + i2 * cell, -halfM + j2 * cell, p)) {
-            mask[j2 * n + i2] = mark
-            marked++
-          }
-        }
-      }
-    }
-    // v57: kleine Riffe, die kein Zellzentrum treffen, sonst beim Herauszoomen verschwinden.
-    if (marked === 0) {
-      for (const ring of p.rings) {
-        for (let i = 0; i < ring.length; i++) {
-          const [ax, ay] = ring[i]
-          const [bx, by] = ring[(i + 1) % ring.length]
-          const len = Math.hypot(bx - ax, by - ay)
-          const steps = Math.max(1, Math.ceil(len / (cell * 0.5)))
-          for (let s = 0; s <= steps; s++) {
-            const x = ax + ((bx - ax) * s) / steps
-            const y = ay + ((by - ay) * s) / steps
-            const i2 = Math.floor((x + halfM) / cell)
-            const j2 = Math.floor((y + halfM) / cell)
-            if (i2 < 0 || j2 < 0 || i2 >= n || j2 >= n) continue
-            mask[j2 * n + i2] = mark
-          }
+          if (pointInPoly(x + halfM * 0 + (-halfM + i2 * cell), -halfM + j2 * cell, p)) mask[j2 * n + i2] = mark
         }
       }
     }
@@ -431,8 +405,7 @@ export function traceStreamlines(f: ReefFlowField, count = 18): Streamline[] {
   const h = f.cell * 0.45
   const out: Streamline[] = []
   for (let s = 0; s < count; s++) {
-    const jitter = ((((s * 17) % 7) - 3) / 7) * ((2 * L) / count) * 0.38
-    const t = -L + (2 * L * (s + 0.5)) / count + jitter
+    const t = -L + (2 * L * (s + 0.5)) / count
     let x = -dirX * L + px * t
     let y = -dirY * L + py * t
     if (maskAtM(f, x, y)) continue
@@ -520,5 +493,5 @@ export function domainCoversView(d: FlowDomain, v: ViewExtentM, inset = 0.02): b
 
 /** Anzahl Stromlinien, damit die Dichte über ein grösseres Gebiet etwa gleich bleibt. */
 export function streamlineCount(halfM: number): number {
-  return Math.round(Math.min(68, Math.max(28, (30 * halfM) / 1300)))
+  return Math.round(Math.min(110, Math.max(46, (46 * halfM) / 1300)))
 }

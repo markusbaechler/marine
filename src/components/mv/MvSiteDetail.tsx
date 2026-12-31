@@ -116,31 +116,6 @@ export function MvSiteDetail({
   const [manualNotes, setManualNotes] = useState('')
 
   // Bedingungen laden mit AbortController bei Platzwechsel
-  // v57: horizontale Verschiebung zuruecksetzen, falls ein Geraet den Container seitlich scrollt.
-  useEffect(() => {
-    const reset = () => {
-      if (window.scrollX !== 0) window.scrollTo(0, window.scrollY)
-      document.documentElement.scrollLeft = 0
-      document.body.scrollLeft = 0
-      document.querySelectorAll<HTMLElement>('[data-detail-scroll], [data-testid="mv-detail-root"]').forEach((el) => {
-        if (el.scrollLeft !== 0) el.scrollLeft = 0
-      })
-    }
-    reset()
-    window.addEventListener('resize', reset)
-    window.addEventListener('scroll', reset)
-    window.visualViewport?.addEventListener('resize', reset)
-    window.visualViewport?.addEventListener('scroll', reset)
-    window.addEventListener('orientationchange', reset)
-    return () => {
-      window.removeEventListener('resize', reset)
-      window.removeEventListener('scroll', reset)
-      window.visualViewport?.removeEventListener('resize', reset)
-      window.visualViewport?.removeEventListener('scroll', reset)
-      window.removeEventListener('orientationchange', reset)
-    }
-  }, [])
-
   useEffect(() => {
     if (tab !== 'site' && tab !== 'conditions' && tab !== 'briefing') return
     const controller = new AbortController()
@@ -338,7 +313,7 @@ export function MvSiteDetail({
   ]
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col gap-1.5 overflow-x-hidden px-3 pb-1.5 pt-1.5" data-testid="mv-detail-root">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col gap-1.5 px-3 pb-1.5 pt-1.5" data-testid="mv-detail-root">
       {/* Kopfzeile mit Zurück & Favorit */}
       <div className="flex items-start justify-between gap-2">
         <button
@@ -390,8 +365,8 @@ export function MvSiteDetail({
           <p>{de ? 'Riffe: Allen Coral Atlas (CC BY 4.0) · Inseln: © OpenStreetMap-Mitwirkende (ODbL)' : 'Reefs: Allen Coral Atlas (CC BY 4.0) · Islands: © OpenStreetMap contributors (ODbL)'}</p>
           <p>
             {de
-              ? 'Simulation: Modellströmung (Météo-France SMOC, Raster ~8 km) um kartierte Riffe und Inseln gerechnet. Keine Messung; lokal kann die Strömung stärker sein und anders laufen. Gezeiten aus dem Modell, ±1 h. Unten zeigen alle Pfeile (→), wohin Wind, Wellen und Strömung gehen; HW Hochwasser, NW Niedrigwasser.'
-              : 'Simulation: model current (Météo-France SMOC, ~8 km grid) computed around mapped reefs and islands. Not a measurement; locally the current can be stronger and run differently. Tides from the model, ±1 h. All arrows (→) below show where wind, waves and current are going; HW high water, LW low water.'}
+              ? 'Simulation: Modellströmung (Météo-France SMOC, Raster ~8 km) um kartierte Riffe und Inseln gerechnet. Keine Messung; lokal kann die Strömung stärker sein und anders laufen. Gezeiten aus dem Modell, ±1 h.'
+              : 'Simulation: model current (Météo-France SMOC, ~8 km grid) computed around mapped reefs and islands. Not a measurement; locally the current can be stronger and run differently. Tides from the model, ±1 h.'}
           </p>
           {pos && <p data-testid="mv-site-satellite-position">{formatPosition(pos.lat, pos.lon)}</p>}
         </div>

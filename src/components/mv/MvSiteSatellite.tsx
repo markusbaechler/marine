@@ -22,6 +22,7 @@ import {
 } from '../../lib/mv/currentFlow'
 import { dayPrefix, shortTime } from '../../lib/mv/siteCurrent'
 import { MvReefFlowOverlay } from './MvReefFlowOverlay'
+import { computeReefFlow, domainCoversView, domainForView, streamlineCount, traceStreamlines, type FlowDomain, type ReefFlowField, type ViewExtentM } from '../../lib/mv/reefFlow'
 import { loadReefTilesForBounds, obstaclesFromTiles, metresPerDegLon, type GeoBounds } from '../../lib/mv/reefTiles'
 import { combineObstacles, loadReefShapes, metresBetween, shiftObstacles, type ReefShapes } from '../../lib/mv/reefShapes'
 import { ESRI_CLEAR_TILES, registerEsriClearProtocol } from '../../lib/esriClearProtocol'
@@ -135,7 +136,7 @@ export function MvSiteSatellite({
           },
           layers: [
             { id: 'bg', type: 'background', paint: { 'background-color': '#0b3a4a' } },
-            { id: 'eox', type: 'raster', source: 'eox', paint: { 'raster-brightness-max': 0.55, 'raster-saturation': -0.35 } },
+            { id: 'eox', type: 'raster', source: 'eox' },
             { id: 'esri', type: 'raster', source: 'esri' },
           ],
         },
@@ -147,7 +148,6 @@ export function MvSiteSatellite({
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
-        canvasContextAttributes: { preserveDrawingBuffer: true },
       })
       m.touchZoomRotate.disableRotation()
       const el = document.createElement('div')
@@ -246,6 +246,8 @@ export function MvSiteSatellite({
     [cond, grid, hour?.utcMs, lat, lon, variation.varies]
   )
 
+  // Umlenkung nur neu rechnen, wenn sich die Anströmrichtung merklich ändert (auf 3° gerundet).
+  const siteVec = field.site
   // v53: Anzeige-Pin. Nur wenn die Riffdatei für diesen Platz eine Verschiebung auf die Riffkante enthält.
   const snap = reefs?.snap ?? null
   const dispLat = snap ? snap.lat : lat
@@ -256,19 +258,28 @@ export function MvSiteSatellite({
     if (map && snap) map.setCenter([dispLon, dispLat])
   }, [map, dispLat, dispLon, snap])
 
-  // v60: sichtbarer Ausschnitt für regionale Riff- und Landpolygone (Kacheln).
-  const [view, setView] = useState<{ geo: GeoBounds } | null>(null)
+  const shiftedLagoons = useMemo<[number, number][][]>(
+    () => (reefs?.lagoons ?? []).map((ring) => ring.map(([x, y]) => [x - shift.dx, y - shift.dy] as [number, number])),
+    [reefs, shift.dx, shift.dy]
+  )
+
+  // v54: sichtbarer Ausschnitt bestimmt das Rechengebiet. Nach Schieben/Zoomen neu, entprellt.
+  const [view, setView] = useState<{ ext: ViewExtentM; geo: GeoBounds } | null>(null)
   useEffect(() => {
     if (!map) return
     let timer = 0
     const read = () => {
       const b = map.getBounds()
       const kx = metresPerDegLon(dispLat)
-      const wM = (b.getEast() - b.getWest()) * kx
-      const hM = (b.getNorth() - b.getSouth()) * 110540
-      const padLon = (wM * 0.25) / kx
-      const padLat = (hM * 0.25) / 110540
-      setView({ geo: { west: b.getWest() - padLon, east: b.getEast() + padLon, south: b.getSouth() - padLat, north: b.getNorth() + padLat } })
+      const ext: ViewExtentM = {
+        west: (b.getWest() - dispLon) * kx,
+        east: (b.getEast() - dispLon) * kx,
+        south: (b.getSouth() - dispLat) * 110540,
+        north: (b.getNorth() - dispLat) * 110540,
+      }
+      const padLon = ((ext.east - ext.west) * 0.25) / kx
+      const padLat = ((ext.north - ext.south) * 0.25) / 110540
+      setView({ ext, geo: { west: b.getWest() - padLon, east: b.getEast() + padLon, south: b.getSouth() - padLat, north: b.getNorth() + padLat } })
     }
     const later = () => {
       window.clearTimeout(timer)
@@ -284,8 +295,21 @@ export function MvSiteSatellite({
     }
   }, [map, dispLat, dispLon])
 
+  const [domain, setDomain] = useState<FlowDomain | null>(null)
+  useEffect(() => {
+    if (!view) return
+    setDomain((prev) => {
+      if (prev && domainCoversView(prev, view.ext)) {
+        const want = domainForView(view.ext)
+        if (prev.halfM <= want.halfM * 1.6) return prev
+      }
+      return domainForView(view.ext)
+    })
+  }, [view])
+
   // v54: alle Riff- und Landflächen der Region im Ausschnitt (Kacheln), lazy.
   const [tileData, setTileData] = useState<{ set: ObstacleSet; lagoons: [number, number][][] } | null>(null)
+  const [tilesTried, setTilesTried] = useState(false)
   const geoKey = view ? [view.geo.west, view.geo.south, view.geo.east, view.geo.north].map((x) => x.toFixed(3)).join(',') : ''
   useEffect(() => {
     if (!view) return
@@ -294,8 +318,11 @@ export function MvSiteSatellite({
       .then((tiles) => {
         if (!alive) return
         if (tiles) setTileData(obstaclesFromTiles(siteId, tiles, dispLat, dispLon, view.geo))
+        setTilesTried(true)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (alive) setTilesTried(true)
+      })
     return () => {
       alive = false
     }
@@ -308,8 +335,23 @@ export function MvSiteSatellite({
     return shiftObstacles(combined, shift.dx, shift.dy)
   }, [obstacles, reefs, obstaclesLoaded, reefsLoaded, siteId, shift.dx, shift.dy])
 
-  // v60: Kacheln, sobald geladen; sonst die bisherigen Platzdaten. Sichtbare Riffe ergänzt MvReefFlowOverlay direkt aus dem Bild.
+  // Stromfunktion nur neu rechnen, wenn sich die Anströmrichtung merklich ändert (auf 5° gerundet).
+  const flowBucket = siteVec && Math.hypot(siteVec.u, siteVec.v) > 1e-9 ? Math.round(((Math.atan2(siteVec.u, siteVec.v) * 180) / Math.PI) / 5) : null
+  // v54: Kacheln, sobald geladen; sonst die bisherigen Platzdaten (offline ohne Kacheln).
   const flowObstacles = tileData ? tileData.set : obstaclesForFlow
+  const flowLagoons = tileData ? tileData.lagoons : shiftedLagoons
+  const reefFlow = useMemo<ReefFlowField | null>(() => {
+    if (!flowObstacles || flowBucket === null || field.mode === 'none') return null
+    const a = (flowBucket * 5 * Math.PI) / 180
+    const d = domain ?? { cx: 0, cy: 0, halfM: 1300 }
+    const n = d.halfM > 6000 ? 160 : 128
+    return computeReefFlow(flowObstacles, Math.sin(a), Math.cos(a), { halfM: d.halfM, originX: d.cx, originY: d.cy, n }, flowLagoons)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flowObstacles, flowBucket, field.mode === 'none', flowLagoons, domain])
+  const streamlines = useMemo(() => (reefFlow ? traceStreamlines(reefFlow, streamlineCount(reefFlow.halfM)) : []), [reefFlow])
+  // v54: «Riff nicht kartiert» nur, wenn im sichtbaren Ausschnitt wirklich kein kartiertes Riff liegt.
+  const reefMapped = Boolean(reefFlow && (reefFlow.reefInDomain || reefFlow.reefNearSite))
+  const obstaclesReady = tilesTried && (tileData !== null || (reefsLoaded && obstaclesLoaded))
 
   // Wiedergabe
   const idxRef = useRef(idx)
@@ -355,8 +397,8 @@ export function MvSiteSatellite({
     noDataReason = de ? 'Keine Strömungsanimation: keine Strömungsdaten für diese Stunde.' : 'No current animation: no current data for this hour.'
 
   return (
-    <section className="flex w-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface" data-testid="mv-site-satellite">
-      <div className="relative min-h-[320px] w-full flex-1 overflow-hidden bg-[#0b3a4a]" data-testid="mv-site-closeup">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface" data-testid="mv-site-satellite">
+      <div className="relative min-h-[320px] w-full flex-1 bg-[#0b3a4a]" data-testid="mv-site-closeup">
         {failed ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-white/90">
             <span>{de ? 'Satellitenbild nicht verfügbar (WebGL fehlt oder unterbrochen).' : 'Satellite image unavailable (WebGL missing or interrupted).'}</span>
@@ -381,7 +423,7 @@ export function MvSiteSatellite({
             aria-label={de ? `Satelliten-Nahaufnahme ${name}` : `Satellite close-up ${name}`}
           />
         )}
-        {!failed && <MvReefFlowOverlay map={map} obstacles={flowObstacles} dirToDeg={field.site ? dirToOf(field.site) : null} siteKn={field.site ? speedOf(field.site) : null} active={field.mode !== 'none'} reducedMotion={reducedMotion} siteLat={dispLat} siteLon={dispLon} lang={lang} />}
+        {!failed && <MvReefFlowOverlay map={map} field={reefFlow} lines={streamlines} siteKn={field.site ? speedOf(field.site) : null} active={field.mode !== 'none'} reducedMotion={reducedMotion} siteLat={dispLat} siteLon={dispLon} lang={lang} />}
         {!failed && legend && field.mode !== 'none' && (
           <div
             className="pointer-events-none absolute left-2 top-2 z-10 rounded-lg border border-white/40 bg-black/55 px-2 py-1 text-[11px] font-bold text-white backdrop-blur"
@@ -405,7 +447,11 @@ export function MvSiteSatellite({
                 Simulation
               </span>
             )}
-
+            {!noDataReason && obstaclesReady && reefFlow && !reefMapped && (
+              <span className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold leading-snug text-white/90" data-testid="mv-reef-unmapped">
+                {de ? 'Riff nicht kartiert' : 'Reef not mapped'}
+              </span>
+            )}
             {snap && (
               <span className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold leading-snug text-white/90" data-testid="mv-pin-snapped">
                 {de ? 'verschoben auf Riffkante' : 'moved to reef edge'}

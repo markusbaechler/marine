@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync,existsSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 const digest = data => createHash('sha256').update(data).digest('base64')
 const files = ['index.html','manifest.webmanifest','favicon.svg','icon-192.png','icon-512.png',
-  'apple-touch-icon.png','images/card-lago.webp','images/card-meer.webp','images/card-tauchen.webp','data/dive-sites-global.json']
+  'apple-touch-icon.png','images/card-lago.webp','images/card-meer.webp','data/dive-sites-global.json']
 for (const folder of ['assets','data/mv']) {
   if (!existsSync('dist/'+folder)) continue
   for(const file of readdirSync('dist/'+folder,{recursive:true}).sort()){

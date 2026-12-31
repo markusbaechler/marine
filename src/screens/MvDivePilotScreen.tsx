@@ -167,7 +167,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
   // EBENE 2: Detailansicht
   if (selectedSite) {
     return (
-      <div className="h-full w-full overflow-x-hidden overflow-y-auto bg-page" data-detail-scroll>
+      <div className="h-full overflow-y-auto bg-page" data-detail-scroll>
         <AppErrorBoundary scope="screen" lang={lang} onGoHome={onGoHome} onFallbackToList={() => setSelectedSite(null)} resetKey={selectedSite.siteId}>
           <MvSiteDetail
           site={selectedSite}
@@ -190,32 +190,24 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
   const budget = getOpenMeteoBudgetUsage()
 
   return (
-    <div className="mv-dive-screen flex h-full flex-col overflow-y-auto bg-page">
-      <div className="mv-dive-content mx-auto flex w-full max-w-xl flex-col gap-3 px-3 pt-3">
+    <div className="flex h-full flex-col overflow-y-auto bg-page">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-3 px-3 pb-6 pt-3">
         {/* Header */}
-        <div className="mv-dive-header relative flex min-h-[120px] flex-col items-start justify-center gap-2 overflow-hidden rounded-2xl p-3" data-testid="mv-dive-header">
-          <img
-            src={import.meta.env.BASE_URL + 'images/card-tauchen.webp'}
-            alt=""
-            aria-hidden="true"
-            decoding="async"
-            className="home-photo pointer-events-none absolute right-0 top-0 h-full object-contain object-right"
-          />
-          <span className="mv-dive-header-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="relative flex w-full min-w-0 items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onGoHome}
               aria-label={de ? 'Startbildschirm' : 'Home'}
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink"
+              className="grid size-9 place-items-center rounded-xl border border-line bg-surface text-ink"
             >
               <Home className="size-4" />
             </button>
             <div>
-              <h1 className="text-base font-bold leading-tight">
+              <h1 className="text-base font-bold leading-tight text-ink">
                 {de ? 'Malediven · Pilot' : 'Maldives · Pilot'}
               </h1>
-              <p className="text-[11px] opacity-90">
+              <p className="text-[11px] text-muted">
                 {loading
                   ? de
                     ? 'Lade Katalog…'
@@ -230,7 +222,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
           <button
             type="button"
             onClick={() => setView(view === 'sources' ? 'map' : 'sources')}
-            className="relative inline-flex shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink"
+            className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink"
           >
             <Info className="size-3.5" />
             {de ? 'Quellen & Stand' : 'Sources'}
@@ -292,7 +284,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
         {(view === 'list' || view === 'map') && (
           <div className="flex flex-col gap-2">
             <div className="flex gap-1.5">
-              <div className="relative min-w-0 flex-1">
+              <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted" />
                 <input
                   type="search"
@@ -410,7 +402,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
 
         {/* ANSICHT: LISTE */}
         {view === 'list' && (
-          <div className="mv-dive-list flex flex-col gap-2">
+          <div className="flex flex-col gap-2">
             {matchedGap && (
               <div className="rounded-2xl border border-amber-600 bg-amber-50 p-3 text-xs text-amber-950">
                 <strong>{de ? 'Ausgewiesene Datenlücke:' : 'Documented coverage gap:'}</strong> {matchedGap.atoll} (
@@ -452,7 +444,7 @@ export function MvDivePilotScreen({ lang, userPos, onGoHome, onDisablePilot }: M
                   className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-3 text-left transition-colors hover:border-accent"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 break-words">
+                    <div>
                       <div className="text-sm font-bold text-ink">{site.name}</div>
                       <div className="text-[11px] text-muted">
                         {site.atoll}

@@ -80,9 +80,6 @@ import {
 import { MAX_RADIUS_M, MIN_RADIUS_M } from '../lib/anchor'
 import { getEnv } from '../lib/env'
 import { ESRI_CLEAR_TILES, registerEsriClearProtocol } from '../lib/esriClearProtocol'
-import { MvChartFlowOverlay } from '../components/mv/MvChartFlowOverlay'
-import { computeReefFlow, domainForView, streamlineCount, traceStreamlines, type ReefFlowField, type Streamline } from '../lib/mv/reefFlow'
-import { loadReefTilesForBounds, obstaclesFromTiles, metresPerDegLon } from '../lib/mv/reefTiles'
 import {
   bearingDeg,
   crossTrackErrorNm,
@@ -615,8 +612,6 @@ export function ChartScreen({
   const currentGridRef = useRef<ViewportCurrentGrid | null>(null)
   currentGridRef.current = currentGrid
   const [currentHourIdx, setCurrentHourIdx] = useState(0)
-  const [chartFlow, setChartFlow] = useState<{ field: ReefFlowField; lines: Streamline[]; lat: number; lon: number } | null>(null)
-  const [chartFlowZoomOk, setChartFlowZoomOk] = useState(true)
   const currentHourIdxRef = useRef(0)
   currentHourIdxRef.current = currentHourIdx
   const [currentPlaying, setCurrentPlaying] = useState(false)
@@ -910,7 +905,7 @@ export function ChartScreen({
       // Basiskarten: Esri Ozean-Bathymetrie / Esri Satellit + OpenSeaMap-Seezeichen (unter allen Overlays)
       baseLayerIdsRef.current = (map.getStyle().layers ?? []).map((l) => l.id)
       // Esri World Imagery: hochaufgeloest bis Zoom 19; EOX Sentinel-2 liegt darunter als lueckenloser Untergrund
-      map.addSource('bm-esri', { type: 'raster', tiles: [ESRI_CLEAR_TILES], tileSize: 256, maxzoom: 10, attribution: 'Esri, Maxar, Earthstar Geographics' })
+      map.addSource('bm-esri', { type: 'raster', tiles: [ESRI_CLEAR_TILES], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' })
       map.addSource('bm-satellite', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 15, attribution: 'Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2021)' })
       map.addSource('bm-sat-ref', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri' })
       map.addSource('bm-seamarks', { type: 'raster', tiles: ['https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 18, attribution: 'OpenSeaMap' })
@@ -1765,73 +1760,12 @@ export function ChartScreen({
     }
   }, [layers.currents, revier])
 
-
-  // v58: hindernisbewusste Stromlinien fuer die grosse Tauchkarte.
-  // Unter Zoom 6.5 sind Atolle und Riffe zu klein fuer die Hindernisse, dort bleibt die Animation aus.
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !mapReady || !visible || revier !== 'dive' || !layers.currents) {
-      setChartFlow(null)
-      return
-    }
-    let cancelled = false
-    let timer: number | undefined
-    const rebuild = () => {
-      const zoom = map.getZoom()
-      if (zoom < 6.5) {
-        setChartFlowZoomOk(false)
-        setChartFlow(null)
-        return
-      }
-      setChartFlowZoomOk(true)
-      const b = map.getBounds()
-      const west = b.getWest()
-      const east = b.getEast()
-      const south = b.getSouth()
-      const north = b.getNorth()
-      const lat = (south + north) / 2
-      const lon = (west + east) / 2
-      const kx = metresPerDegLon(lat)
-      const view = {
-        west: (west - lon) * kx,
-        east: (east - lon) * kx,
-        south: (south - lat) * 110540,
-        north: (north - lat) * 110540,
-      }
-      const domain = domainForView(view, 1.18, 900, 80000)
-      const geo = { west, south, east, north }
-      void loadReefTilesForBounds(geo).then((tiles) => {
-        if (cancelled || !tiles) return
-        const { set, lagoons } = obstaclesFromTiles('chart', tiles, lat, lon, geo)
-        const sample = currentGrid ? sampleCurrentGridAt(currentGrid, lat, lon, currentHourIdx) : null
-        const ux = sample ? sample.u : 1
-        const uy = sample ? sample.v : 0
-        const n = domain.halfM > 18000 ? 160 : 128
-        const field = computeReefFlow(set, ux, uy, { halfM: domain.halfM, originX: domain.cx, originY: domain.cy, n }, lagoons)
-        const lines = traceStreamlines(field, streamlineCount(Math.min(domain.halfM, 6000)))
-        if (!cancelled) setChartFlow({ field, lines, lat, lon })
-      }).catch(() => undefined)
-    }
-    const schedule = () => {
-      if (timer) window.clearTimeout(timer)
-      timer = window.setTimeout(rebuild, 280)
-    }
-    rebuild()
-    map.on('moveend', schedule)
-    return () => {
-      cancelled = true
-      if (timer) window.clearTimeout(timer)
-      map.off('moveend', schedule)
-    }
-  }, [mapReady, visible, revier, layers.currents, currentGrid, currentHourIdx])
-
   // Dual-Layer Ozeanstroemung (Layer A: gecachter Velocity-Wash + Layer B: seidig verjuengte Geodaesie-Stromlinien mit Richtungskopf, 0 px auf Land)
   const hasCurrentGrid = currentGrid != null
   useEffect(() => {
     const canvas = currentCanvasRef.current
     const map = mapRef.current
-    // v58: die grosse Tauchkarte zeichnet die hindernisbewusste Stroemung, nicht die Windstriche.
-    if (!canvas || !map || !mapReady || !visible || !isMarine || !layers.currents || !hasCurrentGrid || revier === 'dive') {
+    if (!canvas || !map || !mapReady || !visible || !isMarine || !layers.currents || !hasCurrentGrid) {
       if (canvas) {
         const ctx = canvas.getContext('2d')
         ctx?.clearRect(0, 0, canvas.width, canvas.height)
@@ -4006,16 +3940,6 @@ export function ChartScreen({
       <canvas ref={precipCanvasRef} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
       <canvas ref={windCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
       <canvas ref={currentCanvasRef} className="pointer-events-none absolute inset-0 z-[3] h-full w-full" />
-      {revier === 'dive' && layers.currents && chartFlowZoomOk && (
-        <MvChartFlowOverlay
-          map={mapReady ? mapRef.current : null}
-          field={chartFlow?.field ?? null}
-          lines={chartFlow?.lines ?? []}
-          active={visible && !!chartFlow}
-          originLat={chartFlow?.lat ?? 0}
-          originLon={chartFlow?.lon ?? 0}
-        />
-      )}
 
       {/* Center crosshair when Drop-Waypoint mode or Route panel is open */}
       {(dropWaypointMode || panel === 'route') && (

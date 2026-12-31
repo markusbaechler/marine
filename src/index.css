@@ -107,24 +107,17 @@
   box-sizing: border-box;
 }
 
-/* v60 · Dokument fest im Viewport verankern, damit das Dokument selbst nie seitlich verschoben werden kann. */
 html,
 body,
 #root {
-  position: fixed;
-  inset: 0;
-  width: 100%;
   height: 100%;
   margin: 0;
-  padding: 0;
   background: var(--bg);
   color: var(--ink);
   font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
-  touch-action: pan-y;
-  max-width: 100%;
-  overflow: hidden;
+  touch-action: manipulation;
 }
 
 .font-display {
@@ -663,137 +656,3 @@ body,
   --warn-line:#bc4039;
 }
 [data-mode="night"] .mv-pilot .maplibregl-marker { background:#160000; color:#ff6862; border-color:#e64943; }
-
-/* v55 · Detailansicht: Karte und Canvas bleiben innerhalb des Containers. */
-[data-testid="mv-detail-root"] {
-  max-width: min(100%, 36rem);
-  overflow-x: hidden;
-  overflow-x: clip;
-}
-[data-detail-scroll] {
-  overflow-x: clip;
-}
-[data-testid="mv-site-closeup"] .maplibregl-map,
-[data-testid="mv-site-closeup"] .maplibregl-canvas-container {
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-}
-[data-testid="mv-site-closeup"] canvas {
-  max-width: 100%;
-  max-height: 100%;
-}
-
-
-/* v56 · Tauchen: ganzes Titelmotiv und Karte über die verbleibende Höhe. */
-div.mv-pilot {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  overflow: hidden;
-}
-.mv-dive-screen {
-  width: 100%;
-  height: 100vh;
-  min-height: 0;
-  overflow-x: hidden;
-}
-.mv-dive-content {
-  flex: 1 0 auto;
-  min-width: 0;
-  max-width: 36rem;
-  padding-bottom: 0.75rem;
-  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-}
-.mv-dive-content > * {
-  flex-shrink: 0;
-  min-width: 0;
-  max-width: 100%;
-}
-.mv-dive-list {
-  flex: 1 0 auto;
-}
-.mv-dive-header {
-  isolation: isolate;
-  width: 100%;
-  color: #f0f9ff;
-  background: #022c3a;
-}
-.mv-dive-header > img {
-  width: 48%;
-  max-width: 160px;
-  height: 100%;
-  object-fit: cover;
-  object-position: 100% 0%;
-  border-radius: inherit;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 28%);
-}
-.mv-dive-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: center;
-  align-items: center;
-  column-gap: 0.5rem;
-  row-gap: 0.625rem;
-}
-.mv-dive-header > div {
-  display: contents;
-}
-.mv-dive-header > div > :nth-child(2) {
-  grid-area: 1 / 1 / 2 / 3;
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: break-word;
-  padding-right: 30%;
-}
-.mv-dive-header > div > button {
-  grid-area: 2 / 1;
-}
-.mv-dive-header > button {
-  grid-area: 2 / 2;
-  justify-self: start;
-  max-width: 100%;
-}
-.mv-dive-header > button svg {
-  flex-shrink: 0;
-}
-.mv-dive-header-scrim {
-  z-index: -1;
-  background: linear-gradient(90deg, rgba(2, 44, 58, 0.85) 0%, rgba(2, 44, 58, 0.55) 48%, rgba(2, 44, 58, 0) 62%);
-}
-.mv-dive-content > .mv-overview-map {
-  flex: 1 0 280px;
-  min-height: 280px;
-  height: auto;
-}
-.mv-overview-map > .mv-overview-map-canvas {
-  flex: 1 1 0%;
-  min-height: 0;
-  width: 100%;
-}
-.mv-overview-map-count {
-  bottom: calc(100% + 4px);
-}
-@supports (height: 100dvh) {
-  div.mv-pilot,
-  .mv-dive-screen {
-    height: 100dvh;
-  }
-}
-
-@media (max-height: 520px) {
-  .mv-dive-header {
-    min-height: 96px;
-  }
-}
-
-/* v58 · Karten behalten ihre eigenen Gesten, die Seite selbst soll nicht pinch-zoomen. */
-.maplibregl-map,
-.maplibregl-canvas-container,
-.maplibregl-canvas,
-.mv-overview-map {
-  touch-action: none;
-}
