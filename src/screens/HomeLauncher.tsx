@@ -316,32 +316,15 @@ export function HomeLauncher({
           type="button"
           onClick={onEnterDive}
           data-testid="home-card-dive"
-          className="home-card home-card-photo group relative flex min-h-[11rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[24px] bg-gradient-to-br from-[#022c3a] via-[#045d63] to-[#0b8a8e] p-4 text-left transition-transform active:scale-[0.985]"
+          className="home-card home-card-photo group relative flex min-h-[11rem] w-full flex-1 flex-col justify-between overflow-hidden rounded-[24px] bg-[#022c3a] p-4 text-left transition-transform active:scale-[0.985]"
         >
-          {/* Ikonische Unterwasser-Lichtstrahlen & Riff-Silhouette */}
-          <svg
+          <img
+            src={import.meta.env.BASE_URL + 'images/card-tauchen.webp'}
+            alt=""
             aria-hidden="true"
-            viewBox="0 0 400 220"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
-          >
-            <defs>
-              <linearGradient id="diveRay" x1="0.2" y1="0" x2="0.6" y2="1">
-                <stop offset="0%" stopColor="#7ef9ff" stopOpacity="0.45" />
-                <stop offset="100%" stopColor="#022c3a" stopOpacity="0" />
-              </linearGradient>
-              <linearGradient id="diveGlow" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.28" />
-                <stop offset="100%" stopColor="#042f2e" stopOpacity="0.65" />
-              </linearGradient>
-            </defs>
-            <rect width="400" height="220" fill="url(#diveGlow)" />
-            <polygon points="75,0 135,0 90,220 20,220" fill="url(#diveRay)" />
-            <polygon points="185,0 255,0 225,220 140,220" fill="url(#diveRay)" />
-            <polygon points="295,0 355,0 340,220 265,220" fill="url(#diveRay)" />
-            <path d="M0,188 Q65,165 130,178 T265,172 T400,184 L400,220 L0,220 Z" fill="#021f29" fillOpacity="0.55" />
-            <path d="M0,202 Q90,184 185,196 T400,194 L400,220 L0,220 Z" fill="#01151d" fillOpacity="0.72" />
-          </svg>
+            decoding="async"
+            className="home-photo absolute inset-0 h-full w-full object-cover object-[60%_32%]"
+          />
           <span className="home-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
 
           <div className="relative flex items-start justify-between gap-3">
