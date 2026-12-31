@@ -116,6 +116,27 @@ export function MvSiteDetail({
   const [manualNotes, setManualNotes] = useState('')
 
   // Bedingungen laden mit AbortController bei Platzwechsel
+  // v57: horizontale Verschiebung zuruecksetzen, falls ein Geraet den Container seitlich scrollt.
+  useEffect(() => {
+    const reset = () => {
+      if (window.scrollX !== 0) window.scrollTo(0, window.scrollY)
+      document.documentElement.scrollLeft = 0
+      document.body.scrollLeft = 0
+      document.querySelectorAll<HTMLElement>('[data-detail-scroll], [data-testid="mv-detail-root"]').forEach((el) => {
+        if (el.scrollLeft !== 0) el.scrollLeft = 0
+      })
+    }
+    reset()
+    window.addEventListener('resize', reset)
+    window.visualViewport?.addEventListener('resize', reset)
+    window.addEventListener('orientationchange', reset)
+    return () => {
+      window.removeEventListener('resize', reset)
+      window.visualViewport?.removeEventListener('resize', reset)
+      window.removeEventListener('orientationchange', reset)
+    }
+  }, [])
+
   useEffect(() => {
     if (tab !== 'site' && tab !== 'conditions' && tab !== 'briefing') return
     const controller = new AbortController()
