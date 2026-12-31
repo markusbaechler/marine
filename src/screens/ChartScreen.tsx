@@ -609,7 +609,7 @@ export function ChartScreen({
     pois: true,
     seaPois: true,
     zones: true,
-    currents: revier === 'dive',
+    currents: false,
     diveSites: revier === 'dive',
   })
   const [currentGrid, setCurrentGrid] = useState<ViewportCurrentGrid | null>(null)
@@ -834,7 +834,7 @@ export function ChartScreen({
     setChartStyleState(readChartStyle(revier))
     setFollow(false)
     if (revier === 'dive') {
-      setLayers((prev) => ({ ...prev, currents: true, diveSites: true }))
+      setLayers((prev) => ({ ...prev, currents: false, diveSites: true }))
     } else if (revier === 'sea') {
       setLayers((prev) => ({ ...prev, currents: false, diveSites: false }))
     }
