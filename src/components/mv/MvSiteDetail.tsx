@@ -365,8 +365,8 @@ export function MvSiteDetail({
           <p>{de ? 'Riffe: Allen Coral Atlas (CC BY 4.0) · Inseln: © OpenStreetMap-Mitwirkende (ODbL)' : 'Reefs: Allen Coral Atlas (CC BY 4.0) · Islands: © OpenStreetMap contributors (ODbL)'}</p>
           <p>
             {de
-              ? 'Simulation: Modellströmung (Météo-France SMOC, Raster ~8 km) um kartierte Riffe und Inseln gerechnet. Keine Messung; lokal kann die Strömung stärker sein und anders laufen. Gezeiten aus dem Modell, ±1 h.'
-              : 'Simulation: model current (Météo-France SMOC, ~8 km grid) computed around mapped reefs and islands. Not a measurement; locally the current can be stronger and run differently. Tides from the model, ±1 h.'}
+              ? 'Simulation: Modellströmung (Météo-France SMOC, Raster ~8 km) um kartierte Riffe und Inseln gerechnet. Keine Messung; lokal kann die Strömung stärker sein und anders laufen. Gezeiten aus dem Modell, ±1 h. Unten zeigen alle Pfeile (→), wohin Wind, Wellen und Strömung gehen; HW Hochwasser, NW Niedrigwasser.'
+              : 'Simulation: model current (Météo-France SMOC, ~8 km grid) computed around mapped reefs and islands. Not a measurement; locally the current can be stronger and run differently. Tides from the model, ±1 h. All arrows (→) below show where wind, waves and current are going; HW high water, LW low water.'}
           </p>
           {pos && <p data-testid="mv-site-satellite-position">{formatPosition(pos.lat, pos.lon)}</p>}
         </div>
